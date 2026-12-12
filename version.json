@@ -1,6 +1,6 @@
 {
-  "version": "1.6.1",
-  "buildId": "1.6.1-20261212134445334",
-  "builtAt": "2026-12-12T13:44:45.334Z",
-  "notes": "İkon hareketleri, ADSE açılışı ve daha dengeli kapatma düğmeleri."
+  "version": "1.7.0",
+  "buildId": "1.7.0-20261212135708344",
+  "builtAt": "2026-12-12T13:57:08.344Z",
+  "notes": "Özel karşılama ve yükleme sahneleri; dokununca canlanan ADSE simgesi."
 }
