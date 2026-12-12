@@ -1,0 +1,497 @@
+import React from "react";
+import type { IconName } from "./Icon.types";
+
+/**
+ * Tüm ikonlar soft, kontursuz (stroke="none"), yuvarlatılmış ve 2-3 renk dolu katmanlıdır.
+ */
+export function renderSoftIcon(name: IconName, tint?: string): React.ReactNode {
+  const c = (fallback: string) => tint ?? fallback;
+
+  switch (name) {
+    case "home":
+      return (
+        <>
+          <path
+            d="M4 11.4C4 10.3 4.5 9.3 5.4 8.6L10.4 4.6C11.3 3.9 12.7 3.9 13.6 4.6L18.6 8.6C19.5 9.3 20 10.3 20 11.4V17.6C20 19.5 18.5 21 16.6 21H7.4C5.5 21 4 19.5 4 17.6V11.4Z"
+            fill={c("#9AB6FF")}
+          />
+          <path
+            d="M2.8 10.6C2.3 10 2.4 9.1 3 8.6L10.2 2.9C11.3 2 12.7 2 13.8 2.9L21 8.6C21.6 9.1 21.7 10 21.2 10.6C20.7 11.2 19.8 11.3 19.2 10.8L12 5.1L4.8 10.8C4.2 11.3 3.3 11.2 2.8 10.6Z"
+            fill={c("#315EF5")}
+          />
+          <rect x="9.3" y="13" width="5.4" height="8" rx="2.7" fill={tint ? "#FFFFFF" : "#FFE7D9"} />
+        </>
+      );
+
+    case "film":
+      return (
+        <>
+          <rect x="2.5" y="4.5" width="19" height="15" rx="4.5" fill={c("#B9C9FF")} />
+          <rect x="5" y="6.8" width="14" height="10.4" rx="2.8" fill={c("#315EF5")} />
+          <path
+            d="M10.4 9.7C10.4 9.1 11.1 8.7 11.6 9.1L14.9 11.4C15.4 11.7 15.4 12.3 14.9 12.6L11.6 14.9C11.1 15.3 10.4 14.9 10.4 14.3V9.7Z"
+            fill={tint ? "#FFFFFF" : "#C7EFDF"}
+          />
+          <circle cx="4.5" cy="8.2" r="1" fill={tint ? "#FFFFFF" : "#FFFEFA"} />
+          <circle cx="4.5" cy="12" r="1" fill={tint ? "#FFFFFF" : "#FFFEFA"} />
+          <circle cx="4.5" cy="15.8" r="1" fill={tint ? "#FFFFFF" : "#FFFEFA"} />
+          <circle cx="19.5" cy="8.2" r="1" fill={tint ? "#FFFFFF" : "#FFFEFA"} />
+          <circle cx="19.5" cy="12" r="1" fill={tint ? "#FFFFFF" : "#FFFEFA"} />
+          <circle cx="19.5" cy="15.8" r="1" fill={tint ? "#FFFFFF" : "#FFFEFA"} />
+        </>
+      );
+
+    case "piggy":
+      return (
+        <>
+          <ellipse cx="12.2" cy="13.2" rx="7.8" ry="6.2" fill={c("#FFC6B8")} />
+          <path
+            d="M14.5 5.2C14.5 4.4 15.4 4 16 4.5C16.7 5.1 17 6.2 16.7 7.4L14.5 7.4V5.2Z"
+            fill={c("#FF765C")}
+          />
+          <rect x="19" y="11.2" width="2.8" height="3.8" rx="1.4" fill={c("#FF765C")} />
+          <rect x="7.5" y="17.8" width="2.6" height="3.2" rx="1.3" fill={c("#FF765C")} />
+          <rect x="14.2" y="17.8" width="2.6" height="3.2" rx="1.3" fill={c("#FF765C")} />
+          <rect x="9.2" y="9.2" width="5.2" height="1.8" rx="0.9" fill={tint ? "#FFFFFF" : "#172727"} opacity="0.7" />
+          <circle cx="15.8" cy="11.6" r="1.1" fill={tint ? "#FFFFFF" : "#172727"} />
+          <circle cx="11.8" cy="4.2" r="2.2" fill={tint ? "#FFFFFF" : "#DBA346"} />
+        </>
+      );
+
+    case "trophy":
+      return (
+        <>
+          <path
+            d="M6.2 6.5H4.8C3.6 6.5 2.8 7.5 3 8.7C3.4 11 5.1 12.6 7.3 12.8L7.8 9.2L6.2 6.5Z"
+            fill={c("#F8D994")}
+          />
+          <path
+            d="M17.8 6.5H19.2C20.4 6.5 21.2 7.5 21 8.7C20.6 11 18.9 12.6 16.7 12.8L16.2 9.2L17.8 6.5Z"
+            fill={c("#F8D994")}
+          />
+          <path
+            d="M6.5 4.5C6.5 3.7 7.2 3 8 3H16C16.8 3 17.5 3.7 17.5 4.5V10C17.5 13 15 15.5 12 15.5C9 15.5 6.5 13 6.5 10V4.5Z"
+            fill={c("#DBA346")}
+          />
+          <rect x="10.4" y="14.8" width="3.2" height="3.6" rx="1" fill={c("#F8D994")} />
+          <rect x="7.4" y="18" width="9.2" height="3" rx="1.5" fill={c("#DBA346")} />
+          <circle cx="12" cy="8.5" r="2.1" fill={tint ? "#FFFFFF" : "#FFF6DA"} />
+        </>
+      );
+
+    case "compass":
+      return (
+        <>
+          <circle cx="12" cy="12" r="9.5" fill={c("#BCEAD7")} />
+          <circle cx="12" cy="12" r="7" fill={c("#286B51")} opacity="0.16" />
+          <path d="M15.8 8.2L13.5 13.5L8.2 15.8L10.5 10.5L15.8 8.2Z" fill={c("#FF765C")} />
+          <path d="M15.8 8.2L13.5 13.5L10.5 10.5L15.8 8.2Z" fill={c("#315EF5")} />
+          <circle cx="12" cy="12" r="1.5" fill={tint ? "#FFFFFF" : "#FFFEFA"} />
+        </>
+      );
+
+    case "map-pin":
+      return (
+        <>
+          <path
+            d="M12 2.5C7.8 2.5 4.5 5.8 4.5 10C4.5 15.4 10.2 20.4 11.4 21.3C11.8 21.6 12.2 21.6 12.6 21.3C13.8 20.4 19.5 15.4 19.5 10C19.5 5.8 16.2 2.5 12 2.5Z"
+            fill={c("#FF765C")}
+          />
+          <circle cx="12" cy="10" r="3.6" fill={tint ? "#FFFFFF" : "#FFE7DF"} />
+        </>
+      );
+
+    case "utensils":
+      return (
+        <>
+          <circle cx="12" cy="12" r="9" fill={c("#FCEBE2")} />
+          <rect x="7" y="5.5" width="2.4" height="13" rx="1.2" fill={c("#FF765C")} />
+          <rect x="5.8" y="5.5" width="4.8" height="4.4" rx="2" fill={c("#FF765C")} />
+          <rect x="14.2" y="5.5" width="2.6" height="13" rx="1.3" fill={c("#DBA346")} />
+          <path d="M13.5 5.5C15.5 5.5 17 7.2 17 9.6C17 11.2 16 12.4 14.5 12.4V5.5Z" fill={c("#DBA346")} />
+        </>
+      );
+
+    case "heart":
+      return (
+        <>
+          <path
+            d="M12 20.5C11.6 20.5 11.2 20.3 10.9 20.1C6.2 16.4 3 13.1 3 8.9C3 5.8 5.4 3.5 8.4 3.5C10.1 3.5 11.4 4.3 12 5.4C12.6 4.3 13.9 3.5 15.6 3.5C18.6 3.5 21 5.8 21 8.9C21 13.1 17.8 16.4 13.1 20.1C12.8 20.3 12.4 20.5 12 20.5Z"
+            fill={c("#F46B8A")}
+          />
+          <circle cx="8.2" cy="8.2" r="1.8" fill={tint ? "#FFFFFF" : "#FFD5DF"} opacity="0.85" />
+        </>
+      );
+
+    case "dice":
+      return (
+        <>
+          <rect x="3.5" y="3.5" width="17" height="17" rx="5" fill={c("#C9BCFF")} />
+          <rect x="5" y="5" width="14" height="14" rx="4" fill={c("#8E72FF")} />
+          <circle cx="9" cy="9" r="1.4" fill="#FFFFFF" />
+          <circle cx="15" cy="9" r="1.4" fill="#FFFFFF" />
+          <circle cx="12" cy="12" r="1.4" fill="#FFFFFF" />
+          <circle cx="9" cy="15" r="1.4" fill="#FFFFFF" />
+          <circle cx="15" cy="15" r="1.4" fill="#FFFFFF" />
+        </>
+      );
+
+    case "calendar":
+      return (
+        <>
+          <rect x="3.5" y="4.8" width="17" height="15.7" rx="4.5" fill={c("#DCE5FF")} />
+          <path
+            d="M3.5 9.3C3.5 6.8 5.5 4.8 8 4.8H16C18.5 4.8 20.5 6.8 20.5 9.3V10.5H3.5V9.3Z"
+            fill={c("#315EF5")}
+          />
+          <rect x="7" y="2.8" width="2.4" height="4" rx="1.2" fill={c("#FF765C")} />
+          <rect x="14.6" y="2.8" width="2.4" height="4" rx="1.2" fill={c("#FF765C")} />
+          <circle cx="8.5" cy="14" r="1.4" fill={c("#315EF5")} />
+          <circle cx="12" cy="14" r="1.4" fill={c("#FF765C")} />
+          <circle cx="15.5" cy="14" r="1.4" fill={c("#286B51")} />
+        </>
+      );
+
+    case "music":
+      return (
+        <>
+          <circle cx="12" cy="12" r="9.2" fill={c("#EEEAFF")} />
+          <path
+            d="M10 15.8V7.6C10 6.8 10.6 6.2 11.4 6L16.6 4.8C17.4 4.6 18.2 5.2 18.2 6V14.4H16.2V8.2L12 9.2V15.8H10Z"
+            fill={c("#8E72FF")}
+          />
+          <circle cx="8.6" cy="16.2" r="2.6" fill={c("#8E72FF")} />
+          <circle cx="15.8" cy="14.8" r="2.6" fill={c("#F46B8A")} />
+        </>
+      );
+
+    case "note":
+      return (
+        <>
+          <rect x="4" y="3.5" width="16" height="17" rx="4.5" fill={c("#FFE9DC")} />
+          <rect x="7.2" y="8" width="9.6" height="2.2" rx="1.1" fill={c("#FF765C")} />
+          <rect x="7.2" y="12" width="7.2" height="2.2" rx="1.1" fill={c("#F46B8A")} />
+          <circle cx="16.5" cy="16.5" r="2.5" fill={c("#C7EFDF")} />
+        </>
+      );
+
+    case "gift":
+      return (
+        <>
+          <rect x="4" y="9.5" width="16" height="11" rx="3.5" fill={c("#FFC5D4")} />
+          <rect x="3" y="6.8" width="18" height="4.4" rx="2.2" fill={c("#F46B8A")} />
+          <rect x="10.6" y="6.8" width="2.8" height="13.7" rx="1.2" fill={c("#DBA346")} />
+          <circle cx="9.6" cy="5.2" r="2.2" fill={c("#DBA346")} />
+          <circle cx="14.4" cy="5.2" r="2.2" fill={c("#DBA346")} />
+        </>
+      );
+
+    case "camera":
+      return (
+        <>
+          <rect x="8" y="4" width="8" height="3.5" rx="1.6" fill={c("#9BB4FF")} />
+          <rect x="3" y="6" width="18" height="13.5" rx="4.5" fill={c("#315EF5")} />
+          <circle cx="12" cy="12.8" r="4.2" fill={tint ? "#FFFFFF" : "#C7EFDF"} />
+          <circle cx="12" cy="12.8" r="2.1" fill={c("#172727")} />
+          <circle cx="17.5" cy="9.2" r="1.1" fill={tint ? "#FFFFFF" : "#FF765C"} />
+        </>
+      );
+
+    case "star":
+      return (
+        <>
+          <path
+            d="M12 2.8C12.6 2.8 13.1 3.1 13.4 3.7L15.4 7.7L19.8 8.4C20.9 8.6 21.4 10 20.6 10.8L17.4 13.9L18.1 18.3C18.3 19.4 17.1 20.3 16.1 19.7L12 17.6L7.9 19.7C6.9 20.3 5.7 19.4 5.9 18.3L6.6 13.9L3.4 10.8C2.6 10 3.1 8.6 4.2 8.4L8.6 7.7L10.6 3.7C10.9 3.1 11.4 2.8 12 2.8Z"
+            fill={c("#DBA346")}
+          />
+          <circle cx="10.5" cy="9.5" r="1.4" fill={tint ? "#FFFFFF" : "#FFF3CE"} opacity="0.8" />
+        </>
+      );
+
+    case "check":
+      return (
+        <>
+          <circle cx="12" cy="12" r="9.5" fill={c("#C7EFDF")} />
+          <path
+            d="M8.2 12.2C7.7 11.7 7.7 10.9 8.2 10.4C8.7 9.9 9.5 9.9 10 10.4L11.2 11.6L14.5 8.3C15 7.8 15.8 7.8 16.3 8.3C16.8 8.8 16.8 9.6 16.3 10.1L12.1 14.3C11.6 14.8 10.8 14.8 10.3 14.3L8.2 12.2Z"
+            fill={c("#286B51")}
+          />
+        </>
+      );
+
+    case "plus":
+      return (
+        <>
+          <circle cx="12" cy="12" r="9.2" fill={c("#E9EDFF")} />
+          <rect x="10.8" y="6.8" width="2.4" height="10.4" rx="1.2" fill={c("#315EF5")} />
+          <rect x="6.8" y="10.8" width="10.4" height="2.4" rx="1.2" fill={c("#315EF5")} />
+        </>
+      );
+
+    case "trash":
+      return (
+        <>
+          <rect x="5" y="6" width="14" height="2.6" rx="1.3" fill={c("#F2A6A0")} />
+          <rect x="9.2" y="3.6" width="5.6" height="2.4" rx="1.2" fill={c("#BA4652")} />
+          <path
+            d="M6.5 9.2H17.5L16.7 18.2C16.6 19.6 15.4 20.6 14 20.6H10C8.6 20.6 7.4 19.6 7.3 18.2L6.5 9.2Z"
+            fill={c("#BA4652")}
+          />
+          <rect x="9.6" y="11.5" width="1.8" height="6" rx="0.9" fill="#FFFFFF" opacity="0.7" />
+          <rect x="12.6" y="11.5" width="1.8" height="6" rx="0.9" fill="#FFFFFF" opacity="0.7" />
+        </>
+      );
+
+    case "edit":
+      return (
+        <>
+          <rect x="4" y="17.5" width="16" height="2.8" rx="1.4" fill={c("#DCE5FF")} />
+          <path
+            d="M14.4 4.8C15.2 4 16.5 4 17.3 4.8L19.2 6.7C20 7.5 20 8.8 19.2 9.6L10.3 18.5L5.2 18.8L5.5 13.7L14.4 4.8Z"
+            fill={c("#315EF5")}
+          />
+          <path d="M12.6 6.6L17.4 11.4L19.2 9.6C20 8.8 20 7.5 19.2 6.7L17.3 4.8C16.5 4 15.2 4 14.4 4.8L12.6 6.6Z" fill={c("#FF765C")} />
+        </>
+      );
+
+    case "cloud":
+      return (
+        <>
+          <path
+            d="M7.5 18.5H16.8C19.2 18.5 21 16.7 21 14.4C21 12.3 19.4 10.6 17.4 10.4C16.8 7.5 14.3 5.5 11.3 5.5C7.9 5.5 5.2 8.2 5.2 11.6C3.9 12.1 3 13.4 3 14.9C3 16.9 4.6 18.5 7.5 18.5Z"
+            fill={c("#A8C0FF")}
+          />
+          <circle cx="15" cy="14" r="3" fill={c("#315EF5")} opacity="0.45" />
+        </>
+      );
+
+    case "sync":
+      return (
+        <>
+          <circle cx="12" cy="12" r="9.2" fill={c("#C7EFDF")} />
+          <path
+            d="M16.4 9.5C15.5 7.9 13.9 7 12 7C9.5 7 7.4 8.8 7.1 11.2H9.3C9.6 9.9 10.7 9 12 9C13.1 9 14.1 9.6 14.6 10.6L13.1 11.5L17.2 12.6L18.1 8.5L16.4 9.5Z"
+            fill={c("#286B51")}
+          />
+          <path
+            d="M7.6 14.5C8.5 16.1 10.1 17 12 17C14.5 17 16.6 15.2 16.9 12.8H14.7C14.4 14.1 13.3 15 12 15C10.9 15 9.9 14.4 9.4 13.4L10.9 12.5L6.8 11.4L5.9 15.5L7.6 14.5Z"
+            fill={c("#315EF5")}
+          />
+        </>
+      );
+
+    case "user":
+      return (
+        <>
+          <circle cx="12" cy="8.2" r="4.2" fill={c("#315EF5")} />
+          <path
+            d="M5 18.8C5 15.4 8.1 13.5 12 13.5C15.9 13.5 19 15.4 19 18.8C19 19.7 18.2 20.5 17.2 20.5H6.8C5.8 20.5 5 19.7 5 18.8Z"
+            fill={c("#9AB6FF")}
+          />
+        </>
+      );
+
+    case "flame":
+      return (
+        <>
+          <path
+            d="M12.5 2.5C12.5 2.5 18.5 6.8 18.5 13.2C18.5 17.2 15.6 20.5 12 20.5C8.4 20.5 5.5 17.2 5.5 13.2C5.5 10.2 7.2 7.8 8.8 6.4C8.9 8.2 10 9.4 10 9.4C10 9.4 9.8 5.2 12.5 2.5Z"
+            fill={c("#FF765C")}
+          />
+          <path
+            d="M12 11.5C12 11.5 14.8 13.5 14.8 16C14.8 17.7 13.5 19 12 19C10.5 19 9.2 17.7 9.2 16C9.2 14.2 10.5 12.6 12 11.5Z"
+            fill={tint ? "#FFFFFF" : "#FFE0A3"}
+          />
+        </>
+      );
+
+    case "crown":
+      return (
+        <>
+          <path
+            d="M3.8 8.6C3.5 7.8 4.4 7.1 5.1 7.6L8.8 10.4L11.1 5.5C11.5 4.7 12.5 4.7 12.9 5.5L15.2 10.4L18.9 7.6C19.6 7.1 20.5 7.8 20.2 8.6L18.5 16.8C18.3 17.8 17.4 18.5 16.4 18.5H7.6C6.6 18.5 5.7 17.8 5.5 16.8L3.8 8.6Z"
+            fill={c("#DBA346")}
+          />
+          <circle cx="12" cy="14" r="1.6" fill={tint ? "#FFFFFF" : "#FFF6DA"} />
+        </>
+      );
+
+    case "moon":
+      return (
+        <>
+          <path
+            d="M14.5 3.5C10 3.9 6.5 7.7 6.5 12.3C6.5 17.2 10.5 21 15.4 21C17.2 21 18.9 20.4 20.3 19.4C16.2 19.2 13 15.8 13 11.7C13 8.5 14.9 5.7 17.7 4.4C16.7 3.8 15.6 3.5 14.5 3.5Z"
+            fill={c("#8E72FF")}
+          />
+          <circle cx="7" cy="6.5" r="1.4" fill={c("#FFD88A")} />
+          <circle cx="18.5" cy="9.5" r="1.1" fill={c("#FFD88A")} />
+        </>
+      );
+
+    case "sun":
+      return (
+        <>
+          <circle cx="12" cy="12" r="5.5" fill={c("#DBA346")} />
+          <circle cx="12" cy="4.2" r="1.5" fill={c("#FFE0A3")} />
+          <circle cx="12" cy="19.8" r="1.5" fill={c("#FFE0A3")} />
+          <circle cx="4.2" cy="12" r="1.5" fill={c("#FFE0A3")} />
+          <circle cx="19.8" cy="12" r="1.5" fill={c("#FFE0A3")} />
+          <circle cx="6.5" cy="6.5" r="1.4" fill={c("#FFE0A3")} />
+          <circle cx="17.5" cy="6.5" r="1.4" fill={c("#FFE0A3")} />
+          <circle cx="6.5" cy="17.5" r="1.4" fill={c("#FFE0A3")} />
+          <circle cx="17.5" cy="17.5" r="1.4" fill={c("#FFE0A3")} />
+        </>
+      );
+
+    case "coffee":
+      return (
+        <>
+          <path
+            d="M17.5 10H19C20.4 10 21.5 11.1 21.5 12.5C21.5 13.9 20.4 15 19 15H17.5V10Z"
+            fill={c("#D4C2B0")}
+          />
+          <path
+            d="M4.5 9.5C4.5 8.7 5.2 8 6 8H16C16.8 8 17.5 8.7 17.5 9.5V14.2C17.5 17.5 14.8 20 11 20C7.2 20 4.5 17.5 4.5 14.2V9.5Z"
+            fill={c("#8C5E4A")}
+          />
+          <circle cx="9.2" cy="4.8" r="1.2" fill={c("#F5D9C6")} />
+          <circle cx="13" cy="4.2" r="1.4" fill={c("#F5D9C6")} />
+        </>
+      );
+
+    case "ticket":
+      return (
+        <>
+          <path
+            d="M3.5 8C3.5 6.9 4.4 6 5.5 6H18.5C19.6 6 20.5 6.9 20.5 8V10.2C19.4 10.2 18.5 11 18.5 12C18.5 13 19.4 13.8 20.5 13.8V16C20.5 17.1 19.6 18 18.5 18H5.5C4.4 18 3.5 17.1 3.5 16V13.8C4.6 13.8 5.5 13 5.5 12C5.5 11 4.6 10.2 3.5 10.2V8Z"
+            fill={c("#FF765C")}
+          />
+          <circle cx="12" cy="12" r="2.2" fill={tint ? "#FFFFFF" : "#FFF3EE"} />
+        </>
+      );
+
+    case "clock":
+      return (
+        <>
+          <circle cx="12" cy="12" r="9.2" fill={c("#FCEBE2")} />
+          <circle cx="12" cy="12" r="6.8" fill={c("#FF765C")} opacity="0.2" />
+          <rect x="11" y="7" width="2.2" height="5.8" rx="1.1" fill={c("#172727")} />
+          <rect x="11" y="11" width="5" height="2.2" rx="1.1" fill={c("#FF765C")} />
+        </>
+      );
+
+    case "chevron-right":
+      return (
+        <path
+          d="M9.4 6.6C9.9 6.1 10.7 6.1 11.2 6.6L15.8 11.2C16.3 11.7 16.3 12.5 15.8 13L11.2 17.6C10.7 18.1 9.9 18.1 9.4 17.6C8.9 17.1 8.9 16.3 9.4 15.8L13.1 12.1L9.4 8.4C8.9 7.9 8.9 7.1 9.4 6.6Z"
+          fill={c("#65716C")}
+        />
+      );
+
+    case "chevron-left":
+      return (
+        <path
+          d="M14.6 6.6C14.1 6.1 13.3 6.1 12.8 6.6L8.2 11.2C7.7 11.7 7.7 12.5 8.2 13L12.8 17.6C13.3 18.1 14.1 18.1 14.6 17.6C15.1 17.1 15.1 16.3 14.6 15.8L10.9 12.1L14.6 8.4C15.1 7.9 15.1 7.1 14.6 6.6Z"
+          fill={c("#65716C")}
+        />
+      );
+
+    case "close":
+      return (
+        <>
+          <circle cx="12" cy="12" r="9.2" fill={c("#EAEDE5")} />
+          <path
+            d="M9.1 9.1C9.5 8.7 10.2 8.7 10.6 9.1L12 10.5L13.4 9.1C13.8 8.7 14.5 8.7 14.9 9.1C15.3 9.5 15.3 10.2 14.9 10.6L13.5 12L14.9 13.4C15.3 13.8 15.3 14.5 14.9 14.9C14.5 15.3 13.8 15.3 13.4 14.9L12 13.5L10.6 14.9C10.2 15.3 9.5 15.3 9.1 14.9C8.7 14.5 8.7 13.8 9.1 13.4L10.5 12L9.1 10.6C8.7 10.2 8.7 9.5 9.1 9.1Z"
+            fill={c("#172727")}
+          />
+        </>
+      );
+
+    case "shuffle":
+      return (
+        <>
+          <rect x="3" y="4" width="18" height="16" rx="5" fill={c("#E9EDFF")} />
+          <path
+            d="M7 9H10.2C11.1 9 11.9 9.5 12.4 10.3L14.2 13.2C14.6 13.7 15.1 14 15.8 14H17.5V15.8H15.8C14.5 15.8 13.3 15.1 12.6 14L10.8 11.2C10.5 10.8 10.1 10.8 9.8 10.8H7V9Z"
+            fill={c("#315EF5")}
+          />
+          <path
+            d="M7 14H9.8C10.2 14 10.5 13.9 10.8 13.5L12.6 10.7C13.3 9.6 14.5 9 15.8 9H17.5V10.8H15.8C15.1 10.8 14.6 11.1 14.2 11.6L12.4 14.5C11.9 15.3 11.1 15.8 10.2 15.8H7V14Z"
+            fill={c("#F46B8A")}
+          />
+        </>
+      );
+
+    case "share":
+      return (
+        <>
+          <circle cx="17" cy="6.5" r="3" fill={c("#315EF5")} />
+          <circle cx="7" cy="12" r="3" fill={c("#FF765C")} />
+          <circle cx="17" cy="17.5" r="3" fill={c("#286B51")} />
+          <rect x="9" y="8" width="6.5" height="2" rx="1" transform="rotate(-28 9 8)" fill={c("#9AB6FF")} />
+          <rect x="9.5" y="13" width="6.5" height="2" rx="1" transform="rotate(28 9.5 13)" fill={c("#C7EFDF")} />
+        </>
+      );
+
+    case "copy":
+      return (
+        <>
+          <rect x="7" y="7" width="12.5" height="13.5" rx="3.5" fill={c("#9AB6FF")} />
+          <rect x="4.5" y="3.5" width="12.5" height="13.5" rx="3.5" fill={c("#315EF5")} />
+          <rect x="7.5" y="7.5" width="6.5" height="2" rx="1" fill="#FFFFFF" opacity="0.85" />
+          <rect x="7.5" y="11" width="5" height="2" rx="1" fill="#FFFFFF" opacity="0.85" />
+        </>
+      );
+
+    case "settings":
+      return (
+        <>
+          <circle cx="12" cy="12" r="8.5" fill={c("#DCE5FF")} />
+          <circle cx="12" cy="12" r="5" fill={c("#315EF5")} />
+          <circle cx="12" cy="12" r="2.2" fill="#FFFFFF" />
+        </>
+      );
+
+    case "spark":
+      return (
+        <>
+          <path
+            d="M12 2.5C12.7 7.1 16.9 11.3 21.5 12C16.9 12.7 12.7 16.9 12 21.5C11.3 16.9 7.1 12.7 2.5 12C7.1 11.3 11.3 7.1 12 2.5Z"
+            fill={c("#FF765C")}
+          />
+          <circle cx="18.2" cy="5.8" r="1.8" fill={c("#DBA346")} />
+          <circle cx="6" cy="18" r="1.4" fill={c("#C7EFDF")} />
+        </>
+      );
+
+    case "target":
+      return (
+        <>
+          <circle cx="12" cy="12" r="9.2" fill={c("#FCEBE2")} />
+          <circle cx="12" cy="12" r="6" fill={c("#FF765C")} />
+          <circle cx="12" cy="12" r="2.8" fill="#FFFFFF" />
+        </>
+      );
+
+    case "smile":
+      return (
+        <>
+          <circle cx="12" cy="12" r="9.2" fill={c("#C7EFDF")} />
+          <circle cx="9" cy="10.2" r="1.3" fill={c("#172727")} />
+          <circle cx="15" cy="10.2" r="1.3" fill={c("#172727")} />
+          <path
+            d="M8.5 13.8C9.2 15.4 10.5 16.2 12 16.2C13.5 16.2 14.8 15.4 15.5 13.8H8.5Z"
+            fill={c("#286B51")}
+          />
+        </>
+      );
+
+    case "bolt":
+      return (
+        <path
+          d="M13.6 2.8C14 2.8 14.3 3.2 14.2 3.6L12.9 10H17.5C18.3 10 18.8 10.9 18.3 11.6L11.2 20.8C10.7 21.4 9.7 20.9 9.9 20.1L11.1 14H6.5C5.7 14 5.2 13.1 5.7 12.4L12.8 3.2C13 2.9 13.3 2.8 13.6 2.8Z"
+          fill={c("#DBA346")}
+        />
+      );
+  }
+}
