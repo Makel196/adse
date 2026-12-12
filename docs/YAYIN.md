@@ -21,6 +21,8 @@ Authentication → URL Configuration içinde Site URL ve izinli Redirect URL, **
 
 Güncel web sürümü `2.0.0`, Android kabuğu `1.9.2`'dir. [Canlı sürüm kaydı](https://makel196.github.io/adse/version.json), [Android sürümü](https://github.com/Makel196/adse/releases/tag/v1.9.2) ve ayrıntılı [doğrulama kaydı](DOGRULAMA.md) üzerinden yayın kontrol edilebilir. İsim ve dünya kişiselleştirmesi mevcut APK'ya web güncellemesi olarak gelir.
 
+Ortak profil alanlarını okuyabilmek için iki telefon da uygulama içindeki güncelleme uyarısından 2.0.0'a geçmelidir. Eski web sürümü yeni profil alanlarını tanımaz; uygulamayı kaldırmak veya yeniden hesap açmak gerekmez.
+
 ## Doğrudan yayın
 
 Varsayılan yol, uygulamayı bilgisayarda derleyip yalnızca hazır dosyaları `codex/pages` dalına göndermektir. Böylece yayın için kullanıcı Actions iş akışı başlatılmaz. İş akışının `main` push tetikleyicisi kaldırılmıştır; isteğe bağlı manuel workflow saklanır.
