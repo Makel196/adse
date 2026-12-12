@@ -44,4 +44,4 @@ export const BUTTON_SIZES: Record<ButtonSize, React.CSSProperties> = {
   lg: { minHeight: 56, padding: "12px 20px", fontSize: 14 },
 };
 
-export const BUTTON_RADIUS = radii.control;
+export const BUTTON_RADIUS = radii.button;

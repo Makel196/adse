@@ -1,10 +1,10 @@
 # ADSE — Adil & Sevgi
 
-ADSE 1.9.0; ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defteri için telefona odaklanan bir uygulama. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
+ADSE 1.9.1; ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defteri için telefona odaklanan bir uygulama. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
 
 ## Şu anki durum
 
-[GitHub deposu](https://github.com/Makel196/adse) ve public Supabase yayın ayarları hazırdır. GitHub hesabındaki faturalama kilidi nedeniyle Actions işi başlatılamadığı için hazır uygulama dosyaları **`codex/pages` yayın dalına** gönderilmiştir. Pages kaynağı bu dalın kökü olarak ayarlanmıştır. **Uygulama yayında:** [makel196.github.io/adse](https://makel196.github.io/adse/). Güncel web sürümü `1.9.0`; [APK indirme bağlantısı](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) `1.5.0` Android kabuğunu kurar ve bu kabuk güncel web sürümünü açar.
+[GitHub deposu](https://github.com/Makel196/adse) ve public Supabase yayın ayarları hazırdır. GitHub hesabındaki faturalama kilidi nedeniyle Actions işi başlatılamadığı için hazır uygulama dosyaları **`codex/pages` yayın dalına** gönderilmiştir. Pages kaynağı bu dalın kökü olarak ayarlanmıştır. **Uygulama yayında:** [makel196.github.io/adse](https://makel196.github.io/adse/). Güncel web sürümü `1.9.1`; [APK indirme bağlantısı](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) `1.5.0` Android kabuğunu kurar ve bu kabuk güncel web sürümünü açar.
 
 ADSE'nin ayrı Supabase projesi `kyohigqvchetmnijjpuh` hazırlanmış, özel oda şeması ve cihaz bazlı çevrimiçi güncellemesi uygulanmıştır. Proje, **Kestrim adlı organizasyonun içinde ayrı bir veritabanıdır**; Kestrim uygulamasının tabloları veya kayıtları kullanılmaz.
 
@@ -31,7 +31,7 @@ ADSE simgesine giriş, başlık veya ayarlarda dokununca karakterler sarılır, 
 
 Başlangıçta listeler boştur; birikimler ve oyun puanları sıfırdır. Hazır yarışma, aktivite, şiir ve 5.000 TL aylık hedef eklenmez. Şiir ve birikim alanları ilk kaydınızı bekler; paylaşılmamış ruh halleri seçilmiş gibi gösterilmez. Eski sürümlerin dokunulmamış örnekleri tam içerik ve ilk zaman damgasıyla tanınarak temizlenir; kullanıcı düzenlemeleri, gerçek kayıtlar ve cihaz eşleşmesi korunur. Temizlenen örnekler eski bulut kaydından geri gelmez.
 
-Kart, düğme, avatar, etiket, giriş alanı, alt menü ve paneller aynı `0.6` köşe yumuşatmasına sahip squircle geometrisini kullanır. Düz renk, renk geçişi, kenarlık ve klavye odağı aynı yolu izler. Döndürülmüş öğelerin ölçüsü yerel kutudan alınır; şekil esnemez. Kurulum sayfası da aynı köşe hesabını kullanır.
+Kart, düğme, avatar, etiket, giriş alanı, alt menü ve paneller aynı `0.6` köşe yumuşatmasına sahip squircle geometrisini kullanır. Düğme radyusu 12 px; diğer arayüz yüzeyleri en fazla 18 px olur. Düz renk, renk geçişi, kenarlık ve klavye odağı aynı yolu izler. Döndürülmüş öğelerin ölçüsü yerel kutudan alınır; şekil esnemez. Kurulum sayfası da aynı köşe hesabını kullanır.
 
 ## İki telefondan birlikte kullanım
 

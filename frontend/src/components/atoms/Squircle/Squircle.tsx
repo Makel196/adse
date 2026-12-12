@@ -1,5 +1,5 @@
 import React, { useId, useState } from "react";
-import { radii } from "@/constants/theme";
+import { maxCornerRadius, radii } from "@/constants/theme";
 import { useSquircle } from "@/hooks/useSquircle";
 import type { SquircleProps } from "./Squircle.types";
 
@@ -9,7 +9,8 @@ export function Squircle({
   borderWidth = 0, clip = false, as = "div", type = "button", disabled,
   onClick, onFocus, onBlur, className, style, children, ...rest
 }: SquircleProps) {
-  const { attachRef, geometry } = useSquircle(radius);
+  const resolvedRadius = Math.max(0, Math.min(radius, maxCornerRadius));
+  const { attachRef, geometry } = useSquircle(resolvedRadius);
   const [focused, setFocused] = useState(false);
   const clipId = `sq-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const {
@@ -40,7 +41,7 @@ export function Squircle({
     ...rest, ref: attachRef,
     ...(as === "button" ? { type, disabled } : {}),
     onClick, className,
-    "data-squircle": as, "data-squircle-radius": radius,
+    "data-squircle": as, "data-squircle-radius": resolvedRadius,
     onFocus: (event: React.FocusEvent<HTMLElement>) => {
       const ownsFocus = event.target === event.currentTarget || (as === "details" && event.target.tagName === "SUMMARY");
       let visible = ownsFocus;
@@ -49,10 +50,9 @@ export function Squircle({
     },
     onBlur: (event: React.FocusEvent<HTMLElement>) => { setFocused(false); onBlur?.(event); },
     style: {
-      position: "relative", isolation: "isolate", borderRadius: geometry ? 0 : radius,
+      position: "relative", isolation: "isolate", borderRadius: geometry ? 0 : resolvedRadius,
       ...layoutStyle,
       background: geometry ? "transparent" : paint,
-      backgroundImage: geometry ? undefined : backgroundImage,
       border: geometry ? "none" : borderWidth > 0 ? `${borderWidth}px solid ${borderColor}` : undefined,
       boxShadow: geometry ? "none" : boxShadow,
       ...(geometry && paintedShadow ? { filter: `${layoutStyle.filter && layoutStyle.filter !== "none" ? layoutStyle.filter + " " : ""}${paintedShadow}` } : {}),

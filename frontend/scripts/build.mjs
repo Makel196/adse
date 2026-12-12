@@ -150,7 +150,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         buildId: meta.buildId,
         builtAt: meta.builtAt,
         notes:
-          "Uygulama genelinde ortak squircle köşeler ve tutarlı yüzeyler.",
+          "Daha düşük squircle köşeler ve dengeli Lezzet Ekle / Ne Yesek düğmeleri.",
       },
       null,
       2,

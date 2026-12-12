@@ -7,7 +7,7 @@ import { BUTTON_PALETTES, BUTTON_RADIUS, BUTTON_SIZES } from "./Button.styles";
 import type { ButtonProps } from "./Button.types";
 
 /**
- * Kestrim tarzı 24px squircle düğme.
+ * Ortak squircle düğme.
  * Path: src/components/atoms/Button/Button.tsx
  * Usage: <Button variant="primary" icon="plus" onClick={handleSave}>Kaydet</Button>
  */

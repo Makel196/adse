@@ -46,21 +46,23 @@ export const colors = {
 } as const;
 
 export const radii = {
-  xs: 12,
-  sm: 16,
-  md: 20,
-  control: 24,
-  lg: 28,
-  card: 32,
-  media: 20,
-  xl: 36,
-  sheet: 36,
-  navigation: 16,
+  xs: 8,
+  sm: 12,
+  button: 12,
+  md: 14,
+  control: 16,
+  lg: 18,
+  card: 18,
+  media: 14,
+  xl: 18,
+  sheet: 18,
+  navigation: 12,
   circle: 999,
   pill: 999,
 } as const;
 
 export const cornerSmoothing = 0.6;
+export const maxCornerRadius = 18;
 
 export const spacing = {
   0: 0,

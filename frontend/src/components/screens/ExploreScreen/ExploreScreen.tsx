@@ -622,16 +622,17 @@ export function ExploreScreen() {
       {/* 3. YENİLECEK YEMEKLER */}
       {subTab === "foods" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ display: "flex", gap: 8 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 8 }}>
             <Button
               variant="primary"
               fullWidth
               icon="plus"
               onClick={() => setSheetKind("foods")}
+              style={{ padding: "10px 12px", whiteSpace: "nowrap" }}
             >
               Lezzet Ekle
             </Button>
-            <Button variant="secondary" icon="dice" onClick={pickRandomFood}>
+            <Button variant="secondary" fullWidth icon="dice" onClick={pickRandomFood} style={{ padding: "10px 12px", whiteSpace: "nowrap" }}>
               Ne Yesek?
             </Button>
           </div>
