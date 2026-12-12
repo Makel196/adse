@@ -1,6 +1,6 @@
 {
-  "version": "1.4.3",
-  "buildId": "1.4.3-20261212125447312",
-  "builtAt": "2026-12-12T12:54:47.312Z",
-  "notes": "Telefon ekranına uyarlanan üst başlık, alt menü ve güvenli kenar boşlukları."
+  "version": "1.5.0",
+  "buildId": "1.5.0-20261212131525573",
+  "builtAt": "2026-12-12T13:15:25.573Z",
+  "notes": "Açık, koyu ve sistem teması; tek bağlantıdan Android kurulumu."
 }
