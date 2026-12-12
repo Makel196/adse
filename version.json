@@ -1,6 +1,6 @@
 {
-  "version": "1.5.0",
-  "buildId": "1.5.0-20261212131525573",
-  "builtAt": "2026-12-12T13:15:25.573Z",
-  "notes": "Açık, koyu ve sistem teması; tek bağlantıdan Android kurulumu."
+  "version": "1.6.0",
+  "buildId": "1.6.0-20261212133915348",
+  "builtAt": "2026-12-12T13:39:15.348Z",
+  "notes": "Her ikona özel hareketler ve ADSE’ye özel animasyonlu açılış."
 }
