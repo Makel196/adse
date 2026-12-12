@@ -1,6 +1,6 @@
 {
-  "version": "2.0.1",
-  "buildId": "2.0.1-20261212160133634",
-  "builtAt": "2026-12-12T16:01:33.634Z",
-  "notes": "Film notlarındaki https:// ve www. bağlantılarına dokunarak ilgili sayfayı açabilirsiniz."
+  "version": "2.1.0",
+  "buildId": "2.1.0-20261212164541277",
+  "builtAt": "2026-12-12T16:45:41.277Z",
+  "notes": "İzle bölümünde ortak YouTube/video oynatımı ve sesli sohbet odası. Android kullanıcıları yeni APK ile mikrofon desteğini alabilir."
 }
