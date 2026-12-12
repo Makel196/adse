@@ -1,0 +1,1126 @@
+import React, {
+  createContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type {
+  ActivityCategory,
+  CoupleAppState,
+  FoodCategory,
+  MoodType,
+  MovieMediaType,
+  MovieStatus,
+  PartnerId,
+  PlaceCategory,
+  QuizRound,
+} from "@shared/types";
+import {
+  APP_STATE_VERSION,
+  createInitialAppState,
+} from "@shared/constants";
+import type { TabId } from "@/constants/navigation";
+import { createId } from "@/utils/id";
+import { mergeAppState } from "@/utils/mergeState";
+import {
+  createSharedGist,
+  decodeInvitePayload,
+  isSyncConfigured,
+  loadStoredPartner,
+  loadStoredState,
+  loadSyncConfig,
+  saveStoredPartner,
+  saveStoredState,
+  saveSyncConfig,
+  syncNow,
+  type SyncConfig,
+} from "@/services";
+
+export type SyncStatus = "local" | "syncing" | "synced" | "error";
+
+export interface ToastMessage {
+  id: string;
+  text: string;
+  tone: "info" | "success" | "danger";
+}
+
+interface AppContextValue {
+  state: CoupleAppState;
+  activePartner: PartnerId | null;
+  activeTab: TabId;
+  syncConfig: SyncConfig;
+  syncStatus: SyncStatus;
+  lastSyncedAt: number | null;
+  syncError: string | null;
+  syncSheetOpen: boolean;
+  toast: ToastMessage | null;
+  setActivePartner: (partner: PartnerId) => void;
+  setActiveTab: (tab: TabId) => void;
+  setSyncSheetOpen: (open: boolean) => void;
+  notify: (text: string, tone?: ToastMessage["tone"]) => void;
+  updateRelationshipStartDate: (isoDate: string) => void;
+  updateMood: (mood: MoodType, message: string) => void;
+  sendMissYouPing: () => void;
+  addMovie: (input: {
+    title: string;
+    mediaType: MovieMediaType;
+    genre: string;
+    note: string;
+  }) => void;
+  setMovieStatus: (id: string, status: MovieStatus) => void;
+  rateMovie: (id: string, rating: number) => void;
+  deleteMovie: (id: string) => void;
+  addSavingEntry: (input: {
+    amount: number;
+    monthKey: string;
+    note: string;
+    goalId?: string;
+  }) => void;
+  deleteSavingEntry: (id: string) => void;
+  setMonthlyTarget: (monthKey: string, amount: number) => void;
+  addSavingGoal: (input: {
+    title: string;
+    targetAmount: number;
+    icon: string;
+    accent: string;
+  }) => void;
+  deleteSavingGoal: (id: string) => void;
+  addChallenge: (input: {
+    title: string;
+    description: string;
+    icon: string;
+    targetScore: number;
+  }) => void;
+  incrementChallengeScore: (id: string, partner: PartnerId, delta: number) => void;
+  deleteChallenge: (id: string) => void;
+  recordReflexScore: (ms: number) => boolean;
+  addBonusPoints: (partner: PartnerId, points: number) => void;
+  createQuizRound: (input: {
+    question: string;
+    options: string[];
+    secretAnswer: string;
+  }) => void;
+  answerQuizRound: (id: string, guess: string) => boolean;
+  addPlace: (input: {
+    name: string;
+    city: string;
+    category: PlaceCategory;
+    note: string;
+  }) => void;
+  togglePlaceVisited: (id: string) => void;
+  deletePlace: (id: string) => void;
+  addFood: (input: {
+    name: string;
+    placeName: string;
+    category: FoodCategory;
+    note: string;
+  }) => void;
+  toggleFoodTried: (id: string) => void;
+  rateFood: (id: string, rating: number) => void;
+  deleteFood: (id: string) => void;
+  addActivity: (input: {
+    title: string;
+    description: string;
+    category: ActivityCategory;
+  }) => void;
+  toggleActivityCompleted: (id: string) => void;
+  deleteActivity: (id: string) => void;
+  addSpecialDate: (input: {
+    title: string;
+    date: string;
+    repeatYearly: boolean;
+    icon: string;
+  }) => void;
+  deleteSpecialDate: (id: string) => void;
+  addLoveNote: (text: string) => void;
+  deleteLoveNote: (id: string) => void;
+  updateSyncConfig: (next: SyncConfig) => Promise<void>;
+  createGithubRoom: (token: string) => Promise<string | null>;
+  triggerSync: (showToast?: boolean) => Promise<void>;
+  importStateJson: (jsonText: string) => boolean;
+  exportStateJson: () => string;
+}
+
+export const AppContext = createContext<AppContextValue | null>(null);
+
+export function AppProvider({ children }: { children: React.ReactNode }) {
+  const [state, setState] = useState<CoupleAppState>(() => {
+    const stored = loadStoredState();
+    if (!stored) return createInitialAppState();
+    return mergeAppState(createInitialAppState(), stored);
+  });
+
+  const [activePartner, setActivePartnerState] = useState<PartnerId | null>(() =>
+    loadStoredPartner(),
+  );
+  const [activeTab, setActiveTab] = useState<TabId>("home");
+  const [syncConfig, setSyncConfig] = useState<SyncConfig>(() => loadSyncConfig());
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(() =>
+    isSyncConfigured(loadSyncConfig()) ? "synced" : "local",
+  );
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [syncSheetOpen, setSyncSheetOpen] = useState(false);
+  const [toast, setToast] = useState<ToastMessage | null>(null);
+
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const configRef = useRef(syncConfig);
+  configRef.current = syncConfig;
+  const syncTimerRef = useRef<number | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
+
+  const notify = useCallback(
+    (text: string, tone: ToastMessage["tone"] = "info") => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      setToast({ id: createId("toast"), text, tone });
+      toastTimerRef.current = window.setTimeout(() => {
+        setToast(null);
+      }, 3000);
+    },
+    [],
+  );
+
+  const runSync = useCallback(
+    async (explicitConfig?: SyncConfig, showToast = false) => {
+      const cfg = explicitConfig ?? configRef.current;
+      if (!isSyncConfigured(cfg)) {
+        setSyncStatus("local");
+        return;
+      }
+
+      setSyncStatus("syncing");
+      setSyncError(null);
+      try {
+        const result = await syncNow(stateRef.current, cfg);
+        setState(result.mergedState);
+        saveStoredState(result.mergedState);
+        setLastSyncedAt(result.syncedAt);
+        setSyncStatus("synced");
+        if (showToast) {
+          notify("Veriler başarıyla eşitlendi!", "success");
+        }
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Eşitleme sırasında hata oluştu";
+        setSyncStatus("error");
+        setSyncError(message);
+        if (showToast) {
+          notify(message, "danger");
+        }
+      }
+    },
+    [notify],
+  );
+
+  const mutateState = useCallback(
+    (updater: (prev: CoupleAppState) => CoupleAppState) => {
+      setState((prev) => {
+        const now = Date.now();
+        const next = updater(prev);
+        const stamped: CoupleAppState = {
+          ...next,
+          version: APP_STATE_VERSION,
+          lastModifiedAt: Math.max(now, prev.lastModifiedAt + 1),
+        };
+        saveStoredState(stamped);
+
+        if (isSyncConfigured(configRef.current)) {
+          if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+          syncTimerRef.current = window.setTimeout(() => {
+            void runSync();
+          }, 800);
+        }
+        return stamped;
+      });
+    },
+    [runSync],
+  );
+
+  // URL hash ile gelen ortak oda davetini otomatik uygula
+  useEffect(() => {
+    const invite = decodeInvitePayload(window.location.hash);
+    if (!invite) return;
+    const nextConfig: SyncConfig = { ...loadSyncConfig(), ...invite };
+    setSyncConfig(nextConfig);
+    saveSyncConfig(nextConfig);
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    notify("Ortak eşleşme bağlantısı yüklendi!", "success");
+    void runSync(nextConfig, false);
+  }, [notify, runSync]);
+
+  // Periyodik ve odak değişimi senkronizasyonu
+  useEffect(() => {
+    if (!isSyncConfigured(syncConfig)) return;
+    void runSync(syncConfig, false);
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void runSync();
+      }
+    }, 15000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void runSync();
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [syncConfig, runSync]);
+
+  const setActivePartner = useCallback((partner: PartnerId) => {
+    setActivePartnerState(partner);
+    saveStoredPartner(partner);
+  }, []);
+
+  const currentPartner: PartnerId = activePartner ?? "adil";
+
+  const updateRelationshipStartDate = useCallback(
+    (isoDate: string) => {
+      mutateState((prev) => ({ ...prev, relationshipStartDate: isoDate }));
+      notify("Başlangıç tarihi güncellendi.", "success");
+    },
+    [mutateState, notify],
+  );
+
+  const updateMood = useCallback(
+    (mood: MoodType, message: string) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        partnerStatuses: {
+          ...prev.partnerStatuses,
+          [currentPartner]: {
+            mood,
+            message: message.trim(),
+            updatedAt: now,
+          },
+        },
+      }));
+      notify("Ruh halin güncellendi!", "success");
+    },
+    [currentPartner, mutateState, notify],
+  );
+
+  const sendMissYouPing = useCallback(() => {
+    const now = Date.now();
+    const otherName = currentPartner === "adil" ? "Sevgi" : "Adil";
+    mutateState((prev) => ({
+      ...prev,
+      partnerStatuses: {
+        ...prev.partnerStatuses,
+        [currentPartner]: {
+          mood: "ozledim",
+          message: `${otherName}'yi çok özledim! 💗`,
+          updatedAt: now,
+        },
+      },
+    }));
+    notify(`${otherName}'ye özlem sinyali gönderildi!`, "success");
+  }, [currentPartner, mutateState, notify]);
+
+  const addMovie = useCallback(
+    (input: {
+      title: string;
+      mediaType: MovieMediaType;
+      genre: string;
+      note: string;
+    }) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        movies: [
+          {
+            id: createId("mov"),
+            title: input.title.trim(),
+            mediaType: input.mediaType,
+            genre: input.genre.trim() || "Genel",
+            status: "watchlist",
+            addedBy: currentPartner,
+            note: input.note.trim(),
+            ratings: {},
+            updatedAt: now,
+          },
+          ...prev.movies,
+        ],
+      }));
+      notify("İzleme listesine eklendi!", "success");
+    },
+    [currentPartner, mutateState, notify],
+  );
+
+  const setMovieStatus = useCallback(
+    (id: string, status: MovieStatus) => {
+      const now = Date.now();
+      const todayIso = new Date().toISOString().slice(0, 10);
+      mutateState((prev) => ({
+        ...prev,
+        movies: prev.movies.map((m) =>
+          m.id === id
+            ? {
+                ...m,
+                status,
+                watchedAt: status === "watched" ? todayIso : m.watchedAt,
+                updatedAt: now,
+              }
+            : m,
+        ),
+      }));
+    },
+    [mutateState],
+  );
+
+  const rateMovie = useCallback(
+    (id: string, rating: number) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        movies: prev.movies.map((m) =>
+          m.id === id
+            ? {
+                ...m,
+                ratings: { ...m.ratings, [currentPartner]: rating },
+                updatedAt: now,
+              }
+            : m,
+        ),
+      }));
+    },
+    [currentPartner, mutateState],
+  );
+
+  const deleteMovie = useCallback(
+    (id: string) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        movies: prev.movies.map((m) =>
+          m.id === id ? { ...m, deleted: true, updatedAt: now } : m,
+        ),
+      }));
+      notify("Kayıt kaldırıldı.");
+    },
+    [mutateState, notify],
+  );
+
+  const addSavingEntry = useCallback(
+    (input: {
+      amount: number;
+      monthKey: string;
+      note: string;
+      goalId?: string;
+    }) => {
+      if (!Number.isFinite(input.amount) || input.amount <= 0) return;
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        savingEntries: [
+          {
+            id: createId("sav"),
+            amount: Math.round(input.amount),
+            monthKey: input.monthKey,
+            addedBy: currentPartner,
+            note: input.note.trim() || "Ortak birikim",
+            goalId: input.goalId || undefined,
+            createdAt: new Date().toISOString().slice(0, 10),
+            updatedAt: now,
+          },
+          ...prev.savingEntries,
+        ],
+      }));
+      notify("Kumbaraya eklendi!", "success");
+    },
+    [currentPartner, mutateState, notify],
+  );
+
+  const deleteSavingEntry = useCallback(
+    (id: string) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        savingEntries: prev.savingEntries.map((s) =>
+          s.id === id ? { ...s, deleted: true, updatedAt: now } : s,
+        ),
+      }));
+      notify("Birikim kaydı silindi.");
+    },
+    [mutateState, notify],
+  );
+
+  const setMonthlyTarget = useCallback(
+    (monthKey: string, amount: number) => {
+      if (!Number.isFinite(amount) || amount <= 0) return;
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        monthlyTargets: {
+          ...prev.monthlyTargets,
+          [monthKey]: {
+            monthKey,
+            amount: Math.round(amount),
+            updatedAt: now,
+          },
+        },
+      }));
+      notify("Aylık hedef güncellendi!", "success");
+    },
+    [mutateState, notify],
+  );
+
+  const addSavingGoal = useCallback(
+    (input: {
+      title: string;
+      targetAmount: number;
+      icon: string;
+      accent: string;
+    }) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        savingGoals: [
+          ...prev.savingGoals,
+          {
+            id: createId("goal"),
+            title: input.title.trim(),
+            targetAmount: Math.max(100, Math.round(input.targetAmount)),
+            icon: input.icon,
+            accent: input.accent,
+            updatedAt: now,
+          },
+        ],
+      }));
+      notify("Yeni ortak hedef eklendi!", "success");
+    },
+    [mutateState, notify],
+  );
+
+  const deleteSavingGoal = useCallback(
+    (id: string) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        savingGoals: prev.savingGoals.map((g) =>
+          g.id === id ? { ...g, deleted: true, updatedAt: now } : g,
+        ),
+      }));
+      notify("Hedef silindi.");
+    },
+    [mutateState, notify],
+  );
+
+  const addChallenge = useCallback(
+    (input: {
+      title: string;
+      description: string;
+      icon: string;
+      targetScore: number;
+    }) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        challenges: [
+          {
+            id: createId("chl"),
+            title: input.title.trim(),
+            description: input.description.trim(),
+            icon: input.icon,
+            scores: { adil: 0, sevgi: 0 },
+            targetScore: Math.max(1, Math.round(input.targetScore)),
+            createdBy: currentPartner,
+            updatedAt: now,
+          },
+          ...prev.challenges,
+        ],
+      }));
+      notify("Yeni yarışma eklendi!", "success");
+    },
+    [currentPartner, mutateState, notify],
+  );
+
+  const incrementChallengeScore = useCallback(
+    (id: string, partner: PartnerId, delta: number) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        challenges: prev.challenges.map((c) => {
+          if (c.id !== id) return c;
+          const nextScore = Math.max(0, c.scores[partner] + delta);
+          return {
+            ...c,
+            scores: { ...c.scores, [partner]: nextScore },
+            updatedAt: now,
+          };
+        }),
+      }));
+    },
+    [mutateState],
+  );
+
+  const deleteChallenge = useCallback(
+    (id: string) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        challenges: prev.challenges.map((c) =>
+          c.id === id ? { ...c, deleted: true, updatedAt: now } : c,
+        ),
+      }));
+    },
+    [mutateState],
+  );
+
+  const recordReflexScore = useCallback(
+    (ms: number): boolean => {
+      const prevRec = stateRef.current.reflexRecords[currentPartner];
+      const isNewRecord = !prevRec || ms < prevRec.bestMs;
+      const now = Date.now();
+      if (isNewRecord) {
+        mutateState((prev) => ({
+          ...prev,
+          reflexRecords: {
+            ...prev.reflexRecords,
+            [currentPartner]: {
+              partner: currentPartner,
+              bestMs: ms,
+              updatedAt: now,
+            },
+          },
+          bonusPoints: {
+            ...prev.bonusPoints,
+            [currentPartner]: (prev.bonusPoints[currentPartner] ?? 0) + 3,
+          },
+        }));
+        notify(`Yeni kişisel rekor: ${ms} ms! (+3 puan)`, "success");
+      }
+      return isNewRecord;
+    },
+    [currentPartner, mutateState, notify],
+  );
+
+  const addBonusPoints = useCallback(
+    (partner: PartnerId, points: number) => {
+      mutateState((prev) => ({
+        ...prev,
+        bonusPoints: {
+          ...prev.bonusPoints,
+          [partner]: Math.max(0, (prev.bonusPoints[partner] ?? 0) + points),
+        },
+      }));
+    },
+    [mutateState],
+  );
+
+  const createQuizRound = useCallback(
+    (input: { question: string; options: string[]; secretAnswer: string }) => {
+      const now = Date.now();
+      const round: QuizRound = {
+        id: createId("qz"),
+        question: input.question.trim(),
+        author: currentPartner,
+        options: input.options,
+        secretAnswer: input.secretAnswer,
+        updatedAt: now,
+      };
+      mutateState((prev) => ({
+        ...prev,
+        quizRounds: [round, ...prev.quizRounds],
+      }));
+      notify("Quiz sorusu hazır! Karşı taraf tahmin edebilir.", "success");
+    },
+    [currentPartner, mutateState, notify],
+  );
+
+  const answerQuizRound = useCallback(
+    (id: string, guess: string): boolean => {
+      const target = stateRef.current.quizRounds.find((q) => q.id === id);
+      if (!target) return false;
+      const isCorrect = target.secretAnswer === guess;
+      const now = Date.now();
+
+      mutateState((prev) => ({
+        ...prev,
+        quizRounds: prev.quizRounds.map((q) =>
+          q.id === id
+            ? {
+                ...q,
+                guessedAnswer: guess,
+                guessedBy: currentPartner,
+                isCorrect,
+                updatedAt: now,
+              }
+            : q,
+        ),
+        bonusPoints: isCorrect
+          ? {
+              ...prev.bonusPoints,
+              [currentPartner]: (prev.bonusPoints[currentPartner] ?? 0) + 5,
+            }
+          : prev.bonusPoints,
+      }));
+
+      notify(
+        isCorrect ? "Doğru bildin! +5 puan kazandın!" : "Bu sefer tutmadı, sürpriz cevap açıldı!",
+        isCorrect ? "success" : "info",
+      );
+      return isCorrect;
+    },
+    [currentPartner, mutateState, notify],
+  );
+
+  const addPlace = useCallback(
+    (input: {
+      name: string;
+      city: string;
+      category: PlaceCategory;
+      note: string;
+    }) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        places: [
+          {
+            id: createId("plc"),
+            name: input.name.trim(),
+            city: input.city.trim(),
+            category: input.category,
+            visited: false,
+            addedBy: currentPartner,
+            note: input.note.trim(),
+            updatedAt: now,
+          },
+          ...prev.places,
+        ],
+      }));
+      notify("Gezilecek yer eklendi!", "success");
+    },
+    [currentPartner, mutateState, notify],
+  );
+
+  const togglePlaceVisited = useCallback(
+    (id: string) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        places: prev.places.map((p) =>
+          p.id === id ? { ...p, visited: !p.visited, updatedAt: now } : p,
+        ),
+      }));
+    },
+    [mutateState],
+  );
+
+  const deletePlace = useCallback(
+    (id: string) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        places: prev.places.map((p) =>
+          p.id === id ? { ...p, deleted: true, updatedAt: now } : p,
+        ),
+      }));
+    },
+    [mutateState],
+  );
+
+  const addFood = useCallback(
+    (input: {
+      name: string;
+      placeName: string;
+      category: FoodCategory;
+      note: string;
+    }) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        foods: [
+          {
+            id: createId("fod"),
+            name: input.name.trim(),
+            placeName: input.placeName.trim(),
+            category: input.category,
+            tried: false,
+            addedBy: currentPartner,
+            ratings: {},
+            note: input.note.trim(),
+            updatedAt: now,
+          },
+          ...prev.foods,
+        ],
+      }));
+      notify("Lezzet listesine eklendi!", "success");
+    },
+    [currentPartner, mutateState, notify],
+  );
+
+  const toggleFoodTried = useCallback(
+    (id: string) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        foods: prev.foods.map((f) =>
+          f.id === id ? { ...f, tried: !f.tried, updatedAt: now } : f,
+        ),
+      }));
+    },
+    [mutateState],
+  );
+
+  const rateFood = useCallback(
+    (id: string, rating: number) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        foods: prev.foods.map((f) =>
+          f.id === id
+            ? {
+                ...f,
+                ratings: { ...f.ratings, [currentPartner]: rating },
+                updatedAt: now,
+              }
+            : f,
+        ),
+      }));
+    },
+    [currentPartner, mutateState],
+  );
+
+  const deleteFood = useCallback(
+    (id: string) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        foods: prev.foods.map((f) =>
+          f.id === id ? { ...f, deleted: true, updatedAt: now } : f,
+        ),
+      }));
+    },
+    [mutateState],
+  );
+
+  const addActivity = useCallback(
+    (input: {
+      title: string;
+      description: string;
+      category: ActivityCategory;
+    }) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        activities: [
+          {
+            id: createId("act"),
+            title: input.title.trim(),
+            description: input.description.trim(),
+            category: input.category,
+            completed: false,
+            addedBy: currentPartner,
+            updatedAt: now,
+          },
+          ...prev.activities,
+        ],
+      }));
+      notify("Yeni aktivite fikri eklendi!", "success");
+    },
+    [currentPartner, mutateState, notify],
+  );
+
+  const toggleActivityCompleted = useCallback(
+    (id: string) => {
+      const now = Date.now();
+      const todayIso = new Date().toISOString().slice(0, 10);
+      mutateState((prev) => ({
+        ...prev,
+        activities: prev.activities.map((a) =>
+          a.id === id
+            ? {
+                ...a,
+                completed: !a.completed,
+                completedAt: !a.completed ? todayIso : undefined,
+                updatedAt: now,
+              }
+            : a,
+        ),
+      }));
+    },
+    [mutateState],
+  );
+
+  const deleteActivity = useCallback(
+    (id: string) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        activities: prev.activities.map((a) =>
+          a.id === id ? { ...a, deleted: true, updatedAt: now } : a,
+        ),
+      }));
+    },
+    [mutateState],
+  );
+
+  const addSpecialDate = useCallback(
+    (input: {
+      title: string;
+      date: string;
+      repeatYearly: boolean;
+      icon: string;
+    }) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        specialDates: [
+          ...prev.specialDates,
+          {
+            id: createId("spd"),
+            title: input.title.trim(),
+            date: input.date,
+            repeatYearly: input.repeatYearly,
+            icon: input.icon,
+            updatedAt: now,
+          },
+        ],
+      }));
+      notify("Özel gün eklendi!", "success");
+    },
+    [mutateState, notify],
+  );
+
+  const deleteSpecialDate = useCallback(
+    (id: string) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        specialDates: prev.specialDates.map((d) =>
+          d.id === id ? { ...d, deleted: true, updatedAt: now } : d,
+        ),
+      }));
+    },
+    [mutateState],
+  );
+
+  const addLoveNote = useCallback(
+    (text: string) => {
+      const clean = text.trim();
+      if (!clean) return;
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        loveNotes: [
+          {
+            id: createId("not"),
+            author: currentPartner,
+            text: clean,
+            createdAt: new Date().toISOString().slice(0, 10),
+            updatedAt: now,
+          },
+          ...prev.loveNotes,
+        ],
+      }));
+      notify("Not bırakıldı! 💗", "success");
+    },
+    [currentPartner, mutateState, notify],
+  );
+
+  const deleteLoveNote = useCallback(
+    (id: string) => {
+      const now = Date.now();
+      mutateState((prev) => ({
+        ...prev,
+        loveNotes: prev.loveNotes.map((n) =>
+          n.id === id ? { ...n, deleted: true, updatedAt: now } : n,
+        ),
+      }));
+    },
+    [mutateState],
+  );
+
+  const updateSyncConfig = useCallback(
+    async (next: SyncConfig) => {
+      setSyncConfig(next);
+      saveSyncConfig(next);
+      if (isSyncConfigured(next)) {
+        await runSync(next, true);
+      } else {
+        setSyncStatus("local");
+        setSyncError(null);
+        notify("Yalnızca bu cihazda yerel mod aktif.");
+      }
+    },
+    [notify, runSync],
+  );
+
+  const createGithubRoom = useCallback(
+    async (token: string): Promise<string | null> => {
+      try {
+        setSyncStatus("syncing");
+        const gistId = await createSharedGist(token, stateRef.current);
+        const next: SyncConfig = {
+          ...configRef.current,
+          mode: "github",
+          githubToken: token.trim(),
+          githubGistId: gistId,
+        };
+        setSyncConfig(next);
+        saveSyncConfig(next);
+        setSyncStatus("synced");
+        setLastSyncedAt(Date.now());
+        notify("Gizli ortak GitHub Gist odası oluşturuldu!", "success");
+        return gistId;
+      } catch (err) {
+        const message =
+          err instanceof Error ? err.message : "Gist oluşturulamadı";
+        setSyncStatus("error");
+        setSyncError(message);
+        notify(message, "danger");
+        return null;
+      }
+    },
+    [notify],
+  );
+
+  const triggerSync = useCallback(
+    async (showToast = true) => {
+      await runSync(undefined, showToast);
+    },
+    [runSync],
+  );
+
+  const importStateJson = useCallback(
+    (jsonText: string): boolean => {
+      try {
+        const parsed = JSON.parse(jsonText) as CoupleAppState;
+        if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.movies)) {
+          notify("Geçersiz yedek formatı.", "danger");
+          return false;
+        }
+        mutateState((prev) => mergeAppState(prev, parsed));
+        notify("Yedek veriler mevcut verilerle birleştirildi!", "success");
+        return true;
+      } catch {
+        notify("JSON okunamadı.", "danger");
+        return false;
+      }
+    },
+    [mutateState, notify],
+  );
+
+  const exportStateJson = useCallback(() => {
+    return JSON.stringify(stateRef.current, null, 2);
+  }, []);
+
+  const value = useMemo<AppContextValue>(
+    () => ({
+      state,
+      activePartner,
+      activeTab,
+      syncConfig,
+      syncStatus,
+      lastSyncedAt,
+      syncError,
+      syncSheetOpen,
+      toast,
+      setActivePartner,
+      setActiveTab,
+      setSyncSheetOpen,
+      notify,
+      updateRelationshipStartDate,
+      updateMood,
+      sendMissYouPing,
+      addMovie,
+      setMovieStatus,
+      rateMovie,
+      deleteMovie,
+      addSavingEntry,
+      deleteSavingEntry,
+      setMonthlyTarget,
+      addSavingGoal,
+      deleteSavingGoal,
+      addChallenge,
+      incrementChallengeScore,
+      deleteChallenge,
+      recordReflexScore,
+      addBonusPoints,
+      createQuizRound,
+      answerQuizRound,
+      addPlace,
+      togglePlaceVisited,
+      deletePlace,
+      addFood,
+      toggleFoodTried,
+      rateFood,
+      deleteFood,
+      addActivity,
+      toggleActivityCompleted,
+      deleteActivity,
+      addSpecialDate,
+      deleteSpecialDate,
+      addLoveNote,
+      deleteLoveNote,
+      updateSyncConfig,
+      createGithubRoom,
+      triggerSync,
+      importStateJson,
+      exportStateJson,
+    }),
+    [
+      state,
+      activePartner,
+      activeTab,
+      syncConfig,
+      syncStatus,
+      lastSyncedAt,
+      syncError,
+      syncSheetOpen,
+      toast,
+      setActivePartner,
+      notify,
+      updateRelationshipStartDate,
+      updateMood,
+      sendMissYouPing,
+      addMovie,
+      setMovieStatus,
+      rateMovie,
+      deleteMovie,
+      addSavingEntry,
+      deleteSavingEntry,
+      setMonthlyTarget,
+      addSavingGoal,
+      deleteSavingGoal,
+      addChallenge,
+      incrementChallengeScore,
+      deleteChallenge,
+      recordReflexScore,
+      addBonusPoints,
+      createQuizRound,
+      answerQuizRound,
+      addPlace,
+      togglePlaceVisited,
+      deletePlace,
+      addFood,
+      toggleFoodTried,
+      rateFood,
+      deleteFood,
+      addActivity,
+      toggleActivityCompleted,
+      deleteActivity,
+      addSpecialDate,
+      deleteSpecialDate,
+      addLoveNote,
+      deleteLoveNote,
+      updateSyncConfig,
+      createGithubRoom,
+      triggerSync,
+      importStateJson,
+      exportStateJson,
+    ],
+  );
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
+}
