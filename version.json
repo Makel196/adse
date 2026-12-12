@@ -1,14 +1,14 @@
 {
-  "version": "2.8.1",
-  "buildId": "2.8.1-20261212224428836",
-  "builtAt": "2026-12-12T22:44:28.836Z",
+  "version": "2.9.0",
+  "buildId": "2.9.0-20261212234019618",
+  "builtAt": "2026-12-12T23:40:19.618Z",
   "android": {
-    "runtimeVersion": "2.8",
-    "version": "2.8.0",
-    "versionCode": 9,
-    "sha256": "06978e82004340b7cf96b125f37e44e25d46e04501fd4831ea8d46b3fd299b34",
-    "size": 2986701,
-    "url": "https://github.com/Makel196/adse/releases/download/v2.8.0/ADSE.apk"
+    "runtimeVersion": "2.9",
+    "version": "2.9.0",
+    "versionCode": 10,
+    "sha256": "7eb42ca5375e8d67a848b2508475f7b25b81fce09f3b6703614463a6f6881177",
+    "size": 3051145,
+    "url": "https://github.com/Makel196/adse/releases/download/v2.9.0/ADSE.apk"
   },
-  "notes": "Videoyu odaya getiren kişi yönetici olur. Başlatma, duraklatma, zaman ve hız yöneticiden takip edilir; izleyenin ses ve tam ekranı kendine özeldir. Bu davranış için iki telefonda da güncel arayüz gerekir."
+  "notes": "Desteklenen film oynatıcıları ilk oynatma sonrası ADSE izleme alanına yerleşir. Film açılış başlığı ADSE temasına uyar; yönetici kontrolleri, yerel ses ve tam ekran uygulamanın içindedir. Android 2.9 gereklidir."
 }
