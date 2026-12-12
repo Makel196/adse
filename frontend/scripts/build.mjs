@@ -148,7 +148,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         buildId: meta.buildId,
         builtAt: meta.builtAt,
         notes:
-          "Özel karşılama ve yükleme sahneleri; dokununca canlanan ADSE simgesi.",
+          "Tasarımla uyumlu, daha küçük ve hafif kapatma düğmeleri.",
       },
       null,
       2,

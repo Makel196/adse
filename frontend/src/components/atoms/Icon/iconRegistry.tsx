@@ -511,8 +511,8 @@ export function renderSoftIcon(name: IconName, tint?: string): React.ReactNode {
     case "close":
       return (
         <g className="ip ip-close-x" fill={c("#493340")}>
-          <rect x="3" y="10.4" width="18" height="3.2" rx="1.6" transform="rotate(45 12 12)" />
-          <rect x="3" y="10.4" width="18" height="3.2" rx="1.6" transform="rotate(-45 12 12)" />
+          <rect x="3" y="10.8" width="18" height="2.4" rx="1.2" transform="rotate(45 12 12)" />
+          <rect x="3" y="10.8" width="18" height="2.4" rx="1.2" transform="rotate(-45 12 12)" />
         </g>
       );
 

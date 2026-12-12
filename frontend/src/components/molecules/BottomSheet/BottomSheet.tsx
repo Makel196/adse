@@ -138,9 +138,11 @@ export function BottomSheet({
             className="icon-button sheet-close-button"
             onClick={onClose}
             aria-label="Kapat"
-            style={{ background: colors.primarySoft, flexShrink: 0 }}
+            style={{ flexShrink: 0 }}
           >
-            <Icon name="close" size={22} color={colors.ink} />
+            <span className="sheet-close-face" aria-hidden="true">
+              <Icon name="close" size={18} color={colors.textSecondary} />
+            </span>
           </button>
         </div>
         <div
