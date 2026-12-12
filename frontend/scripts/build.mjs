@@ -11,7 +11,7 @@ const publicDir = path.join(rootDir, "public");
 function readAppMeta() {
   const pkg = JSON.parse(
     fs.readFileSync(path.join(rootDir, "package.json"), "utf8"),
-  ) as { version?: string };
+  );
   const version = pkg.version ?? "1.1.0";
   const now = new Date();
   const stamp = [
