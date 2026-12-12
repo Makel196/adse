@@ -16,7 +16,7 @@ APK'nın oturumu Chrome'dan ayrıdır; Chrome'da giriş yapılmış olması APK'
 
 Paket web görünümüyle birlikte pencere arka planını, yükleme/hata alanını, yeniden deneme düğmesini ve sistem çubuğu simgelerini de temaya uyarlar. Açık/koyu tercihi sonraki açılışlarda korunur. Sistem seçeneği Android’in gece modunu izler; özel tema tercihi sistem değişince değiştirilmez. Normal APK güncellemesinde eşleşme ve uygulama verisi korunur.
 
-Yeni native sürüm ADSEAndroid/2.3 işaretini gönderir. Güvenilir ADSE sayfasının üst çerçevesinden gelen adse://theme mesajı yalnızca üç tercih ve iki renk modu kabul eder; dış intent filtresine kayıtlı değildir. Yanlış kaynak, alt çerçeve, ilave/tekrarlanan parametreler ve tutarsız tercihler reddedilir. JavaScript–Java nesne köprüsü eklenmez. Android’in gerçek sistem modu, güvenilir sayfaya yalnızca sabit bir boolean DOM olayıyla bildirilir; böylece WebView’ın Activity temasına bağlı renk modu sinyali sistem tercihini yanlış yönlendirmez. Otomatik renk ters çevirme kullanılmaz.
+Yeni native sürüm ADSEAndroid/2.5 işaretini gönderir. Güvenilir ADSE sayfasının üst çerçevesinden gelen adse://theme mesajı yalnızca üç tercih ve iki renk modu kabul eder; dış intent filtresine kayıtlı değildir. Yanlış kaynak, alt çerçeve, ilave/tekrarlanan parametreler ve tutarsız tercihler reddedilir. JavaScript–Java nesne köprüsü eklenmez. Android’in gerçek sistem modu, güvenilir sayfaya yalnızca sabit bir boolean DOM olayıyla bildirilir; böylece WebView’ın Activity temasına bağlı renk modu sinyali sistem tercihini yanlış yönlendirmez. Otomatik renk ters çevirme kullanılmaz.
 
 ## Açılış melodisi
 
@@ -25,6 +25,20 @@ Yeni native sürüm ADSEAndroid/2.3 işaretini gönderir. Güvenilir ADSE sayfas
 Güvenilir üst sayfa tamamlandığında her sayfa için rastgele 128 bitlik bir açılış anahtarı `document.documentElement.dataset.introToken` alanına yazılır ve `adse-intro-ready` olayı gönderilir. Yalnızca bu anahtarı taşıyan, güvenilir ana çerçeveden gelen dar `adse://intro` play/stop istekleri kabul edilir. Bir sayfa için tek çalma hakkı vardır; bilinmeyen/tekrarlanan parametreler, geçersiz tema veya seviye, eski anahtar ve alt çerçeve reddedilir. Bu şema dış intent filtresine eklenmez. Java nesne köprüsü yoktur.
 
 Sayfa değişimi, hata, dış bağlantı, uygulamadan ayrılma, ekran kilidi veya Activity kapanışı sesi hemen durdurup AudioTrack kaynağını bırakır. Normal tamamlanma da kısa bir zaman sınırıyla kaynağı bırakır. Sessiz veya sıfır seviyeli tercih web katmanında isteği engeller.
+
+## Arka plan bildirimleri
+
+2.5.0 / versionCode 6 paketi Firebase Cloud Messaging kullanır; arka planda sorgulama veya foreground service çalıştırmaz. Android 13 ve üzerinde `POST_NOTIFICATIONS` izni yalnızca uygulamadaki bildirimleri açma düğmesine gerçek dokunuşla istenir. Sistem bildirim ayarları ve ses seviyesi değiştirilmez. Firebase kurulmamış pakette izin penceresi açılmaz; `setup-required` durumu bildirilir.
+
+Firebase projesine Android uygulaması `app.adse.couple` olarak eklenmeli ve istemci yapılandırması `android-app/app/google-services.json` konumuna konmalıdır. Bu istemci dosyası Git tarafından yok sayılır; servis hesabı anahtarı değildir. Sunucuya ait FCM kimlik bilgileri APK'ya veya bu dosyaya eklenmez. Sunucu göndericisinin ve bildirim veritabanı geçişinin de ayrıca kurulması gerekir. Kurulum tamamlanmadan gerçek FCM teslimatı doğrulanmış sayılmaz. FCM için Google Play hizmetleri bulunan bir cihaz gerekir.
+
+Bağımlılıklar resmî [Firebase Android kurulum belgesi](https://firebase.google.com/docs/android/setup) ve Google Maven üzerinden doğrulanmıştır: BoM 35.3.0, Cloud Messaging 26.0.3, Google Services eklentisi 4.6.0. Token tabanlı HTTP v1 gönderimiyle uyumluluk için mevcut `getToken`/`onNewToken` yolu kullanılır; yeni FID tabanlı gönderime geçilmez. Analytics eklenmez; otomatik token kaydı başlangıçta kapalıdır.
+
+Bildirim köprüsü aynı sayfanın 128 bitlik `introToken` anahtarını kullanır. `adse://notifications` yalnızca `status`, `enable`, `token`, `bind` ve `unbind` eylemlerini kabul eder. Güvenilir üst sayfa, ana çerçeve, GET, yönlendirme olmaması, güncel anahtar ve Activity'nin önde olması zorunludur. `enable` ayrıca gerçek kullanıcı dokunuşu ister. `bind` yalnızca `action`, küçük harf UUID `binding` ve `token`; diğer eylemler yalnızca `action` ve `token` alanlarını kabul eder. Java nesne köprüsü eklenmez.
+
+İzin/kurulum sonucu `adse-push-status`, token ve kalıcı cihaz UUID'si `adse-push-token` DOM olayıyla yalnız güvenilir öndeki sayfaya aktarılır. Supabase oturumu Java'ya verilmez. Web katmanı token'ı kendi doğrulanmış oturumuyla kaydettikten sonra sunucunun döndürdüğü binding UUID'sini native katmana bağlar. Çıkışta `unbind` bu bağlantıyı internet gerektirmeden kalıcı olarak siler ve mevcut bildirimi kaldırır.
+
+Sunucu HTTP v1 **yalnız data** mesajı göndermelidir: `type=adse-new-changes`, ilgili `bindingId`, UUID `eventId` ve en fazla 160 karakterli `title`. Üst düzey `notification` payload kullanılmaz; Android'in otomatik gösterimi uygulama filtresini atlayabilir. Native servis yalnız aktif bağlantıyla eşleşen mesajı, sabit “ADSE” üst başlığı ve “Adil yeni bir film ekledi” gibi kişi/işlem başlığıyla gösterir. Geçersiz metin genel açıklamaya döner; not, şiir, miktar, oda veya payload URL'si kullanılmaz. Her olayın ayrı bildirimi ve immutable PendingIntent'i vardır. Dokunma hedefi mevcut cihaz eşleşmesiyle tekrar doğrulanır. `adse-open-notifications` olayı, güvenilir sayfanın ilk `status` isteğiyle dinleyicileri hazır olduğunda `{eventId}` ile bir kez gönderilir; eski callback yeni dokunuşu tüketemez. Çıkış ADSE'nin görünen bildirimlerini temizler.
 
 ## Birlikte izleme ve sesli görüşme
 
@@ -39,10 +53,12 @@ Chromium'un iletişim cihazı seçimi hem RECORD_AUDIO hem MODIFY_AUDIO_SETTINGS
 Windows için JDK ve Android SDK kurulu olmalıdır. Bu bilgisayardaki Android Studio JBR 21, SDK 36 / Build Tools 35.0.0, Android Gradle Plugin 8.12.0 ve Gradle 8.13 kullanılmıştır. Resmî Gradle wrapper dosyaları projededir; dağıtımın SHA-256 özeti sabitlenmiştir. İlk kullanımda Gradle önbellekte yoksa resmî dağıtım indirilir ve özeti doğrulanır. Yeni SDK lisansları otomatik kabul edilmez.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Android.ps1 -VersionName 2.3.0 -VersionCode 5
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Android.ps1 -VersionName 2.5.0 -VersionCode 6
 ```
 
-APK'lar `android-app/artifacts/ADSE-2.3.0.apk` ve `android-app/artifacts/ADSE.apk` olarak hazırlanır. Script yerel URL/davet, açılış istek politikası ve PCM kontrollerini, release derlemesini ve lint'i çalıştırır; APK imzasını, hizalamasını ve manifest bilgisini doğrular. `build-info.json` dosyasında APK'nın SHA-256 özeti bulunur. Native sürüm varsayılanı web sürümünden bağımsızdır. Eksik önbellek bağımlılıklarını resmî Maven depolarından almak gerekirse `-Online` kullanılabilir; SDK paketi indirme kapalıdır. Farklı kurulumlarda `-JdkPath` ve `-SdkPath` verilebilir.
+APK'lar `android-app/artifacts/ADSE-2.5.0.apk` ve `android-app/artifacts/ADSE.apk` olarak hazırlanır. Script yerel URL/davet, açılış ve bildirim istek politikası, dokunuş sırası ve PCM kontrollerini, release derlemesini ve lint'i çalıştırır; APK imzasını, hizalamasını ve manifest bilgisini doğrular. `build-info.json` dosyasında APK'nın SHA-256 özeti bulunur. Native sürüm varsayılanı web sürümünden bağımsızdır. Eksik önbellek bağımlılıklarını resmî Maven depolarından almak gerekirse `-Online` kullanılabilir; SDK paketi indirme kapalıdır. Farklı kurulumlarda `-JdkPath` ve `-SdkPath` verilebilir.
+
+`google-services.json` eksikken release scripti durur. Yalnız yerel Java derleme/lint kontrolü için `-AllowUnconfiguredPush` kullanılabilir; bu seçenek release imzasını okumaz, APK hazırlamaz ve `artifacts` dosyalarını değiştirmez. Google Services eklentisi yalnız istemci dosyası mevcutken uygulanır; Firebase SDK bağımlılıkları dosya olmadan da derlenebilir.
 
 Android kabuğu değiştiğinde aynı imza anahtarı ve artırılmış `VersionCode` ile yeni APK üretin. Yalnızca web uygulaması değiştiğinde yeniden APK kurmak gerekmez. Kaldırıp yeniden kurmak yerel WebView oturumunu silebilir; normal APK güncellemesi hesabı korur.
 

@@ -7,6 +7,7 @@ import type { SurfaceProps } from "./Surface.types";
  * Path: src/components/atoms/Surface/Surface.tsx
  */
 export function Surface({
+  id,
   children,
   background = colors.surface,
   radius = radii.card,
@@ -16,6 +17,7 @@ export function Surface({
 }: SurfaceProps) {
   return (
     <Squircle
+      id={id}
       as={onClick ? "button" : "div"}
       onClick={onClick}
       radius={radius}

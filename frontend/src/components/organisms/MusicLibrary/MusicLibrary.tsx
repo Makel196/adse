@@ -10,6 +10,7 @@ import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
+import { notificationTargetId, NOTIFICATION_RECORD_MISSING, useNotificationTarget } from "@/hooks/useNotificationTarget";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
 import {
   MAX_MUSIC_ARTIST_LENGTH,
@@ -41,7 +42,7 @@ export function MusicLibrary() {
 }
 
 function WorldMusicLibrary() {
-  const { state, addMusic, updateMusic, deleteMusic } = useAppStore();
+  const { state, addMusic, updateMusic, deleteMusic, notificationDestination } = useAppStore();
   const partners = getPartners(state);
   const [editor, setEditor] = useState<MusicEditor | null>(null);
   const [error, setError] = useState("");
@@ -51,6 +52,7 @@ function WorldMusicLibrary() {
     return music ? [{ item, music }] : [];
   }).sort((a, b) => b.item.updatedAt - a.item.updatedAt), [state.loveNotes]);
   const nativeAndroid = typeof navigator !== "undefined" && /ADSEAndroid\//i.test(navigator.userAgent);
+  const missingTarget = useNotificationTarget(notificationDestination, "music", songs.some(({ item }) => item.id === notificationDestination?.entityId));
 
   function openEditor(id: string | null = null, content?: MusicContent) {
     setError("");
@@ -100,6 +102,7 @@ function WorldMusicLibrary() {
       </div>
     </Surface>
 
+    {missingTarget && <p className="notification-record-notice" role="status">{NOTIFICATION_RECORD_MISSING}</p>}
     {songs.length === 0 && <EmptyState
       icon="music"
       title="Bizim şarkımız hangisi?"
@@ -108,7 +111,7 @@ function WorldMusicLibrary() {
       onAction={() => openEditor()}
     />}
 
-    {songs.map(({ item, music }) => <Surface key={item.id} padding={16}
+    {songs.map(({ item, music }) => <Surface key={item.id} id={notificationTargetId("music", item.id)} padding={16}
       background={item.author === "adil" ? colors.cardLavender : colors.cardRose}>
       <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0, overflowWrap: "anywhere" }}>
         <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>

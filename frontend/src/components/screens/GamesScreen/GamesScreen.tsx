@@ -1,5 +1,5 @@
 import { getPartners } from "@/utils/partners";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
@@ -17,6 +17,7 @@ import { SpinDecisionWheel } from "@/components/organisms/SpinDecisionWheel";
 import { WHEEL_CHALLENGES } from "@/constants/quizQuestions";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
+import { notificationTargetId, NOTIFICATION_RECORD_MISSING, useNotificationTarget } from "@/hooks/useNotificationTarget";
 
 type GameSubTab = "challenges" | "reflex" | "quiz" | "wheel";
 
@@ -31,6 +32,7 @@ export function GamesScreen() {
     incrementChallengeScore,
     deleteChallenge,
     notify,
+    notificationDestination,
   } = useAppStore();
   const partners = getPartners(state);
 
@@ -44,6 +46,16 @@ export function GamesScreen() {
     () => state.challenges.filter((c) => !c.deleted),
     [state.challenges],
   );
+  const targetId = notificationDestination?.category === "games" ? notificationDestination.entityId : undefined;
+  const targetQuiz = state.quizRounds.find((round) => round.id === targetId);
+  const targetPartner = targetId === "adil" || targetId === "sevgi" ? targetId : null;
+  const targetReflex = targetPartner && state.reflexRecords[targetPartner];
+  const targetTab: GameSubTab = targetQuiz ? "quiz" : targetReflex ? "reflex" : "challenges";
+  useEffect(() => {
+    if (notificationDestination?.category === "games") setSubTab(targetTab);
+  }, [notificationDestination, targetTab]);
+  const missingTarget = useNotificationTarget(notificationDestination, "games",
+    !!targetQuiz || !!targetReflex || !!targetPartner || activeChallenges.some((challenge) => challenge.id === targetId), subTab === targetTab);
 
   const totalScores = useMemo(() => {
     let adil = state.bonusPoints.adil ?? 0;
@@ -139,6 +151,7 @@ export function GamesScreen() {
             }}
           >
             <Squircle
+              id={!targetReflex ? notificationTargetId("games", "adil") : undefined}
               radius={radii.control}
               background={colors.surface}
               style={{ padding: 18, textAlign: "center" }}
@@ -155,6 +168,7 @@ export function GamesScreen() {
             <Icon name="heart" size={22} />
 
             <Squircle
+              id={!targetReflex ? notificationTargetId("games", "sevgi") : undefined}
               radius={radii.control}
               background={colors.surface}
               style={{ padding: 18, textAlign: "center" }}
@@ -202,6 +216,7 @@ export function GamesScreen() {
         />
       </div>
 
+      {missingTarget && <p className="notification-record-notice" role="status">{NOTIFICATION_RECORD_MISSING}</p>}
       {subTab === "challenges" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <Button
@@ -226,7 +241,7 @@ export function GamesScreen() {
               const adilWon = ch.scores.adil >= ch.targetScore;
               const sevgiWon = ch.scores.sevgi >= ch.targetScore;
               return (
-                <Surface key={ch.id} radius={radii.card} padding={16}>
+                <Surface key={ch.id} id={notificationTargetId("games", ch.id)} radius={radii.card} padding={16}>
                   <div
                     style={{
                       display: "flex",
@@ -420,7 +435,7 @@ export function GamesScreen() {
         </div>
       )}
 
-      {subTab === "reflex" && <ReflexDuelGame />}
+      {subTab === "reflex" && <Squircle id={targetPartner ? notificationTargetId("games", targetPartner) : undefined} radius={radii.card}><ReflexDuelGame /></Squircle>}
       {subTab === "quiz" && <CoupleQuizGame />}
       {subTab === "wheel" && (
         <SpinDecisionWheel

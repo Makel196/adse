@@ -1,10 +1,11 @@
 ﻿[CmdletBinding()]
 param(
-    [string]$VersionName = '2.3.0',
-    [ValidateRange(1, 2100000000)][int]$VersionCode = 5,
+    [string]$VersionName = '2.5.0',
+    [ValidateRange(1, 2100000000)][int]$VersionCode = 6,
     [string]$JdkPath = 'C:\Program Files\Android\Android Studio\jbr',
     [string]$SdkPath = (Join-Path $env:LOCALAPPDATA 'Android\Sdk'),
-    [switch]$Online
+    [switch]$Online,
+    [switch]$AllowUnconfiguredPush
 )
 $ErrorActionPreference = 'Stop'
 $projectDir = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
@@ -18,7 +19,8 @@ $javacExe = Join-Path $JdkPath 'bin\javac.exe'
 $buildTools = Join-Path $SdkPath 'build-tools\35.0.0'
 $previousJavaHome = $env:JAVA_HOME
 $previousAndroidHome = $env:ANDROID_HOME
-$previousPassword = $env:ADSE_ANDROID_STORE_PASSWORD
+$previousPassword = $null
+$restoreSigningPassword = $false
 
 function Invoke-AndroidTool {
     param([string]$File, [string[]]$ArgumentList)
@@ -27,11 +29,21 @@ function Invoke-AndroidTool {
 }
 try {
     if ($VersionName -notmatch '^\d+\.\d+\.\d+(?:\.\d+)?$') { throw 'Gecerli bir surum adi gerekli.' }
+    $firebaseConfig = Join-Path $androidDir 'app\google-services.json'
+    if (-not (Test-Path -LiteralPath $firebaseConfig -PathType Leaf) -and -not $AllowUnconfiguredPush) {
+        throw 'Firebase google-services.json eksik. Bildirim kurulumu tamamlanmadan release APK hazirlanamaz. Yalniz derleme/lint kontrolu icin -AllowUnconfiguredPush kullanin; bu secenek APK veya yayin dosyasi uretmez.'
+    }
+    if ($AllowUnconfiguredPush) { Write-Output 'Yalniz push derleme/lint kontrolu: release imzasi okunmaz ve APK/yayin dosyasi uretilmez.' }
+    if (-not $AllowUnconfiguredPush) {
+        $previousPassword = $env:ADSE_ANDROID_STORE_PASSWORD
+        $restoreSigningPassword = $true
+    }
     foreach ($file in @($javaExe, $javacExe, $keytoolExe, (Join-Path $buildTools 'aapt.exe'), (Join-Path $buildTools 'apksigner.bat'), (Join-Path $SdkPath 'platforms\android-36\android.jar'))) {
         if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw ('Kurulu Android araci bulunamadi: ' + $file) }
     }
     $env:JAVA_HOME = $JdkPath
     $env:ANDROID_HOME = $SdkPath
+    if (-not $AllowUnconfiguredPush) {
     New-Item -ItemType Directory -Force -Path $privateDir | Out-Null
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
     $userGrant = '*' + $identity + ':(OI)(CI)F'
@@ -50,12 +62,14 @@ try {
         [IO.File]::WriteAllText($signingPath, $settings, [Text.UTF8Encoding]::new($false))
         $password = $null
     }
+    }
     [IO.File]::WriteAllText((Join-Path $androidDir 'local.properties'), ('sdk.dir=' + $SdkPath.Replace('\', '/').Replace(':', '\:') + "`n"), [Text.UTF8Encoding]::new($false))
     $classes = Join-Path $androidDir 'build\navigation-checks'
     New-Item -ItemType Directory -Force -Path $classes | Out-Null
-    Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\TrustedNavigation.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundSession.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundPcm.java'), (Join-Path $androidDir 'tests\NavigationChecks.java'), (Join-Path $androidDir 'tests\IntroSoundChecks.java'))
+    Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\TrustedNavigation.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundSession.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundPcm.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\PushBridgePolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\NotificationTapQueue.java'), (Join-Path $androidDir 'tests\NavigationChecks.java'), (Join-Path $androidDir 'tests\IntroSoundChecks.java'), (Join-Path $androidDir 'tests\PushNotificationChecks.java'))
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.NavigationChecks')
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.IntroSoundChecks')
+    Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.PushNotificationChecks')
     $javaHomeArgument = '-Dorg.gradle.java.home=' + $JdkPath
     $wrapperJar = Join-Path $androidDir 'gradle\wrapper\gradle-wrapper.jar'
     if (Test-Path -LiteralPath $wrapperJar -PathType Leaf) {
@@ -69,8 +83,11 @@ try {
     if (-not $Online) { $arguments += '--offline' }
     $versionNameArgument = '-PappVersionName=' + $VersionName
     $versionCodeArgument = '-PappVersionCode=' + $VersionCode
-    $arguments += @($versionNameArgument, $versionCodeArgument, ':app:assembleRelease', ':app:lintRelease')
+    $arguments += @($versionNameArgument, $versionCodeArgument)
+    if ($AllowUnconfiguredPush) { $arguments += @('-PunconfiguredPushChecks=true', ':app:compileDebugJavaWithJavac', ':app:lintDebug') }
+    else { $arguments += @(':app:assembleRelease', ':app:lintRelease') }
     Invoke-AndroidTool $javaExe $arguments
+    if ($AllowUnconfiguredPush) { Write-Output 'Push derleme/lint kontrolu tamamlandi; release APK ve artifacts degistirilmedi.'; return }
     $apk = Join-Path $androidDir 'app\build\outputs\apk\release\app-release.apk'
     if (-not (Test-Path -LiteralPath $apk)) { throw 'Imzali APK olusmadi.' }
     $outDir = Join-Path $androidDir 'artifacts'
@@ -90,7 +107,9 @@ try {
     Write-Error $_.Exception.Message
     exit 1
 } finally {
-    foreach ($item in @(@('JAVA_HOME', $previousJavaHome), @('ANDROID_HOME', $previousAndroidHome), @('ADSE_ANDROID_STORE_PASSWORD', $previousPassword))) {
+    $restoreVariables = @(@('JAVA_HOME', $previousJavaHome), @('ANDROID_HOME', $previousAndroidHome))
+    if ($restoreSigningPassword) { $restoreVariables += ,@('ADSE_ANDROID_STORE_PASSWORD', $previousPassword) }
+    foreach ($item in $restoreVariables) {
         if ($null -eq $item[1]) { [Environment]::SetEnvironmentVariable($item[0], $null, 'Process') }
         else { [Environment]::SetEnvironmentVariable($item[0], $item[1], 'Process') }
     }

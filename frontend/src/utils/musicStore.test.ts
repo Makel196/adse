@@ -21,6 +21,7 @@ const source = buildSync({
     "react/jsx-runtime",
     "@/services",
     "@/hooks/useAppUpdates",
+    "@/hooks/useNotifications",
     "@/hooks/useCloudAccount",
     "@/services/cloudService",
     "@/services/soundService",
@@ -72,6 +73,7 @@ function setup(initial = createInitialAppState(), initialTime = 1_000) {
       saveStoredState: (next: CoupleAppState) => saves.push(JSON.parse(JSON.stringify(next))),
     },
     "@/hooks/useAppUpdates": { useAppUpdates: () => ({}) },
+    "@/hooks/useNotifications": { useNotifications: () => ({ items: [], unreadCount: 0, refresh: async () => {}, markRead: async () => {}, addRelease() {}, setOpen() {} }) },
     "@/hooks/useCloudAccount": {
       useCloudAccount: () => ({
         loading: false,

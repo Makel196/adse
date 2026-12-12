@@ -80,6 +80,34 @@ async function cloudRequest(): Promise<CloudRequest> {
   if (owner.userId !== user.id) throw staleRequest();
   return { client: requestClient, owner };
 }
+
+export type PrivateNotificationRpc =
+  | "adse_list_notifications"
+  | "adse_mark_notifications_read"
+  | "adse_register_push_token"
+  | "adse_unregister_push_token";
+
+/** Reuse the existing authenticated client; the server also checks the exact room. */
+export async function callPrivateRoomRpc(
+  name: PrivateNotificationRpc,
+  args: Record<string, unknown>,
+  expected: { userId: string; roomId: string },
+): Promise<unknown> {
+  const allowed: readonly string[] = ["adse_list_notifications", "adse_mark_notifications_read", "adse_register_push_token", "adse_unregister_push_token"];
+  if (!allowed.includes(name)) throw new Error("Bildirim işlemi tanınmıyor.");
+  const request = await cloudRequest();
+  if (request.owner.userId !== expected.userId) throw staleRequest();
+  const room = cachedRoomOwner && identityEpoch.current(cachedRoomOwner) ? cachedRoom : await getMyRoom();
+  assertRequest(request);
+  if (room?.id !== expected.roomId) throw staleRequest();
+  const { data, error } = await request.client.rpc(name, { ...args, p_room: expected.roomId });
+  assertRequest(request);
+  if (cachedRoom?.id !== expected.roomId) throw staleRequest();
+  if (error) {
+    throw Object.assign(new Error(error.code === "42501" ? "Bu dünyanın bildirimlerine erişimin yok." : "Bildirimler şu an güncellenemedi. Yeniden deneyebilirsin."), { code: error.code });
+  }
+  return data;
+}
 function beginAuth(kind: CloudAuthKind, email?: string) {
   const requestClient = requireClient();
   const id = ++authActionId;
@@ -818,6 +846,9 @@ export function subscribeRoomPresence(
         if (alive && current() && !hidden()) onRemoteChange();
       },
     )
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "adse_notifications", filter: `room_id=eq.${room.id}` }, () => {
+      if (alive && current() && !hidden()) onRemoteChange();
+    })
     .on("presence", { event: "sync" }, () => {
       void refresh();
     });

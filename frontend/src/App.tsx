@@ -3,6 +3,7 @@ import { SyncSettingsSheet } from "@/components/organisms/SyncSettingsSheet";
 import { TransitionSplash } from "@/components/organisms/TransitionSplash";
 import { SplashScreen } from "@/components/organisms/SplashScreen";
 import { UpdateDialog } from "@/components/organisms/UpdateDialog";
+import { NotificationsSheet } from "@/components/organisms/NotificationsSheet";
 import { OfflineAccess } from "@/components/organisms/OfflineAccess";
 import { Squircle } from "@/components/atoms/Squircle";
 import { colors } from "@/constants/theme";
@@ -131,6 +132,7 @@ export function AppShell() {
             <ToastBanner toast={toast} />
             <SyncSettingsSheet />
             <UpdateDialog />
+            <NotificationsSheet />
           </div>
           {updates.applying ? (
             <TransitionSplash visible variant="updating" />

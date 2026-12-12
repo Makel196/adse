@@ -15,6 +15,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      build_id: ${{ steps.release.outputs.build_id }}
     permissions:
       contents: read
       pages: read
@@ -54,6 +56,18 @@ jobs:
         working-directory: frontend
         run: npm run build
 
+      - name: Yayin kimligini kaydet
+        id: release
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const { buildId } = JSON.parse(fs.readFileSync('frontend/dist/version.json', 'utf8'));
+          if (typeof buildId !== 'string' || !/^[A-Za-z0-9.-]{1,128}$/.test(buildId)) {
+            throw new Error('Yayin kimligi gecersiz.');
+          }
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `build_id=${buildId}\n`);
+          NODE
+
       - name: Pages paketini hazirla
         uses: actions/upload-pages-artifact@v4
         with:
@@ -73,3 +87,67 @@ jobs:
       - name: GitHub Pages yayinla
         id: deployment
         uses: actions/deploy-pages@v4
+
+      - name: Yeni surum telefon bildirimini gonder
+        timeout-minutes: 4
+        env:
+          EXPECTED_BUILD_ID: ${{ needs.build.outputs.build_id }}
+          ADSE_PUSH_WEBHOOK_SECRET: ${{ secrets.ADSE_PUSH_WEBHOOK_SECRET }}
+        run: |
+          node <<'NODE'
+          async function main() {
+            const secret = process.env.ADSE_PUSH_WEBHOOK_SECRET;
+            if (!secret) {
+              console.log('ADSE_PUSH_WEBHOOK_SECRET tanimli degil; telefon surum bildirimi atlandi. Pages yayini tamamlandi.');
+              return;
+            }
+            const buildId = process.env.EXPECTED_BUILD_ID;
+            if (!/^[a-f0-9]{64}$/.test(secret) || !/^[A-Za-z0-9.-]{1,128}$/.test(buildId ?? '')) {
+              throw new Error('Bildirim yapilandirmasi gecersiz.');
+            }
+            const manifest = 'https://makel196.github.io/adse/version.json';
+            const endpoint = 'https://kyohigqvchetmnijjpuh.supabase.co/functions/v1/push-dispatch';
+            async function json(url, options, timeout) {
+              const response = await fetch(url, { ...options, redirect: 'error', signal: AbortSignal.timeout(timeout) });
+              if (!response.ok || !response.body) throw new Error('Bildirim istegi tamamlanamadi.');
+              const reader = response.body.getReader();
+              const chunks = [];
+              let length = 0;
+              try {
+                for (;;) {
+                  const part = await reader.read();
+                  if (part.done) break;
+                  length += part.value.byteLength;
+                  if (length > 32768) { await reader.cancel(); throw new Error('Yanit siniri asildi.'); }
+                  chunks.push(Buffer.from(part.value));
+                }
+              } finally { reader.releaseLock(); }
+              return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+            }
+            const deadline = Date.now() + 60000;
+            let visible = false;
+            do {
+              try {
+                const live = await json(`${manifest}?t=${crypto.randomUUID()}`, {
+                  headers: { 'Cache-Control': 'no-cache' }, cache: 'no-store',
+                }, 10000);
+                visible = live?.buildId === buildId;
+              } catch { visible = false; }
+              if (visible || Date.now() >= deadline) break;
+              await new Promise((resolve) => setTimeout(resolve, 3000));
+            } while (Date.now() < deadline);
+            if (!visible) throw new Error('Pages surumu henuz dogrulanamadi.');
+            const headers = { 'Content-Type': 'application/json', 'x-adse-push-secret': secret };
+            const created = await json(endpoint, { method: 'POST', headers, body: JSON.stringify({ action: 'release' }) }, 20000);
+            if (created?.pushReady !== true || !Number.isInteger(created.created) || created.created < 0) {
+              throw new Error('Telefon bildirim saglayicisi hazir degil.');
+            }
+            const dispatch = await json(endpoint, { method: 'POST', headers, body: JSON.stringify({ action: 'dispatch' }) }, 55000);
+            if (!Number.isInteger(dispatch?.sent) || dispatch.sent < 0) throw new Error('Bildirim gonderimi dogrulanamadi.');
+            console.log(`Yeni surum kaydi: ${created.created}; gonderilen telefon bildirimi: ${dispatch.sent}`);
+          }
+          main().catch(() => {
+            console.error('Telefon surum bildirimi tamamlanamadi. Pages yayini korunuyor; kurulumu kontrol edip deploy isini yeniden calistirin.');
+            process.exitCode = 1;
+          });
+          NODE

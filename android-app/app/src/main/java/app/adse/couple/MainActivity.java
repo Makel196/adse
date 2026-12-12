@@ -5,6 +5,7 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
@@ -36,6 +37,7 @@ import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import org.json.JSONObject;
+import com.google.firebase.messaging.FirebaseMessaging;
 
 /** A small Android host for the same trusted, independently updated ADSE app. */
 public final class MainActivity extends Activity {
@@ -44,6 +46,7 @@ public final class MainActivity extends Activity {
     private static final int DARK = Color.rgb(27, 21, 30);
     private static final int INK = Color.rgb(73, 51, 64);
     private static final int MICROPHONE_PERMISSION = 21;
+    private static final int NOTIFICATIONS_PERMISSION = 25;
     private FrameLayout root;
     private WebView webView;
     private LinearLayout message;
@@ -62,11 +65,25 @@ public final class MainActivity extends Activity {
     private int microphonePageGeneration;
     private final IntroSoundSession introSession = new IntroSoundSession();
     private final NativeIntroSound introSound = new NativeIntroSound();
+    private final NotificationTapQueue notificationTaps = new NotificationTapQueue();
+    private long notificationTapInFlight;
+    private int pushReadyGeneration = -1;
+    private boolean notificationPromptOpen;
+    private boolean tokenRequestInFlight;
+    private SharedPreferences pushPreferences;
+    private final SharedPreferences.OnSharedPreferenceChangeListener pushPreferenceListener = (preferences, key) -> {
+        if (PushNotifications.TOKEN_KEY.equals(key)) publishPushToken(pageGeneration);
+    };
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override public void onCreate(Bundle state) {
         setTheme(isSystemDark() ? R.style.AppThemeDark : R.style.AppTheme);
         super.onCreate(state);
+        pushPreferences = PushNotifications.preferences(this);
+        pushPreferences.registerOnSharedPreferenceChangeListener(pushPreferenceListener);
+        if (state != null && state.getBoolean("pending_notification_open", false))
+            notificationTaps.enqueue(state.getString("pending_notification_event"), state.getString("pending_notification_binding"));
+        captureNotificationTap(getIntent());
         themeMode = getPreferences(MODE_PRIVATE).getString("theme_mode", "system");
         if (!"light".equals(themeMode) && !"dark".equals(themeMode)) themeMode = "system";
         darkTheme = "dark".equals(themeMode) || ("system".equals(themeMode) && isSystemDark());
@@ -92,7 +109,7 @@ public final class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.3");
+        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.5");
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
@@ -123,6 +140,13 @@ public final class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
+                if ("adse".equalsIgnoreCase(request.getUrl().getScheme()) && "notifications".equalsIgnoreCase(request.getUrl().getHost())) {
+                    PushBridgePolicy.Request push = PushBridgePolicy.parse(url, view.getUrl(), request.isForMainFrame(),
+                        request.getMethod(), request.isRedirect(), foreground && !failedNavigation && !rendererGone && !isFinishing() && !isDestroyed(),
+                        request.hasGesture(), introSession.currentToken(pageGeneration));
+                    if (push != null) handlePushRequest(push);
+                    return true;
+                }
                 if ("adse".equalsIgnoreCase(request.getUrl().getScheme()) && "intro".equalsIgnoreCase(request.getUrl().getHost())) {
                     if (!"GET".equals(request.getMethod()) || request.isRedirect()) return true;
                     TrustedNavigation.IntroRequest intro = TrustedNavigation.introSoundSettings(
@@ -153,6 +177,8 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 pageGeneration++;
+                pushReadyGeneration = -1;
+                notificationTapInFlight = 0;
                 introSound.stop();
                 introSession.newPage(pageGeneration);
                 denyPendingMicrophone();
@@ -207,8 +233,20 @@ public final class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        if (captureNotificationTap(intent)) { deliverNotificationTap(); return; }
         String target = invitationTarget(intent.getData());
         if (target != null && webView != null && !rendererGone) { pendingTarget = target; webView.loadUrl(target); }
+    }
+    private boolean captureNotificationTap(Intent intent) {
+        if (intent == null || !PushNotifications.OPEN_INBOX.equals(intent.getAction())) return false;
+        String binding = intent.getStringExtra("adse_notification_binding");
+        String event = intent.getStringExtra("adse_notification_event");
+        if (!PushBridgePolicy.validBinding(binding) || !binding.equals(PushNotifications.binding(this)) || !PushBridgePolicy.validBinding(event)) return true;
+        notificationTaps.enqueue(event, binding);
+        // The fixed local action is consumed once; no payload URL or personal data is accepted.
+        intent.setAction(Intent.ACTION_MAIN);
+        intent.setData(null);
+        return true;
     }
     private static String invitationTarget(Uri uri) { return uri == null ? null : TrustedNavigation.invitationTarget(uri.toString()); }
     public static boolean isTrusted(String value) { return TrustedNavigation.isTrusted(value); }
@@ -248,6 +286,12 @@ public final class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == NOTIFICATIONS_PERMISSION) {
+            notificationPromptOpen = false;
+            publishPushStatus();
+            if (PushNotifications.granted(this)) requestPushToken();
+            return;
+        }
         if (requestCode != MICROPHONE_PERMISSION) return;
         microphonePromptOpen = false;
         if (grantResults.length != 1 || grantResults[0] != PackageManager.PERMISSION_GRANTED) denyPendingMicrophone();
@@ -294,6 +338,8 @@ public final class MainActivity extends Activity {
     private void showError(String text) {
         introSound.stop();
         introSession.invalidate();
+        pushReadyGeneration = -1;
+        notificationTapInFlight = 0;
         failedNavigation = true;
         messageText.setText(text); progress.setVisibility(View.GONE); retry.setVisibility(View.VISIBLE); message.setVisibility(View.VISIBLE);
     }
@@ -357,6 +403,95 @@ public final class MainActivity extends Activity {
         if (token == null) return;
         view.evaluateJavascript("(function(){if(window.top!==window||location.origin!=='https://makel196.github.io'||location.href.split('#')[0]!==" + JSONObject.quote(expected) + "||!(location.pathname==='/adse'||location.pathname.startsWith('/adse/')))return;document.documentElement.dataset.introToken='" + token + "';window.dispatchEvent(new Event('adse-intro-ready'));})()", null);
     }
+    private void handlePushRequest(PushBridgePolicy.Request request) {
+        if ("unbind".equals(request.action)) { PushNotifications.setBinding(this, null); return; }
+        if ("bind".equals(request.action)) {
+            if (PushNotifications.configured() && PushNotifications.granted(this)) PushNotifications.setBinding(this, request.binding);
+            return;
+        }
+        if ("status".equals(request.action)) {
+            // The web listeners are installed before their first status request.
+            pushReadyGeneration = pageGeneration;
+            publishPushStatus();
+            deliverNotificationTap();
+            return;
+        }
+        if ("token".equals(request.action)) {
+            if (!PushNotifications.configured() || !PushNotifications.granted(this)) publishPushStatus();
+            else requestPushToken();
+            return;
+        }
+        if ("enable".equals(request.action)) {
+            if (!PushNotifications.configured()) { publishPushStatus(); return; }
+            PushNotifications.createChannel(this);
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                if (notificationPromptOpen || microphonePromptOpen) { publishPushStatus(); return; }
+                notificationPromptOpen = true;
+                pushPreferences.edit().putBoolean("permission_asked", true).apply();
+                requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, NOTIFICATIONS_PERMISSION);
+                return;
+            }
+        }
+        publishPushStatus();
+        requestPushToken();
+    }
+    private void publishPushStatus() {
+        publishPushEvent("adse-push-status", "{\"status\":" + JSONObject.quote(PushNotifications.status(this)) +
+            ",\"configured\":" + PushNotifications.configured() + "}", pageGeneration, null);
+    }
+    @SuppressWarnings("deprecation")
+    private void requestPushToken() {
+        if (!foreground || !PushNotifications.configured() || !PushNotifications.granted(this) || tokenRequestInFlight) return;
+        int generation = pageGeneration;
+        tokenRequestInFlight = true;
+        try {
+            FirebaseMessaging messaging = FirebaseMessaging.getInstance();
+            messaging.setAutoInitEnabled(true);
+            messaging.getToken().addOnCompleteListener(task -> {
+                tokenRequestInFlight = false;
+                if (task.isSuccessful()) {
+                    PushNotifications.storeToken(this, task.getResult());
+                    publishPushToken(generation);
+                }
+            });
+        } catch (RuntimeException ignored) {
+            tokenRequestInFlight = false;
+            // The web request owns a timeout; repeating granted would trigger
+            // another automatic token request while the network is unavailable.
+        }
+    }
+    private void publishPushToken(int generation) {
+        if (pushReadyGeneration != generation || !PushNotifications.configured() || !PushNotifications.granted(this)) return;
+        String value = PushNotifications.token(this);
+        if (!PushNotifications.validToken(value)) return;
+        publishPushEvent("adse-push-token", "{\"token\":" + JSONObject.quote(value) +
+            ",\"deviceId\":" + JSONObject.quote(PushNotifications.deviceId(this)) + "}", generation, null);
+    }
+    private boolean publishPushEvent(String event, String detail, int generation, android.webkit.ValueCallback<String> callback) {
+        boolean usable = webView != null && !rendererGone && !failedNavigation && !isFinishing() && !isDestroyed() && isTrusted(webView.getUrl());
+        String nonce = introSession.currentToken(pageGeneration);
+        if (!PushBridgePolicy.canPublish(generation, pageGeneration, foreground, usable, nonce)) return false;
+        String expected = Uri.parse(webView.getUrl()).buildUpon().fragment(null).build().toString();
+        String dispatch = detail == null ? "new Event(" + JSONObject.quote(event) + ")" :
+            "new CustomEvent(" + JSONObject.quote(event) + ",{detail:" + detail + "})";
+        webView.evaluateJavascript("(function(){if(window.top!==window||location.origin!=='https://makel196.github.io'||location.href.split('#')[0]!==" +
+            JSONObject.quote(expected) + "||document.documentElement.dataset.introToken!==" + JSONObject.quote(nonce) +
+            ")return false;window.dispatchEvent(" + dispatch + ");return true;})()", callback);
+        return true;
+    }
+    private void deliverNotificationTap() {
+        long request = notificationTaps.pending();
+        if (request == 0 || notificationTapInFlight == request || pushReadyGeneration != pageGeneration) return;
+        String binding = notificationTaps.bindingId();
+        if (binding != null && !binding.equals(PushNotifications.binding(this))) { notificationTaps.delivered(request); return; }
+        notificationTapInFlight = request;
+        String eventId = notificationTaps.eventId();
+        String detail = eventId == null ? null : "{\"eventId\":" + JSONObject.quote(eventId) + "}";
+        if (!publishPushEvent("adse-open-notifications", detail, pageGeneration, delivered -> {
+            if (notificationTapInFlight == request) notificationTapInFlight = 0;
+            if ("true".equals(delivered)) notificationTaps.delivered(request);
+        })) notificationTapInFlight = 0;
+    }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private void handleBack() {
         if (rendererGone) { finish(); return; }
@@ -375,7 +510,7 @@ public final class MainActivity extends Activity {
     @Override protected void onPause() {
         foreground = false;
         introSound.stop();
-        if (!microphonePromptOpen) { denyPendingMicrophone(); notifyAppHidden(); }
+        if (!microphonePromptOpen && !notificationPromptOpen) { denyPendingMicrophone(); notifyAppHidden(); }
         if (webView != null) webView.onPause();
         super.onPause();
     }
@@ -391,7 +526,19 @@ public final class MainActivity extends Activity {
         resolvePendingMicrophone();
         refreshSystemTheme();
         if (webView != null) publishIntroToken(webView, webView.getUrl(), false);
+        deliverNotificationTap();
+    }
+    @Override protected void onSaveInstanceState(Bundle state) {
+        state.putBoolean("pending_notification_open", notificationTaps.pending() != 0);
+        state.putString("pending_notification_event", notificationTaps.eventId());
+        state.putString("pending_notification_binding", notificationTaps.bindingId());
+        super.onSaveInstanceState(state);
     }
     @Override public void onConfigurationChanged(Configuration configuration) { super.onConfigurationChanged(configuration); refreshSystemTheme(); }
-    @Override protected void onDestroy() { introSound.stop(); introSession.invalidate(); denyPendingMicrophone(); if (webView != null) { webView.stopLoading(); webView.destroy(); webView = null; } super.onDestroy(); }
+    @Override protected void onDestroy() {
+        introSound.stop(); introSession.invalidate(); denyPendingMicrophone();
+        if (pushPreferences != null) pushPreferences.unregisterOnSharedPreferenceChangeListener(pushPreferenceListener);
+        if (webView != null) { webView.stopLoading(); webView.destroy(); webView = null; }
+        super.onDestroy();
+    }
 }

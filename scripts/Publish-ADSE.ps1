@@ -60,6 +60,7 @@ try {
         Invoke-CheckedNative $npm @('run', 'typecheck') 'Tur kontrolu basarisiz; yayin yapilmadi.'
         Invoke-CheckedNative $npm @('test') 'Testler basarisiz; yayin yapilmadi.'
         Invoke-CheckedNative $npm @('run', 'test:voice') 'Ses aktarici testleri basarisiz; yayin yapilmadi.'
+        Invoke-CheckedNative $npm @('run', 'test:push') 'Bildirim aktarici testleri basarisiz; yayin yapilmadi.'
         Invoke-CheckedNative $node @('--test', 'scripts/build.test.mjs', 'scripts/publish-pages.test.mjs') 'Yayin yapilandirma testleri basarisiz; yayin yapilmadi.'
         $previousCloudRequirement = $env:ADSE_REQUIRE_CLOUD
         try {
@@ -132,6 +133,8 @@ try {
         Write-Host '[5/5] Hazir dosyalar dogrudan codex/pages yayin dalina gonderiliyor...'
         Invoke-CheckedNative $node @('frontend/scripts/publish-pages.mjs') 'Statik yayin gonderilemedi. main kaydi korunuyor; sorunu duzeltip yeniden calistirin.'
         Write-Host 'Pages kaynagi codex/pages / olmalidir. Dagitim tamamlaninca telefonlar yeni surumu algilar.'
+        $powershell = (Get-Command powershell.exe -ErrorAction Stop).Source
+        Invoke-CheckedNative $powershell @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'Notify-ADSERelease.ps1')) 'Web yayini gonderildi, fakat yeni surum bildirim yayini tamamlanamadi.'
     }
     Write-Host 'Yeniden kurulum gerekmez. GitHub Pages adresini kontrol edin.'
 } catch {

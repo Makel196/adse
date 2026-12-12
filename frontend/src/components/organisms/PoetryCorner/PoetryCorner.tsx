@@ -1,5 +1,5 @@
 import { getPartners } from "@/utils/partners";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
 import { Input } from "@/components/atoms/Input";
@@ -8,6 +8,7 @@ import { Squircle } from "@/components/atoms/Squircle";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { colors } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
+import { notificationTargetId, NOTIFICATION_RECORD_MISSING, useNotificationTarget } from "@/hooks/useNotificationTarget";
 import { formatShortDate } from "@/utils/format";
 import {
   MAX_POEM_LENGTH,
@@ -16,7 +17,7 @@ import {
 } from "@/utils/poetry";
 
 export function PoetryCorner() {
-  const { state, activePartner, addLoveNote, deleteLoveNote } = useAppStore();
+  const { state, activePartner, addLoveNote, deleteLoveNote, notificationDestination } = useAppStore();
   const partners = getPartners(state);
   const [composeOpen, setComposeOpen] = useState(false);
   const [notebookOpen, setNotebookOpen] = useState(false);
@@ -37,6 +38,11 @@ export function PoetryCorner() {
   );
   const latest = poems[0];
   const featured = latest?.poem;
+  useEffect(() => {
+    if (notificationDestination?.category === "poetry" && notificationDestination.entityId) setNotebookOpen(true);
+  }, [notificationDestination]);
+  const missingTarget = useNotificationTarget(notificationDestination, "poetry",
+    poems.some(({ note }) => note.id === notificationDestination?.entityId), notebookOpen);
 
   function savePoem(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -235,9 +241,11 @@ export function PoetryCorner() {
         title="Şiir defterimiz"
         onClose={() => setNotebookOpen(false)}
       >
+        {missingTarget && <p className="notification-record-notice" role="status">{NOTIFICATION_RECORD_MISSING}</p>}
         {poems.map(({ note, poem }) => (
           <Surface
             key={note.id}
+            id={notificationTargetId("poetry", note.id)}
             background={
               note.author === "adil" ? colors.lavenderSoft : colors.roseSoft
             }

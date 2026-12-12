@@ -6,3 +6,5 @@ local.properties
 artifacts/
 *.jks
 *.keystore
+google-services.json
+**/google-services.json

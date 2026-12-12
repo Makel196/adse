@@ -1,5 +1,5 @@
 import { getPartners } from "@/utils/partners";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   DEFAULT_MONTHLY_TARGET,
   QUICK_SAVING_AMOUNTS,
@@ -19,6 +19,7 @@ import { SectionTitle } from "@/components/molecules/SectionTitle";
 import { MonthlySavingsChart } from "@/components/organisms/MonthlySavingsChart";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
+import { notificationTargetId, NOTIFICATION_RECORD_MISSING, useNotificationTarget } from "@/hooks/useNotificationTarget";
 import {
   formatCurrencyTRY,
   formatMonthLabel,
@@ -41,6 +42,7 @@ export function SavingsScreen() {
     addSavingGoal,
     deleteSavingGoal,
     notify,
+    notificationDestination,
   } = useAppStore();
 
   const me = activePartner ?? "adil";
@@ -67,6 +69,15 @@ export function SavingsScreen() {
     () => state.savingGoals.filter((g) => !g.deleted),
     [state.savingGoals],
   );
+  const targetEntry = activeEntries.find((entry) => entry.id === notificationDestination?.entityId);
+  const targetMonth = targetEntry?.monthKey ?? (notificationDestination?.entityId && /^\d{4}-\d{2}$/.test(notificationDestination.entityId)
+    ? notificationDestination.entityId : null);
+  useEffect(() => {
+    if (notificationDestination?.category === "savings" && targetMonth) setSelectedMonth(targetMonth);
+  }, [notificationDestination, targetMonth]);
+  const missingTarget = useNotificationTarget(notificationDestination, "savings",
+    !!targetEntry || activeGoals.some((goal) => goal.id === notificationDestination?.entityId) ||
+      !!(targetMonth && state.monthlyTargets[targetMonth]), !targetMonth || selectedMonth === targetMonth);
 
   const monthEntries = useMemo(
     () => activeEntries.filter((e) => e.monthKey === selectedMonth),
@@ -169,6 +180,8 @@ export function SavingsScreen() {
         iconBg={colors.mintSoft}
       />
 
+      {missingTarget && <p className="notification-record-notice" role="status">{NOTIFICATION_RECORD_MISSING}</p>}
+
       {/* Ay Seçici */}
       <Surface radius={radii.lg} padding="10px 14px">
         <div
@@ -237,6 +250,7 @@ export function SavingsScreen() {
 
       {/* Bu Ay Biriktirdiğimiz Özet Kartı */}
       <Squircle
+        id={notificationTargetId("savings", selectedMonth)}
         radius={radii.card}
         background={colors.mintSoft}
         style={{ padding: 22, color: colors.ink }}
@@ -423,7 +437,7 @@ export function SavingsScreen() {
             .filter((e) => e.goalId === goal.id)
             .reduce((sum, e) => sum + e.amount, 0);
           return (
-            <Surface key={goal.id} radius={radii.lg} padding={16}>
+            <Surface key={goal.id} id={notificationTargetId("savings", goal.id)} radius={radii.lg} padding={16}>
               <div
                 style={{ display: "flex", flexDirection: "column", gap: 10 }}
               >
@@ -535,7 +549,7 @@ export function SavingsScreen() {
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {monthEntries.map((entry) => (
-            <Surface key={entry.id} radius={radii.lg} padding="12px 14px">
+            <Surface key={entry.id} id={notificationTargetId("savings", entry.id)} radius={radii.lg} padding="12px 14px">
               <div
                 style={{
                   display: "flex",

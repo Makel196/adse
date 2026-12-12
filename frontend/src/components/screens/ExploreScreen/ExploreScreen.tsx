@@ -1,5 +1,5 @@
 import { getPartners } from "@/utils/partners";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type {
   ActivityCategory,
   FoodCategory,
@@ -21,6 +21,7 @@ import { ScreenHeading } from "@/components/molecules/ScreenHeading";
 import { MusicLibrary } from "@/components/organisms/MusicLibrary";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
+import { notificationTargetId, NOTIFICATION_RECORD_MISSING, useNotificationTarget } from "@/hooks/useNotificationTarget";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { daysUntilNextOccurrence, formatShortDate } from "@/utils/format";
 
@@ -79,14 +80,24 @@ export function ExploreScreen() {
     addLoveNote,
     deleteLoveNote,
     notify,
+    notificationDestination,
   } = useAppStore();
 
   const me = activePartner ?? "adil";
   const partners = getPartners(state);
-  const [subTab, setSubTab] = useState<ExploreSubTab>("activities");
+  const destinationTab = (category?: string): ExploreSubTab =>
+    (["activities", "places", "foods", "dates", "notes", "music"] as string[]).includes(category ?? "") ? category as ExploreSubTab : "activities";
+  const [subTab, setSubTab] = useState<ExploreSubTab>(() => destinationTab(notificationDestination?.category));
   const [actFilter, setActFilter] = useState<ActivityCategory | "all">("all");
   const [randomAct, setRandomAct] = useState<string | null>(null);
   const [randomFood, setRandomFood] = useState<string | null>(null);
+  useEffect(() => {
+    if (!notificationDestination) return;
+    setSubTab(destinationTab(notificationDestination.category));
+    setActFilter("all");
+    setRandomAct(null);
+    setRandomFood(null);
+  }, [notificationDestination]);
 
   const [sheetKind, setSheetKind] = useState<Exclude<ExploreSubTab, "music"> | null>(null);
 
@@ -146,6 +157,12 @@ export function ExploreScreen() {
     () => state.loveNotes.filter((n) => !n.deleted && !isPoemText(n.text) && !isMusicText(n.text)),
     [state.loveNotes],
   );
+  const targetCategory = ["activities", "places", "foods", "dates", "notes"].includes(notificationDestination?.category ?? "")
+    ? notificationDestination!.category : "";
+  const targetItems = { activities: activeActivities, places: activePlaces, foods: activeFoods, dates: activeDates, notes: activeNotes };
+  const targetExists = (targetItems[targetCategory as keyof typeof targetItems] ?? []).some((item) => item.id === notificationDestination?.entityId);
+  const missingTarget = useNotificationTarget(notificationDestination, targetCategory, targetExists,
+    subTab === destinationTab(targetCategory) && (targetCategory !== "activities" || actFilter === "all"));
 
   function pickRandomActivity() {
     const pool = activeActivities.filter((a) => !a.completed);
@@ -254,6 +271,7 @@ export function ExploreScreen() {
         ))}
       </div>
 
+      {missingTarget && <p className="notification-record-notice" role="status">{NOTIFICATION_RECORD_MISSING}</p>}
       {subTab === "music" && <MusicLibrary />}
 
       {/* 1. AKTİVİTELER */}
@@ -355,6 +373,7 @@ export function ExploreScreen() {
             {filteredActivities.map((act) => (
               <Surface
                 key={act.id}
+                id={notificationTargetId("activities", act.id)}
                 radius={radii.lg}
                 padding={18}
                 background={act.completed ? colors.mintSoft : colors.surface}
@@ -490,6 +509,7 @@ export function ExploreScreen() {
             activePlaces.map((place) => (
               <Surface
                 key={place.id}
+                id={notificationTargetId("places", place.id)}
                 radius={radii.card}
                 padding={16}
                 background={place.visited ? colors.mintSoft : colors.surface}
@@ -659,6 +679,7 @@ export function ExploreScreen() {
               return (
                 <Surface
                   key={food.id}
+                  id={notificationTargetId("foods", food.id)}
                   radius={radii.card}
                   padding={16}
                   background={food.tried ? colors.mintSoft : colors.surface}
@@ -836,7 +857,7 @@ export function ExploreScreen() {
           {activeDates.map((item) => {
             const left = daysUntilNextOccurrence(item.date, item.repeatYearly);
             return (
-              <Surface key={item.id} radius={radii.card} padding={16}>
+              <Surface key={item.id} id={notificationTargetId("dates", item.id)} radius={radii.card} padding={16}>
                 <div className="special-date-row">
                   <Squircle
                     radius={radii.md}
@@ -930,6 +951,7 @@ export function ExploreScreen() {
           {activeNotes.map((n) => (
             <Surface
               key={n.id}
+              id={notificationTargetId("notes", n.id)}
               radius={radii.lg}
               padding={16}
               background={

@@ -1,6 +1,7 @@
 import type React from "react";
 
 export interface SurfaceProps {
+  id?: string;
   children: React.ReactNode;
   background?: string;
   radius?: number;

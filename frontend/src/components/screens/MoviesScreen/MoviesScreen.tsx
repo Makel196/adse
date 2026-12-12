@@ -1,5 +1,5 @@
 import { getPartners, getCoupleName } from "@/utils/partners";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { MovieItem, MovieMediaType, MovieStatus } from "@shared/types";
 import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
@@ -16,6 +16,7 @@ import { WatchTogetherSheet } from "@/components/organisms/WatchTogetherSheet/Wa
 import { splitNoteLinks } from "@/utils/noteLinks";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
+import { notificationTargetId, NOTIFICATION_RECORD_MISSING, useNotificationTarget } from "@/hooks/useNotificationTarget";
 
 type MovieFilter = MovieStatus | "all";
 const MEDIA_LABELS: Record<MovieMediaType, string> = {
@@ -45,6 +46,7 @@ export function MoviesScreen() {
     rateMovie,
     deleteMovie,
     notify,
+    notificationDestination,
   } = useAppStore();
   const me = activePartner ?? "adil";
   const partners = getPartners(state);
@@ -68,6 +70,13 @@ export function MoviesScreen() {
         .toLocaleLowerCase("tr-TR")
         .includes(search.trim().toLocaleLowerCase("tr-TR")),
   );
+  useEffect(() => {
+    if (notificationDestination?.category !== "movies") return;
+    setFilter("all");
+    setSearch("");
+  }, [notificationDestination]);
+  const missingTarget = useNotificationTarget(notificationDestination, "movies",
+    activeMovies.some((movie) => movie.id === notificationDestination?.entityId), filter === "all" && search === "");
 
   function handleRandomPick() {
     const pool = activeMovies.filter((m) => m.status !== "watched");
@@ -231,6 +240,7 @@ export function MoviesScreen() {
         )}
       </div>
 
+      {missingTarget && <p className="notification-record-notice" role="status">{NOTIFICATION_RECORD_MISSING}</p>}
       {filtered.length === 0 ? (
         <EmptyState
           icon="film"
@@ -251,7 +261,7 @@ export function MoviesScreen() {
         filtered.map((movie, index) => {
           const myRate = movie.ratings[me] ?? 0;
           return (
-            <Surface key={movie.id} padding={18}>
+            <Surface key={movie.id} id={notificationTargetId("movies", movie.id)} padding={18}>
               <div
                 style={{ display: "flex", flexDirection: "column", gap: 16 }}
               >

@@ -8,13 +8,14 @@ import { Surface } from "@/components/atoms/Surface";
 import { QUIZ_TEMPLATES } from "@/constants/quizQuestions";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
+import { notificationTargetId } from "@/hooks/useNotificationTarget";
 
 /**
  * Birbirini Ne Kadar Tanıyorsun? — Asenkron online çift quiz oyunu.
  * Path: src/components/organisms/CoupleQuizGame/CoupleQuizGame.tsx
  */
 export function CoupleQuizGame() {
-  const { state, activePartner, createQuizRound, answerQuizRound } = useAppStore();
+  const { state, activePartner, createQuizRound, answerQuizRound, notificationDestination } = useAppStore();
   const me = activePartner ?? "adil";
   const partners = getPartners(state);
   const partnerName = partners[me === "adil" ? "sevgi" : "adil"].name;
@@ -22,15 +23,23 @@ export function CoupleQuizGame() {
   const [templateIndex, setTemplateIndex] = useState(0);
   const template = QUIZ_TEMPLATES[templateIndex % QUIZ_TEMPLATES.length];
 
+  const targetRound = notificationDestination?.category === "games"
+    ? state.quizRounds.find((round) => round.id === notificationDestination.entityId) : undefined;
   const pendingForMe = state.quizRounds.filter(
     (q) => q.author !== me && !q.guessedAnswer,
   );
+  if (targetRound && pendingForMe.includes(targetRound)) pendingForMe.sort((a, b) => Number(b.id === targetRound.id) - Number(a.id === targetRound.id));
   const recentAnswered = state.quizRounds.filter((q) => Boolean(q.guessedAnswer)).slice(0, 4);
+  if (targetRound?.guessedAnswer && !recentAnswered.includes(targetRound)) recentAnswered.unshift(targetRound);
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      {targetRound && targetRound.author === me && !targetRound.guessedAnswer && <Surface id={notificationTargetId("games", targetRound.id)} padding={18}>
+        <strong style={{ fontSize: 15, color: colors.ink }}>{targetRound.question}</strong>
+        <p style={{ fontSize: 12, color: colors.textSecondary, margin: "8px 0 0" }}>{partnerName} henüz cevaplamadı.</p>
+      </Surface>}
       {pendingForMe.length > 0 && (
-        <Surface background={colors.mintSoft} radius={radii.card} padding={18}>
+        <Surface id={notificationTargetId("games", pendingForMe[0].id)} background={colors.mintSoft} radius={radii.card} padding={18}>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
               <Badge label={`${partnerName} sana sordu! (+5 Puan)`} background={colors.surfaceRaised} color={colors.green} />
@@ -131,6 +140,7 @@ export function CoupleQuizGame() {
             {recentAnswered.map((round) => (
               <Squircle
                 key={round.id}
+                id={notificationTargetId("games", round.id)}
                 radius={radii.md}
                 background={round.isCorrect ? colors.mintSoft : colors.coralSoft}
                 style={{ padding: 12 }}

@@ -1,8 +1,13 @@
 plugins { id 'com.android.application' }
 
+// A local compile remains possible before Firebase project setup is complete.
+// Release packaging is guarded by scripts/Build-Android.ps1.
+if (file('google-services.json').exists()) apply plugin: 'com.google.gms.google-services'
+
 def signingFile = rootProject.file('.local/signing.properties')
 def signingValues = new Properties()
-if (signingFile.exists()) signingFile.withInputStream { signingValues.load(it) }
+def unconfiguredPushChecks = project.findProperty('unconfiguredPushChecks') == 'true'
+if (signingFile.exists() && !unconfiguredPushChecks) signingFile.withInputStream { signingValues.load(it) }
 android {
     namespace 'app.adse.couple'
     compileSdk 36
@@ -11,12 +16,12 @@ android {
         applicationId 'app.adse.couple'
         minSdk 26
         targetSdk 36
-        versionCode = (project.findProperty('appVersionCode') ?: '5').toString().toInteger()
-        versionName = (project.findProperty('appVersionName') ?: '2.3.0').toString()
+        versionCode = (project.findProperty('appVersionCode') ?: '6').toString().toInteger()
+        versionName = (project.findProperty('appVersionName') ?: '2.5.0').toString()
     }
     signingConfigs {
         release {
-            if (signingFile.exists()) {
+            if (signingFile.exists() && !unconfiguredPushChecks) {
                 storeFile rootProject.file(signingValues.getProperty('storeFile'))
                 storePassword signingValues.getProperty('storePassword')
                 keyAlias signingValues.getProperty('keyAlias')
@@ -40,4 +45,9 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     lint { abortOnError true; checkReleaseBuilds true }
+}
+
+dependencies {
+    implementation platform('com.google.firebase:firebase-bom:35.3.0')
+    implementation 'com.google.firebase:firebase-messaging'
 }

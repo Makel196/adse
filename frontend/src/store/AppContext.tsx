@@ -42,6 +42,8 @@ import {
   type SyncConfig,
 } from "@/services";
 import { useAppUpdates } from "@/hooks/useAppUpdates";
+import { useNotifications } from "@/hooks/useNotifications";
+import { notificationHeading, type AppNotification } from "@/utils/notifications";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { syncCloudState } from "@/services/cloudService";
 import { playSound, type SoundCue } from "@/services/soundService";
@@ -73,6 +75,9 @@ interface AppContextValue {
   syncSheetOpen: boolean;
   toast: ToastMessage | null;
   updates: ReturnType<typeof useAppUpdates>;
+  notifications: ReturnType<typeof useNotifications>;
+  notificationDestination: { id: string; category: string; entityId?: string } | null;
+  openNotification: (notification: AppNotification) => void;
   setActivePartner: (partner: PartnerId) => void;
   setActiveTab: (tab: TabId) => void;
   setSyncSheetOpen: (open: boolean) => void;
@@ -195,6 +200,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [syncSheetOpen, setSyncSheetOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const updates = useAppUpdates();
+  const [notificationDestination, setNotificationDestination] = useState<{ id: string; category: string; entityId?: string } | null>(null);
 
   const stateRef = useRef(state);
   const configRef = useRef(syncConfig);
@@ -302,6 +308,48 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     },
     [],
   );
+
+  const notificationUser = cloud.user?.id ?? cloud.offlineWorld?.userId ?? null;
+  const notificationRoom = cloud.room?.id ?? cloud.offlineWorld?.roomId ?? null;
+  const notificationProject = cloud.config?.url ?? cloud.offlineWorld?.project ?? null;
+  const notificationScopeKey = notificationUser && notificationRoom && notificationProject
+    ? JSON.stringify([notificationProject, notificationUser, notificationRoom]) : null;
+  const onNewNotifications = useCallback((items: AppNotification[]) => {
+    if (!items.length) return;
+    const partners = getPartners(stateRef.current);
+    notify(items.length === 1 ? notificationHeading(items[0], { adil: partners.adil.name, sevgi: partners.sevgi.name }) : `${items.length} yeni bildirim var.`, "info", "note");
+  }, [notify]);
+  const notifications = useNotifications({
+    scopeKey: notificationScopeKey, userId: notificationUser, roomId: notificationRoom,
+    networkOnline: cloud.networkOnline !== false && !cloud.offlineWorld,
+    onNew: onNewNotifications,
+  });
+  useEffect(() => {
+    if (updates.hasUpdate && updates.remoteInfo) notifications.addRelease(updates.remoteInfo);
+  }, [updates.hasUpdate, updates.remoteInfo?.buildId, notificationScopeKey, notifications.addRelease]);
+  useEffect(() => { void notifications.refresh(); }, [cloud.remoteChange, notificationScopeKey, notifications.refresh]);
+  useEffect(() => { setNotificationDestination(null); }, [notificationScopeKey]);
+  const navigateToTab = useCallback((tab: TabId) => {
+    setNotificationDestination(null);
+    setActiveTab(tab);
+  }, []);
+  const openNotification = useCallback((notification: AppNotification) => {
+    void notifications.markRead(notification.id);
+    notifications.setOpen(false);
+    if (notification.kind === "release") updates.setDialogOpen(true);
+    else {
+    setNotificationDestination({ id: notification.id, category: notification.category, entityId: notification.entityId });
+      setActiveTab(notification.targetTab ?? "home");
+    }
+  }, [notifications.markRead, notifications.setOpen, updates.setDialogOpen]);
+  useEffect(() => {
+    const requested = notifications.requestedNotificationId;
+    if (!requested) return;
+    const item = notifications.items.find((candidate) => candidate.id === requested);
+    if (!item) return;
+    notifications.clearRequestedNotification();
+    openNotification(item);
+  }, [notifications.requestedNotificationId, notifications.items, notifications.clearRequestedNotification, openNotification]);
 
   const runSync = useCallback(
     async (explicitConfig?: SyncConfig, showToast = false) => {
@@ -1351,8 +1399,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       syncSheetOpen,
       toast,
       updates,
+      notifications,
+      notificationDestination,
+      openNotification,
       setActivePartner,
-      setActiveTab,
+      setActiveTab: navigateToTab,
       setSyncSheetOpen,
       notify,
       updateRelationshipStartDate,
@@ -1411,6 +1462,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       syncSheetOpen,
       toast,
       updates,
+      notifications,
+      notificationDestination,
+      openNotification,
+      navigateToTab,
       setActivePartner,
       notify,
       updateRelationshipStartDate,

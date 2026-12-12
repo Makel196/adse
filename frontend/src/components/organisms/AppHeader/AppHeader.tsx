@@ -9,7 +9,7 @@ import { colors } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 
 export function AppHeader() {
-  const { state, activePartner, setActivePartner, setSyncSheetOpen } = useAppStore();
+  const { state, activePartner, setActivePartner, setSyncSheetOpen, notifications } = useAppStore();
   const [profilesOpen, setProfilesOpen] = useState(false);
   const me = activePartner ?? "adil";
   const partners = getPartners(state);
@@ -26,6 +26,13 @@ export function AppHeader() {
           </div>
         </div>
         <div className="header-actions">
+          <Squircle as="button" radius={16} background={colors.surface} className="icon-button"
+            aria-label={`Bildirimler${notifications?.unreadCount ? `, ${notifications.unreadCount} okunmamış` : ""}`}
+            onClick={() => notifications?.setOpen(true)} style={{ position: "relative" }}>
+            <Icon name="bell" size={23} trigger={notifications?.unreadCount} />
+            {!!notifications?.unreadCount && <Squircle as="span" radius={5} background={colors.primary} aria-hidden="true"
+              style={{ position: "absolute", top: 1, right: 0, minWidth: 17, height: 17, padding: "0 3px", display: "grid", placeItems: "center", color: colors.onPrimary, fontSize: 9, fontWeight: 800 }}>{notifications.unreadCount > 99 ? "99+" : notifications.unreadCount}</Squircle>}
+          </Squircle>
           <Squircle
             as="button"
             radius={16}

@@ -154,7 +154,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Tarih alanlarına ADSE’ye özel, temaya uyumlu bir takvim eklendi. Ay ve yıl seçimiyle önemli günlerinizi daha rahat seçebilirsiniz.",
+          "Dünyamızdan haberler eklendi. Ortak kayıtlarınız ve yeni ADSE sürümleri için iki tarafa da bildirim gelir. Telefon bildirimlerini güncel Android kurulumundan açabilirsiniz.",
       },
       null,
       2,

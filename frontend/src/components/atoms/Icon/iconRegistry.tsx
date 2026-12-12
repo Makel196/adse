@@ -9,6 +9,12 @@ export function renderSoftIcon(name: IconName, tint?: string): React.ReactNode {
   const c = (fallback: string) => tint ?? fallback;
 
   switch (name) {
+    case "bell":
+      return <>
+        <g className="ip ip-bell-body"><path d="M6 9a6 6 0 0 1 12 0v3.6c0 .9.3 1.7.9 2.4l.8 1c.7.9.1 2.2-1 2.2H5.3c-1.1 0-1.7-1.3-1-2.2l.8-1c.6-.7.9-1.5.9-2.4Z" fill={c("#F3C46E")} /><path d="M8 8a4 4 0 0 1 4-4 1 1 0 0 1 0 2 2 2 0 0 0-2 2 1 1 0 0 1-2 0Z" fill="#FFF1D2" /><rect x="10" y="1" width="4" height="4" rx="2" fill={c("#E9AD55")} /></g>
+        <g className="ip ip-bell-clapper"><path d="M9 19h6a3 3 0 0 1-6 0Z" fill={c("#D59052")} /></g>
+        <g className="ip ip-bell-dot"><circle cx="19" cy="5" r="3" fill="#F3A5BE" /></g>
+      </>;
     case "mic":
       return <>
         <g className="ip ip-mic-body"><rect x="8" y="2" width="8" height="13" rx="4" fill={c("#AD9AE3")} /><rect x="10" y="4" width="4" height="3" rx="1.5" fill="#EAE3FF" /></g>

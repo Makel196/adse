@@ -4,6 +4,24 @@
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
+.notification-record-highlight { scroll-margin-block: 110px; }
+.notification-record-highlight > .squircle-paint > .squircle-focus-ring {
+  stroke: var(--primary);
+  animation: notification-record-reveal 1.8s ease-out;
+}
+@keyframes notification-record-reveal {
+  0%, 55% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+.notification-record-notice {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .notification-record-highlight > .squircle-paint > .squircle-focus-ring { animation: none; opacity: 0.85; }
+}
 /* Keep the app at its phone layout scale while preserving both scroll axes. */
 html,
 body,
@@ -143,15 +161,21 @@ textarea::placeholder {
   padding: calc(8px + var(--safe-top)) calc(20px + var(--safe-right)) 10px calc(20px + var(--safe-left));
 }
 .header-brand {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 10px;
 }
 .header-brand > div {
+  min-width: 0;
   display: flex;
   flex-direction: column;
 }
 .brand-word {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 25px;
   font-weight: 800;
   line-height: 1.1;
@@ -161,12 +185,16 @@ textarea::placeholder {
   color: var(--primary);
 }
 .brand-caption {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 10px;
   color: var(--text-secondary);
   font-weight: 600;
   margin-top: 4px;
 }
 .header-actions {
+  flex-shrink: 0;
   display: flex;
   gap: 8px;
   align-items: center;
@@ -788,6 +816,11 @@ textarea::placeholder {
     border-radius: 38px;
     box-shadow: var(--shadow-float);
   }
+}
+@media (max-width: 389px) {
+  .header-brand { gap: 8px; }
+  .brand-caption { max-width: 78px; }
+  .header-actions { gap: 6px; }
 }
 @media (max-width: 359px) {
   .app-header {

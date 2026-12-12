@@ -9,7 +9,7 @@ describe("Android host updates", () => {
         isNative: false,
         installedRuntime: null,
         hasUpdate: false,
-        latestVersion: "2.3.0",
+        latestVersion: "2.5.0",
       });
     }
   });
@@ -20,13 +20,13 @@ describe("Android host updates", () => {
         isNative: true,
         installedRuntime: "2.0",
         hasUpdate: true,
-        latestVersion: "2.3.0",
+        latestVersion: "2.5.0",
       });
     }
   });
 
   it("keeps the current or a newer Android host instead of suggesting a downgrade", () => {
-    for (const runtime of ["2.3", "2.3.0", "2.4", "3.0"]) {
+    for (const runtime of ["2.5", "2.5.0", "2.6", "3.0"]) {
       const result = getNativeUpdate(`Mozilla/5.0 ADSEAndroid/${runtime}`);
       assert.equal(result.installedRuntime, runtime);
       assert.equal(result.hasUpdate, false);
@@ -45,9 +45,10 @@ describe("Android host updates", () => {
     const remote = { runtimeVersion: "2.0", version: "2.0.0", versionCode: 3 };
     const result = getNativeUpdate("ADSEAndroid/2.0", remote);
     assert.equal(result.hasUpdate, true);
-    assert.equal(result.latestVersion, "2.3.0");
+    assert.equal(result.latestVersion, "2.5.0");
     assert.equal(getNativeUpdate("ADSEAndroid/2.1", remote).hasUpdate, true);
-    assert.equal(getNativeUpdate("ADSEAndroid/2.3", remote).hasUpdate, false);
+    assert.equal(getNativeUpdate("ADSEAndroid/2.3", remote).hasUpdate, true);
+    assert.equal(getNativeUpdate("ADSEAndroid/2.5", remote).hasUpdate, false);
   });
 
   it("offers the published APK when the native marker has an unknown runtime", () => {
@@ -69,9 +70,9 @@ describe("Android host updates", () => {
       { runtimeVersion: "2.2", version: "2.2.0", versionCode: -1 },
       { runtimeVersion: "2.2", version: "2.2.0", versionCode: 4.5 },
     ]) {
-      const result = getNativeUpdate("ADSEAndroid/2.3", remote as AndroidReleaseInfo);
+      const result = getNativeUpdate("ADSEAndroid/2.5", remote as AndroidReleaseInfo);
       assert.equal(result.hasUpdate, false);
-      assert.equal(result.latestVersion, "2.3.0");
+      assert.equal(result.latestVersion, "2.5.0");
     }
   });
 });

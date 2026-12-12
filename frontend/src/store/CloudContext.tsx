@@ -32,6 +32,7 @@ import {
   type CloudPresence,
 } from "@/services/cloudService";
 import { playSound } from "@/services/soundService";
+import { deactivateNotificationDevice, unregisterCurrentNotificationDevice } from "@/services/notificationService";
 import {
   clearOfflineWorld,
   loadOfflineWorld,
@@ -455,6 +456,10 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
   const signOut = useCallback(async () => {
+    // Local filtering stops immediately, including when logout happens offline.
+    deactivateNotificationDevice();
+    const pushScope = userRef.current && roomRef.current
+      ? { userId: userRef.current.id, roomId: roomRef.current.id } : null;
     invalidateOfflineWorld();
     const action = ++operations.current;
     generation.current += 1;
@@ -465,6 +470,17 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     setError(null);
     try {
+      if (pushScope && isNetworkOnline()) {
+        let pushTimer: ReturnType<typeof setTimeout> | undefined;
+        try {
+          await Promise.race([
+            unregisterCurrentNotificationDevice(pushScope),
+            new Promise<void>((resolve) => { pushTimer = setTimeout(resolve, 3000); }),
+          ]);
+        } catch { /* The native binding remains disabled if network cleanup fails. */ }
+        finally { if (pushTimer !== undefined) clearTimeout(pushTimer); }
+      }
+      if (!current()) throw staleAction();
       await signOutCloud();
       if (!current()) throw staleAction();
       generation.current += 1;
