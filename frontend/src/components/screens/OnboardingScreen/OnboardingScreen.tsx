@@ -3,6 +3,7 @@ import { BrandLogo } from "@/components/atoms/BrandLogo";
 import { CoupleArt } from "@/components/atoms/CoupleArt";
 import { Icon } from "@/components/atoms/Icon";
 import { Surface } from "@/components/atoms/Surface";
+import { Squircle } from "@/components/atoms/Squircle";
 import { colors } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 
@@ -46,10 +47,20 @@ export function OnboardingScreen() {
               textAlign: "center",
             }}
           >
-            <span className={`profile-avatar ${id}`}>
+            <Squircle
+              as="span"
+              radius={22}
+              background={id === "adil" ? colors.lavenderSoft : colors.roseSoft}
+              className={`profile-avatar ${id}`}
+            >
               <span>{PARTNERS[id].initial}</span>
-              <i />
-            </span>
+              <Squircle
+                as="span"
+                radius={3}
+                background={colors.background}
+                style={{ position: "absolute", width: 9, height: 9, bottom: 6, right: 6 }}
+              />
+            </Squircle>
             <span style={{ fontWeight: 800, fontSize: 18 }}>
               Ben {PARTNERS[id].name}
             </span>

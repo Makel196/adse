@@ -1,4 +1,5 @@
 import { Surface } from "@/components/atoms/Surface";
+import { Squircle } from "@/components/atoms/Squircle";
 import { colors, radii } from "@/constants/theme";
 import { formatCurrencyTRY } from "@/utils/format";
 import type { MonthlySavingsChartProps } from "./MonthlySavingsChart.types";
@@ -60,16 +61,16 @@ export function MonthlySavingsChart({ points }: MonthlySavingsChartProps) {
                 >
                   {point.total > 0 ? formatCurrencyTRY(point.total).replace(" ₺", "₺") : "0₺"}
                 </span>
-                <div
+                <Squircle
+                  radius={12}
+                  background={point.isCurrent
+                    ? `linear-gradient(180deg, ${colors.blue} 0%, ${colors.lavender} 100%)`
+                    : colors.mint}
                   style={{
                     width: "100%",
                     maxWidth: 34,
                     height: `${pct}%`,
                     minHeight: 0,
-                    borderRadius: 12,
-                    background: point.isCurrent
-                      ? `linear-gradient(180deg, ${colors.blue} 0%, ${colors.lavender} 100%)`
-                      : colors.mint,
                     transition: "height 320ms ease",
                   }}
                 />

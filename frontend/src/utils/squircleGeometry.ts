@@ -19,7 +19,7 @@ export function getSquircleGeometry(
   smoothing = 0.6,
 ): SquircleGeometry | null {
   if (
-    ![width, height, radius].every(Number.isFinite) ||
+    ![width, height, radius, smoothing].every(Number.isFinite) ||
     width <= 0 ||
     height <= 0 ||
     radius <= 0
@@ -28,8 +28,8 @@ export function getSquircleGeometry(
   }
 
   const cornerRadius = Math.min(radius, Math.min(width, height) / 2);
-  const circular = radius >= 999;
-  const key = `${width}:${height}:${cornerRadius}:${circular ? "circle" : smoothing}`;
+  const circular = false;
+  const key = `${width}:${height}:${cornerRadius}:${smoothing}`;
   const existing = cache.get(key);
   if (existing) return existing;
 
@@ -42,8 +42,8 @@ export function getSquircleGeometry(
       width,
       height,
       cornerRadius,
-      cornerSmoothing: circular ? 0 : smoothing,
-      preserveSmoothing: !circular,
+      cornerSmoothing: smoothing,
+      preserveSmoothing: true,
     }),
   };
 

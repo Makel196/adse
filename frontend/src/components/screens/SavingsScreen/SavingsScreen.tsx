@@ -255,8 +255,11 @@ export function SavingsScreen() {
             >
               Bu ay birlikte biriktirdik
             </span>
-            <button
+            <Squircle
+              as="button"
               type="button"
+              radius={16}
+              background={colors.surface}
               onClick={() => {
                 setTargetInput(monthlyTarget > 0 ? String(monthlyTarget) : "");
                 setTargetSheetOpen(true);
@@ -268,15 +271,13 @@ export function SavingsScreen() {
                 fontSize: 12,
                 fontWeight: 700,
                 color: colors.green,
-                background: colors.surface,
                 minHeight: 44,
                 padding: "8px 12px",
-                borderRadius: 16,
               }}
             >
               <span>{monthlyTarget > 0 ? `Hedef: ${formatCurrencyTRY(monthlyTarget)}` : "Hedef belirle"}</span>
               <Icon name="edit" size={15} />
-            </button>
+            </Squircle>
           </div>
 
           <div
@@ -481,14 +482,17 @@ export function SavingsScreen() {
                       </span>
                     </div>
                   </div>
-                  <button
+                  <Squircle
+                    as="button"
                     type="button"
+                    radius={16}
+                    background={colors.surface}
                     className="icon-button"
                     aria-label="Hedefi sil"
                     onClick={() => deleteSavingGoal(goal.id)}
                   >
                     <Icon name="trash" size={17} />
-                  </button>
+                  </Squircle>
                 </div>
 
                 <ProgressBar
@@ -573,14 +577,17 @@ export function SavingsScreen() {
                   >
                     +{formatCurrencyTRY(entry.amount)}
                   </span>
-                  <button
+                  <Squircle
+                    as="button"
                     type="button"
+                    radius={16}
+                    background={colors.surface}
                     className="icon-button"
                     aria-label="Kaydı sil"
                     onClick={() => deleteSavingEntry(entry.id)}
                   >
                     <Icon name="trash" size={17} />
-                  </button>
+                  </Squircle>
                 </div>
               </div>
             </Surface>

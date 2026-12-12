@@ -45,12 +45,13 @@ export function SyncStatusChip({ status, onClick }: SyncStatusChipProps) {
         color: colors.ink,
       }}
     >
-      <span
+      <Squircle
+        as="span"
+        radius={3.5}
+        background={dotColor}
         style={{
           width: 7,
           height: 7,
-          borderRadius: "999px",
-          background: dotColor,
         }}
       />
       <span>{label}</span>

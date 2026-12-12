@@ -30,12 +30,13 @@ export function Badge({ label, partner, background, color }: BadgeProps) {
       }}
     >
       {partnerInfo && (
-        <span
+        <Squircle
+          as="span"
+          radius={3}
+          background={partner === "adil" ? colors.blue : colors.primary}
           style={{
             width: 6,
             height: 6,
-            borderRadius: "999px",
-            background: partner === "adil" ? colors.blue : colors.primary,
           }}
         />
       )}

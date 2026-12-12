@@ -38,12 +38,13 @@ export function ScreenHeading({
             padding: "4px 10px",
           }}
         >
-          <span
+          <Squircle
+            as="span"
+            radius={2.5}
+            background={colors.secondary}
             style={{
               width: 5,
               height: 5,
-              borderRadius: "999px",
-              background: colors.secondary,
             }}
           />
           <span

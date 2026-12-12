@@ -1,6 +1,7 @@
 import { useId, useSyncExternalStore } from "react";
 import { Icon, type IconName } from "@/components/atoms/Icon";
 import { Surface } from "@/components/atoms/Surface";
+import { Squircle } from "@/components/atoms/Squircle";
 import { colors } from "@/constants/theme";
 import {
   getThemeSettings,
@@ -32,16 +33,19 @@ export function ThemeSettings({ compact = false }: { compact?: boolean }) {
         <div role="group" aria-label="Uygulama teması" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 7 }}>
           {OPTIONS.map(({ mode, label, icon }) => {
             const selected = settings.mode === mode;
-            return <button
+            return <Squircle
+              as="button"
+              radius={17}
+              background={selected ? colors.primary : colors.surface}
               key={mode}
               type="button"
               aria-pressed={selected}
               onClick={() => setThemeMode(mode)}
-              style={{ minWidth: 0, minHeight: 54, padding: "10px 5px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 5, borderRadius: 17, background: selected ? colors.primary : colors.surface, color: selected ? colors.onPrimary : colors.ink, fontSize: 12, fontWeight: 800 }}
+              style={{ minWidth: 0, minHeight: 54, padding: "10px 5px", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 5, color: selected ? colors.onPrimary : colors.ink, fontSize: 12, fontWeight: 800 }}
             >
               <Icon name={icon} size={20} color={selected ? colors.onPrimary : colors.textSecondary} />
               {label}
-            </button>;
+            </Squircle>;
           })}
         </div>
       </section>

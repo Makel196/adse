@@ -150,7 +150,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         buildId: meta.buildId,
         builtAt: meta.builtAt,
         notes:
-          "Kayıtlı dünyaya doğrudan açılış, çevrimdışı kullanım ve düğmesiz splash.",
+          "Uygulama genelinde ortak squircle köşeler ve tutarlı yüzeyler.",
       },
       null,
       2,

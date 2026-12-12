@@ -6,6 +6,7 @@ import { CoupleArt } from "@/components/atoms/CoupleArt";
 import { Icon, type IconName } from "@/components/atoms/Icon";
 import { Input } from "@/components/atoms/Input";
 import { Surface } from "@/components/atoms/Surface";
+import { Squircle } from "@/components/atoms/Squircle";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { SectionTitle } from "@/components/molecules/SectionTitle";
 import { PresenceBadge } from "@/components/molecules/PresenceBadge";
@@ -158,12 +159,12 @@ export function HomeScreen() {
             <span className="greeting-heart"> ♡</span>
           </h1>
         </div>
-        <span className="today-label">
+        <Squircle as="span" radius={12} background={colors.surfaceAlt} className="today-label">
           {new Date().toLocaleDateString("tr-TR", {
             day: "numeric",
             month: "short",
           })}
-        </span>
+        </Squircle>
       </div>
       {cloud.room && cloud.room.members.length < 2 && (
         <Surface background={colors.cardLavender} padding={18}>
@@ -182,9 +183,9 @@ export function HomeScreen() {
         style={{ position: "relative", overflow: "hidden", minHeight: 214 }}
       >
         <div className="together-copy">
-          <span className="together-pill">
+          <Squircle as="span" radius={9} background={colors.surfaceRaised} className="together-pill">
             <Icon name="heart" size={14} /> ADİL & SEVGİ
-          </span>
+          </Squircle>
           <div
             className={`together-number ${hasStartDate ? "" : "together-new"}`}
           >
@@ -217,9 +218,9 @@ export function HomeScreen() {
         <span>
           <Icon name="heart" size={19} /> Mesafeler var, biz varız.
         </span>
-        <button onClick={sendMissYouPing}>
+        <Squircle as="button" radius={16} background={colors.primarySoft} onClick={sendMissYouPing}>
           Seni özledim <span aria-hidden="true">♡</span>
-        </button>
+        </Squircle>
       </div>
       <div className="home-section">
         <SectionTitle title="Bugün kalbin nasıl?" />
@@ -249,9 +250,9 @@ export function HomeScreen() {
                     width: "100%",
                   }}
                 >
-                  <span className="mood-face" style={{ background: moodBackgrounds[mood.id] }}>
+                  <Squircle as="span" radius={15} background={moodBackgrounds[mood.id]} className="mood-face">
                     <Icon name={mood.icon} size={26} />
-                  </span>
+                  </Squircle>
                   <span className="mood-copy">
                     <strong>
                       {PARTNERS[id].name}
@@ -304,9 +305,9 @@ export function HomeScreen() {
       </div>
       <Surface background={colors.cardLavender} padding={20}>
         <div className="suggestion-heading">
-          <span className="suggestion-icon">
+          <Squircle as="span" radius={17} background={colors.surfaceRaised} className="suggestion-icon">
             <Icon name="dice" size={29} />
-          </span>
+          </Squircle>
           <div>
             <span className="eyebrow">BİZE BİR FİKİR LAZIM</span>
             <h2>Bugün ne yapsak?</h2>
@@ -419,7 +420,18 @@ export function HomeScreen() {
         <div className="story-timeline">
           {storyDates.map((date, index) => (
             <div className="story-event" key={date.id}>
-              <span className={`story-event-icon story-event-${index}`}>
+              <Squircle
+                as="span"
+                radius={19}
+                background={[
+                  colors.lavenderSoft,
+                  colors.cardMint,
+                  colors.roseSoft,
+                  colors.cardGold,
+                  colors.cardPeach,
+                ][index] ?? colors.lavenderSoft}
+                className={`story-event-icon story-event-${index}`}
+              >
                 <Icon
                   name={
                     date.icon === "gift"
@@ -430,7 +442,7 @@ export function HomeScreen() {
                   }
                   size={24}
                 />
-              </span>
+              </Squircle>
               <span>
                 <span className="eyebrow">
                   {date.omitYear
@@ -471,16 +483,21 @@ export function HomeScreen() {
       >
         <div className="mood-options">
           {MOOD_OPTIONS.map((m) => (
-            <button
+            <Squircle
+              as="button"
               key={m.id}
+              radius={21}
               aria-pressed={moodDraft === m.id}
               className={`mood-option ${moodDraft === m.id ? "selected" : ""}`}
-              style={{ background: moodBackgrounds[m.id] }}
+              background={moodBackgrounds[m.id]}
+              borderColor={moodDraft === m.id ? colors.primary : "transparent"}
+              borderWidth={2}
+              style={{ outline: "none" }}
               onClick={() => setMoodDraft(m.id)}
             >
               <Icon name={m.icon} size={28} />
               <span>{m.label}</span>
-            </button>
+            </Squircle>
           ))}
         </div>
         <Input

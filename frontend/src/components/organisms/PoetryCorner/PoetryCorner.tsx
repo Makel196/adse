@@ -4,6 +4,7 @@ import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
 import { Input } from "@/components/atoms/Input";
 import { Surface } from "@/components/atoms/Surface";
+import { Squircle } from "@/components/atoms/Squircle";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { colors } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
@@ -59,20 +60,21 @@ export function PoetryCorner() {
       <Surface background={colors.cardPoetry} padding={22}>
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
-            <span
+            <Squircle
+              as="span"
+              radius={16}
+              background={colors.surfaceRaised}
               style={{
                 width: 42,
                 height: 42,
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
-                borderRadius: 16,
-                background: colors.surfaceRaised,
                 flexShrink: 0,
               }}
             >
               <Icon name="note" size={24} />
-            </span>
+            </Squircle>
             <div style={{ flex: 1 }}>
               <span
                 className="eyebrow"
@@ -258,14 +260,17 @@ export function PoetryCorner() {
                 </span>
               </div>
               {note.author === activePartner && (
-                <button
+                <Squircle
+                  as="button"
+                  radius={16}
+                  background={colors.surfaceRaised}
                   className="icon-button"
                   aria-label="Şiiri sil"
                   onClick={() => deleteLoveNote(note.id)}
-                  style={{ flexShrink: 0, background: colors.surfaceRaised }}
+                  style={{ flexShrink: 0 }}
                 >
                   <Icon name="trash" size={18} />
-                </button>
+                </Squircle>
               )}
             </div>
             <p

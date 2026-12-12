@@ -3,17 +3,17 @@ import { cornerSmoothing } from "@/constants/theme";
 import { getSquircleGeometry, type SquircleGeometry } from "@/utils/squircleGeometry";
 
 /**
- * Elemanın padding dahil tam border-box ölçüsünü (getBoundingClientRect) takip eder.
+ * Dönüşümden önceki yerel border-box ölçüsünü takip eder.
  * Dinamik mount/unmount edilen bileşenlerde (BottomSheet vb.) observer'ı güvenli yeniler.
  */
 export function useSquircle(radius: number) {
+  const nodeRef = useRef<HTMLElement | null>(null);
   const observerRef = useRef<ResizeObserver | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
 
   const measureNode = useCallback((node: HTMLElement) => {
-    const rect = node.getBoundingClientRect();
-    const width = Math.round(rect.width);
-    const height = Math.round(rect.height);
+    const width = node.offsetWidth;
+    const height = node.offsetHeight;
     if (width > 0 && height > 0) {
       setSize((prev) =>
         prev.width === width && prev.height === height ? prev : { width, height },
@@ -23,6 +23,7 @@ export function useSquircle(radius: number) {
 
   const attachRef = useCallback(
     (node: HTMLElement | null) => {
+      nodeRef.current = node;
       if (observerRef.current) {
         observerRef.current.disconnect();
         observerRef.current = null;
@@ -42,11 +43,12 @@ export function useSquircle(radius: number) {
   );
 
   useEffect(() => {
+    if (nodeRef.current) attachRef(nodeRef.current);
     return () => {
       observerRef.current?.disconnect();
       observerRef.current = null;
     };
-  }, []);
+  }, [attachRef]);
 
   const geometry: SquircleGeometry | null = useMemo(
     () => getSquircleGeometry(size.width, size.height, radius, cornerSmoothing),

@@ -65,12 +65,13 @@ export function Button({
         <>
           <span style={{ lineHeight: 1.2 }}>{children}</span>
           {icon && (
-            <span
+            <Squircle
+              as="span"
+              radius={radii.xs}
+              background={palette.iconBg}
               style={{
                 width: 26,
                 height: 26,
-                borderRadius: `${radii.xs}px`,
-                background: palette.iconBg,
                 display: "inline-flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -78,7 +79,7 @@ export function Button({
               }}
             >
               <Icon name={icon} size={16} trigger={tap} />
-            </span>
+            </Squircle>
           )}
         </>
       )}

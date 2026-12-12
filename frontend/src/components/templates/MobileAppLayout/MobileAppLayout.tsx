@@ -21,10 +21,10 @@ export function MobileAppLayout({ children }: MobileAppLayoutProps) {
       <AppHeader />
 
       {(cloud.offlineWorld || cloud.networkOnline === false) && (
-        <div role="status" style={{ margin: "0 14px 8px", padding: "10px 14px", borderRadius: 17, background: colors.goldSoft, color: colors.ink, fontSize: 12, lineHeight: 1.6, flexShrink: 0 }}>
+        <Squircle radius={17} background={colors.goldSoft} role="status" style={{ margin: "0 14px 8px", padding: "10px 14px", color: colors.ink, fontSize: 12, lineHeight: 1.6, flexShrink: 0 }}>
           <strong>{cloud.networkOnline === false ? "Çevrimdışısın" : "Dünyan yeniden bağlanıyor"}</strong>
           <div>Değişikliklerin bu telefonda saklanır, bağlantı gelince paylaşılır.</div>
-        </div>
+        </Squircle>
       )}
 
       {updates.hasUpdate && (

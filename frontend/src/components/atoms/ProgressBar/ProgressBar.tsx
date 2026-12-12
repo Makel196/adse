@@ -1,4 +1,5 @@
 import { colors } from "@/constants/theme";
+import { Squircle } from "@/components/atoms/Squircle";
 import type { ProgressBarProps } from "./ProgressBar.types";
 
 /**
@@ -15,24 +16,25 @@ export function ProgressBar({
   const ratio = max > 0 ? Math.min(1, Math.max(0, value / max)) : 0;
 
   return (
-    <div
+    <Squircle
+      radius={height / 2}
+      background={trackColor}
+      clip
       style={{
         width: "100%",
         height,
-        borderRadius: 999,
-        background: trackColor,
         overflow: "hidden",
       }}
     >
-      <div
+      <Squircle
+        radius={height / 2}
+        background={color}
         style={{
           width: `${Math.round(ratio * 100)}%`,
           height: "100%",
-          borderRadius: 999,
-          background: color,
           transition: "width 320ms cubic-bezier(0.22, 1, 0.36, 1)",
         }}
       />
-    </div>
+    </Squircle>
   );
 }

@@ -4,6 +4,7 @@ import { BrandLogo } from "@/components/atoms/BrandLogo";
 import { Icon } from "@/components/atoms/Icon";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { Surface } from "@/components/atoms/Surface";
+import { Squircle } from "@/components/atoms/Squircle";
 import { colors } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 
@@ -24,20 +25,26 @@ export function AppHeader() {
           </div>
         </div>
         <div className="header-actions">
-          <button
+          <Squircle
+            as="button"
+            radius={16}
+            background={me === "adil" ? colors.lavenderSoft : colors.roseSoft}
             className={`header-avatar ${me}`}
             aria-label="Profil seç"
             onClick={() => setProfilesOpen(true)}
           >
             {PARTNERS[me].initial}
-          </button>
-          <button
+          </Squircle>
+          <Squircle
+            as="button"
+            radius={16}
+            background={colors.surface}
             className="icon-button"
             aria-label="Ayarlar"
             onClick={() => setSyncSheetOpen(true)}
           >
             <Icon name="settings" size={22} />
-          </button>
+          </Squircle>
         </div>
       </header>
       <BottomSheet
@@ -56,9 +63,14 @@ export function AppHeader() {
             }}
           >
             <span style={{ display: "flex", alignItems: "center", gap: 14 }}>
-              <span className={`header-avatar ${id}`}>
+              <Squircle
+                as="span"
+                radius={16}
+                background={id === "adil" ? colors.lavenderSoft : colors.roseSoft}
+                className={`header-avatar ${id}`}
+              >
                 {PARTNERS[id].initial}
-              </span>
+              </Squircle>
               <strong>{PARTNERS[id].name}</strong>
               {id === me && <Icon name="check" size={20} />}
             </span>

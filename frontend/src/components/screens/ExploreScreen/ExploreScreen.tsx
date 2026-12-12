@@ -453,14 +453,17 @@ export function ExploreScreen() {
                   </div>
 
                   {act.addedBy !== "sistem" && (
-                    <button
+                    <Squircle
+                      as="button"
                       type="button"
+                      radius={16}
+                      background={colors.surface}
                       className="icon-button"
                       aria-label="Aktiviteyi sil"
                       onClick={() => deleteActivity(act.id)}
                     >
                       <Icon name="trash" size={17} />
-                    </button>
+                    </Squircle>
                   )}
                 </div>
               </Surface>
@@ -549,14 +552,17 @@ export function ExploreScreen() {
                       </span>
                     </div>
 
-                    <button
+                    <Squircle
+                      as="button"
                       type="button"
+                      radius={16}
+                      background={colors.surface}
                       className="icon-button"
                       aria-label="Yeri sil"
                       onClick={() => deletePlace(place.id)}
                     >
                       <Icon name="trash" size={18} />
-                    </button>
+                    </Squircle>
                   </div>
 
                   {place.note && (
@@ -582,7 +588,10 @@ export function ExploreScreen() {
                     >
                       {place.visited ? "Gidildi ✓" : "Gittik İşaretle"}
                     </Button>
-                    <a
+                    <Squircle
+                      as="a"
+                      radius={20}
+                      background={colors.primarySoft}
                       href={`https://maps.google.com/?q=${encodeURIComponent(`${place.name} ${place.city}`)}`}
                       target="_blank"
                       rel="noreferrer"
@@ -593,8 +602,6 @@ export function ExploreScreen() {
                         gap: 6,
                         padding: "0 14px",
                         minHeight: 44,
-                        borderRadius: 20,
-                        background: colors.primarySoft,
                         color: colors.primary,
                         fontSize: 12,
                         fontWeight: 700,
@@ -603,7 +610,7 @@ export function ExploreScreen() {
                     >
                       <Icon name="map-pin" size={15} />
                       <span>Harita</span>
-                    </a>
+                    </Squircle>
                   </div>
                 </div>
               </Surface>
@@ -718,14 +725,17 @@ export function ExploreScreen() {
                           </span>
                         )}
                       </div>
-                      <button
+                      <Squircle
+                        as="button"
                         type="button"
+                        radius={16}
+                        background={colors.surface}
                         className="icon-button"
                         aria-label="Yemeği sil"
                         onClick={() => deleteFood(food.id)}
                       >
                         <Icon name="trash" size={18} />
-                      </button>
+                      </Squircle>
                     </div>
 
                     {food.note && (
@@ -866,14 +876,17 @@ export function ExploreScreen() {
                       />
                     </div>
                   </div>
-                  <button
+                  <Squircle
+                    as="button"
                     type="button"
+                    radius={16}
+                    background={colors.surface}
                     className="icon-button"
                     aria-label={`${item.title} tarihini sil`}
                     onClick={() => deleteSpecialDate(item.id)}
                   >
                     <Icon name="trash" size={17} />
-                  </button>
+                  </Squircle>
                 </div>
               </Surface>
             );
@@ -958,14 +971,17 @@ export function ExploreScreen() {
                       {formatShortDate(n.createdAt)}
                     </span>
                   </div>
-                  <button
+                  <Squircle
+                    as="button"
                     type="button"
+                    radius={16}
+                    background={colors.surface}
                     className="icon-button"
                     aria-label="Notu sil"
                     onClick={() => deleteLoveNote(n.id)}
                   >
                     <Icon name="trash" size={16} />
-                  </button>
+                  </Squircle>
                 </div>
                 <p
                   style={{

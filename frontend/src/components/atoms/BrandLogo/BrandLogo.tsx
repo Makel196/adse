@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
+import { Squircle } from "@/components/atoms/Squircle";
+import { getSquircleGeometry } from "@/utils/squircleGeometry";
 import "@/styles/entrance-motion.css";
 import "@/styles/brand-reactions.css";
 import type { BrandLogoProps } from "./BrandLogo.types";
+
+const BRAND_TILE_PATH = getSquircleGeometry(512, 512, 150, 0.6)!.path;
 
 export function BrandLogo({
   size = 40,
@@ -43,7 +47,7 @@ export function BrandLogo({
       className={`brand-motion brand-motion--${motion}${className ? ` ${className}` : ""}`}
       style={{ display: "block", flexShrink: 0, ...style }}
     >
-      <rect className="brand-tile" width="512" height="512" rx="150" fill="#FBE9E6" />
+      <path className="brand-tile" d={BRAND_TILE_PATH} fill="#FBE9E6" />
       <circle className="brand-moon" cx="419" cy="105" r="28" fill="#FFF5D7" />
       <ellipse className="brand-ground" cx="256" cy="406" rx="137" ry="22" fill="#EACDD7" />
       <g className="brand-character brand-character-adil">
@@ -87,14 +91,16 @@ export function BrandLogo({
   if (!interactive) return logo;
 
   return (
-    <button
+    <Squircle
+      as="button"
       type="button"
+      radius={15}
       className="brand-reaction-button"
       aria-label="ADSE simgesini canlandır"
       title="ADSE simgesini canlandır"
       onClick={() => setReplay((value) => value + 1)}
     >
       {logo}
-    </button>
+    </Squircle>
   );
 }

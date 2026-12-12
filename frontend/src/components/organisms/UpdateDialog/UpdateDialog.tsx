@@ -127,20 +127,23 @@ export function UpdateDialog() {
       <Surface radius={radii.card} padding={16}>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           {nativeThemeUpgrade && <>
-            <a href={APK_DOWNLOAD_URL} referrerPolicy="no-referrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 50, padding: "12px 16px", borderRadius: 22, background: colors.primary, color: colors.onPrimary, fontSize: 14, fontWeight: 800 }}>
+            <Squircle as="a" radius={22} background={colors.primary} href={APK_DOWNLOAD_URL} referrerPolicy="no-referrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 50, padding: "12px 16px", color: colors.onPrimary, fontSize: 14, fontWeight: 800 }}>
               Android sürümünü güncelle
-            </a>
+            </Squircle>
             <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>
               Temanın telefonun üst ve alt çubuklarına da uygulanması için yeni APK’yi mevcut ADSE’nin üzerine kur.
             </p>
           </>}
-          {!nativeAndroid && <a
+          {!nativeAndroid && <Squircle
+            as="a"
+            radius={22}
+            background={colors.primary}
             href={androidBrowser ? buildAndroidOpenLink() : INSTALL_PAGE_URL}
             referrerPolicy="no-referrer"
-            style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 48, padding: "12px 16px", borderRadius: 22, background: colors.primary, color: colors.onPrimary, textDecoration: "none", fontSize: 14, fontWeight: 800 }}
+            style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 48, padding: "12px 16px", color: colors.onPrimary, textDecoration: "none", fontSize: 14, fontWeight: 800 }}
           >
             Android’e kur
-          </a>}
+          </Squircle>}
           {!nativeAndroid && (
             <>
               <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>
@@ -157,7 +160,9 @@ export function UpdateDialog() {
           {showInstallLink && (
             <label style={{ display: "flex", flexDirection: "column", gap: 7, fontSize: 12, color: colors.textSecondary }}>
               Kurulum bağlantısı
-              <input aria-label="Kurulum bağlantısı" value={INSTALL_PAGE_URL} readOnly onFocus={(event) => event.currentTarget.select()} style={{ width: "100%", minWidth: 0, minHeight: 48, padding: 12, borderRadius: 18, border: `1px solid ${colors.border}`, background: colors.surface, color: colors.ink, fontSize: 16 }} />
+              <Squircle radius={18} borderColor={colors.border} borderWidth={1} background={colors.surface}>
+                <input aria-label="Kurulum bağlantısı" value={INSTALL_PAGE_URL} readOnly onFocus={(event) => event.currentTarget.select()} style={{ width: "100%", minWidth: 0, minHeight: 48, padding: 12, border: 0, background: "transparent", color: colors.ink, fontSize: 16 }} />
+              </Squircle>
             </label>
           )}
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>

@@ -144,8 +144,10 @@ export function MoviesScreen() {
               Bu akşam ne izlesek?
             </Button>
           </div>
-          <div
+          <Squircle
             aria-hidden="true"
+            radius={24}
+            background={colors.surface}
             style={{
               transform: "rotate(10deg)",
               width: 76,
@@ -156,13 +158,11 @@ export function MoviesScreen() {
               alignItems: "center",
               justifyContent: "center",
               gap: 10,
-              borderRadius: 24,
-              background: colors.surface,
             }}
           >
             <Icon name="film" size={44} />
             <Icon name="heart" size={19} />
-          </div>
+          </Squircle>
         </div>
       </Surface>
 
@@ -288,8 +288,11 @@ export function MoviesScreen() {
                       {PARTNERS[movie.addedBy].name} ekledi
                     </span>
                   </div>
-                  <button
+                  <Squircle
+                    as="button"
                     type="button"
+                    radius={16}
+                    background={colors.background}
                     aria-label={`${movie.title} filmini sil`}
                     onClick={() => deleteMovie(movie.id)}
                     style={{
@@ -298,12 +301,10 @@ export function MoviesScreen() {
                       flexShrink: 0,
                       display: "grid",
                       placeItems: "center",
-                      borderRadius: 16,
-                      background: colors.background,
                     }}
                   >
                     <Icon name="trash" size={18} />
-                  </button>
+                  </Squircle>
                 </div>
                 {movie.note && (
                   <p
@@ -318,14 +319,14 @@ export function MoviesScreen() {
                     {movie.note}
                   </p>
                 )}
-                <div
+                <Squircle
+                  radius={20}
+                  background={colors.background}
                   style={{
                     display: "grid",
                     gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
                     gap: 5,
                     padding: 4,
-                    borderRadius: 20,
-                    background: colors.background,
                   }}
                 >
                   {(["watchlist", "watching", "watched"] as const).map(
@@ -355,7 +356,7 @@ export function MoviesScreen() {
                       </Squircle>
                     ),
                   )}
-                </div>
+                </Squircle>
                 <div
                   style={{ display: "flex", flexDirection: "column", gap: 4 }}
                 >

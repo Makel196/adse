@@ -298,14 +298,16 @@ export function GamesScreen() {
                         </span>
                       </div>
 
-                      <button
-                        type="button"
+                      <Squircle
+                        as="button"
+                        radius={16}
+                        background={colors.surface}
                         className="icon-button"
                         aria-label="Yarışmayı sil"
                         onClick={() => deleteChallenge(ch.id)}
                       >
                         <Icon name="trash" size={18} />
-                      </button>
+                      </Squircle>
                     </div>
 
                     <div

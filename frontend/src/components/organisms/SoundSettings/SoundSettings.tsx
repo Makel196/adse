@@ -1,6 +1,7 @@
 import { useId, useSyncExternalStore } from "react";
 import { Icon, type IconName } from "@/components/atoms/Icon";
 import { Surface } from "@/components/atoms/Surface";
+import { Squircle } from "@/components/atoms/Squircle";
 import { colors } from "@/constants/theme";
 import {
   getSoundSettings,
@@ -50,7 +51,7 @@ export function SoundSettings() {
   const volume = Math.round(settings.volume * 100);
   const canPreview = settings.enabled && settings.volume > 0;
 
-  function preview(event: React.MouseEvent<HTMLButtonElement>, cue: SoundCue) {
+  function preview(event: React.MouseEvent<HTMLElement>, cue: SoundCue) {
     if (!event.isTrusted || !canPreview) return;
     unlockSounds();
     playSound(cue);
@@ -79,20 +80,21 @@ export function SoundSettings() {
               minWidth: 0,
             }}
           >
-            <span
+            <Squircle
+              as="span"
+              radius={15}
+              background={colors.surfaceRaised}
               style={{
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
                 width: 39,
                 height: 42,
-                borderRadius: 15,
-                background: colors.surfaceRaised,
                 flexShrink: 0,
               }}
             >
               <Icon name="music" size={24} />
-            </span>
+            </Squircle>
             <div style={{ minWidth: 0 }}>
               <h3
                 id={titleId}
@@ -134,31 +136,33 @@ export function SoundSettings() {
               flexShrink: 0,
             }}
           >
-            <span
+            <Squircle
+              as="span"
+              radius={10}
+              background={settings.enabled ? colors.primary : colors.border}
               style={{
                 display: "block",
                 width: 46,
                 height: 28,
-                borderRadius: 99,
-                background: settings.enabled ? colors.primary : colors.border,
                 position: "relative",
                 transition: "background 150ms ease",
               }}
             >
-              <span
+              <Squircle
+                as="span"
+                radius={7}
+                background={colors.white}
                 style={{
                   position: "absolute",
                   top: 4,
                   left: settings.enabled ? 22 : 4,
                   width: 20,
                   height: 20,
-                  borderRadius: 99,
-                  background: colors.white,
                   boxShadow: "var(--shadow-card)",
                   transition: "left 150ms ease",
                 }}
               />
-            </span>
+            </Squircle>
           </button>
         </div>
         <div
@@ -179,8 +183,12 @@ export function SoundSettings() {
             %{volume}
           </span>
         </div>
+        <div className="squircle-range-control" style={{ opacity: settings.enabled ? 1 : 0.45 }}>
+          <Squircle radius={3} background={colors.border} className="squircle-range-track" aria-hidden="true" />
+          <Squircle radius={3} background={colors.primary} className="squircle-range-track" aria-hidden="true" style={{ width: `${volume}%` }} />
         <input
           id={rangeId}
+          className="squircle-range"
           type="range"
           min={0}
           max={100}
@@ -194,12 +202,11 @@ export function SoundSettings() {
           style={{
             width: "100%",
             minHeight: 44,
-            margin: "-12px 0 -4px",
-            accentColor: colors.primary,
+            margin: 0,
             cursor: settings.enabled ? "pointer" : "default",
-            opacity: settings.enabled ? 1 : 0.45,
           }}
         />
+        </div>
         <div
           style={{
             display: "grid",
@@ -208,7 +215,12 @@ export function SoundSettings() {
           }}
         >
           {THEMES.map((theme) => (
-            <button
+            <Squircle
+              as="button"
+              radius={21}
+              background={settings.theme === theme.id ? colors.surface : colors.surfaceAlt}
+              borderColor={settings.theme === theme.id ? colors.lavender : "transparent"}
+              borderWidth={2}
               key={theme.id}
               type="button"
               aria-pressed={settings.theme === theme.id}
@@ -227,16 +239,6 @@ export function SoundSettings() {
                 gap: 8,
                 minHeight: 96,
                 padding: "13px 12px",
-                borderRadius: 21,
-                background:
-                  settings.theme === theme.id
-                    ? colors.surface
-                    : colors.surfaceAlt,
-                outline:
-                  settings.theme === theme.id
-                    ? `2px solid ${colors.lavender}`
-                    : "2px solid transparent",
-                outlineOffset: -2,
                 opacity: settings.enabled ? 1 : 0.5,
                 textAlign: "left",
                 minWidth: 0,
@@ -247,10 +249,13 @@ export function SoundSettings() {
               <span style={{ fontSize: 10, color: colors.textSecondary }}>
                 {theme.detail}
               </span>
-            </button>
+            </Squircle>
           ))}
         </div>
-        <button
+        <Squircle
+          as="button"
+          radius={17}
+          background={colors.primary}
           type="button"
           disabled={!canPreview}
           onClick={(event) => preview(event, "welcome")}
@@ -261,8 +266,6 @@ export function SoundSettings() {
             gap: 8,
             width: "100%",
             minHeight: 44,
-            borderRadius: 17,
-            background: colors.primary,
             color: colors.onPrimary,
             fontSize: 13,
             fontWeight: 700,
@@ -270,7 +273,7 @@ export function SoundSettings() {
           }}
         >
           <Icon name="music" size={20} /> Temayı dinle
-        </button>
+        </Squircle>
         <div
           style={{
             display: "grid",
@@ -279,7 +282,10 @@ export function SoundSettings() {
           }}
         >
           {PREVIEWS.map((item) => (
-            <button
+            <Squircle
+              as="button"
+              radius={16}
+              background={colors.surfaceAlt}
               key={item.cue}
               type="button"
               aria-label={`${item.title} sesini dinle`}
@@ -291,8 +297,6 @@ export function SoundSettings() {
                 justifyContent: "center",
                 gap: 7,
                 minHeight: 44,
-                borderRadius: 16,
-                background: colors.surfaceAlt,
                 fontSize: 11,
                 fontWeight: 700,
                 color: colors.textSecondary,
@@ -301,7 +305,7 @@ export function SoundSettings() {
             >
               <Icon name={item.icon} size={19} />
               {item.title}
-            </button>
+            </Squircle>
           ))}
         </div>
       </section>

@@ -40,15 +40,15 @@ export function EmptyState({
         >
           <Icon name={icon} size={36} animate="loop" />
         </Squircle>
-        <div
+        <Squircle
+          radius={8}
+          background={colors.peach}
           style={{
             position: "absolute",
             right: -4,
             top: -4,
             width: 22,
             height: 22,
-            borderRadius: "8px",
-            background: colors.peach,
             transform: "rotate(12deg)",
           }}
         />

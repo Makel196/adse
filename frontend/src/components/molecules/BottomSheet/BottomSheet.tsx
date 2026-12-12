@@ -99,13 +99,13 @@ export function BottomSheet({
           overflow: "hidden",
         }}
       >
-        <div
+        <Squircle
+          radius={2}
+          background={colors.border}
           aria-hidden="true"
           style={{
             width: 34,
             height: 4,
-            borderRadius: 99,
-            background: colors.border,
             margin: "0 auto 14px",
             flexShrink: 0,
           }}
@@ -140,9 +140,9 @@ export function BottomSheet({
             aria-label="Kapat"
             style={{ flexShrink: 0 }}
           >
-            <span className="sheet-close-face" aria-hidden="true">
+            <Squircle as="span" radius={11} background={colors.surfaceAlt} className="sheet-close-face" aria-hidden="true">
               <Icon name="close" size={18} color={colors.textSecondary} />
-            </span>
+            </Squircle>
           </button>
         </div>
         <div

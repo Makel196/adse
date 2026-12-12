@@ -1,10 +1,12 @@
 import { Icon } from "@/components/atoms/Icon";
+import { Squircle } from "@/components/atoms/Squircle";
+import { colors } from "@/constants/theme";
 import type { BottomTabBarProps } from "./BottomTabBar.types";
 
 export function BottomTabBar({ tabs, activeTab, onSelect }: BottomTabBarProps) {
   return (
     <nav className="bottom-navigation" aria-label="Ana menü">
-      <div className="bottom-navigation-track" role="tablist">
+      <Squircle radius={28} background={colors.surface} className="bottom-navigation-track" role="tablist" style={{ boxShadow: "var(--shadow-card)" }}>
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -15,13 +17,24 @@ export function BottomTabBar({ tabs, activeTab, onSelect }: BottomTabBarProps) {
             className={`nav-tab ${tab.id === activeTab ? "selected" : ""}`}
             onClick={() => onSelect(tab.id)}
           >
-            <span className={`nav-icon nav-${tab.id}`}>
+            <Squircle
+              as="span"
+              radius={14}
+              background={tab.id === activeTab ? {
+                home: colors.primarySoft,
+                movies: colors.lavenderSoft,
+                savings: colors.cardMint,
+                games: colors.cardGold,
+                explore: colors.cardRose,
+              }[tab.id] : "transparent"}
+              className={`nav-icon nav-${tab.id}`}
+            >
               <Icon name={tab.icon} size={25} />
-            </span>
+            </Squircle>
             <span>{tab.shortLabel}</span>
           </button>
         ))}
-      </div>
+      </Squircle>
     </nav>
   );
 }

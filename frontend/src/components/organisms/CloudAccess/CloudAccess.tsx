@@ -5,6 +5,7 @@ import { CoupleArt } from "@/components/atoms/CoupleArt";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
 import { Surface } from "@/components/atoms/Surface";
+import { Squircle } from "@/components/atoms/Squircle";
 import { Input } from "@/components/atoms/Input";
 import { useAppStore } from "@/hooks/useAppStore";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
@@ -515,7 +516,10 @@ function CloudAccessView({
                       >
                         ADSE kuruluysa açılır; değilse kurulum dosyasına yönlenirsin.
                       </p>
-                      <a
+                      <Squircle
+                        as="a"
+                        radius={17}
+                        background={colors.primary}
                         href={buildAndroidOpenLink(pending)}
                         referrerPolicy="no-referrer"
                         style={{
@@ -524,8 +528,6 @@ function CloudAccessView({
                           alignItems: "center",
                           justifyContent: "center",
                           padding: "10px 12px",
-                          borderRadius: 17,
-                          background: colors.primary,
                           color: colors.onPrimary,
                           fontSize: 12,
                           fontWeight: 700,
@@ -533,7 +535,7 @@ function CloudAccessView({
                         }}
                       >
                         Android’de aç veya kur
-                      </a>
+                      </Squircle>
                       <p style={{ margin: 0, fontSize: 11, lineHeight: 1.7, color: colors.textSecondary, textAlign: "center" }}>
                         Kurulumdan sonra bu daveti yeniden açıp uygulamaya geç.
                       </p>
@@ -549,7 +551,10 @@ function CloudAccessView({
                 }}
               >
                 {(["adil", "sevgi"] as const).map((id) => (
-                  <button
+                  <Squircle
+                    as="button"
+                    radius={31}
+                    background={id === "adil" ? colors.lavenderSoft : colors.cardRose}
                     key={id}
                     type="button"
                     disabled={disabled}
@@ -558,9 +563,6 @@ function CloudAccessView({
                       minWidth: 0,
                       minHeight: 154,
                       padding: "20px 9px",
-                      borderRadius: 31,
-                      background:
-                        id === "adil" ? colors.lavenderSoft : colors.cardRose,
                       display: "flex",
                       flexDirection: "column",
                       alignItems: "center",
@@ -570,13 +572,16 @@ function CloudAccessView({
                       color: colors.ink,
                     }}
                   >
-                    <span
+                    <Squircle
+                      as="span"
+                      radius={22}
+                      background={id === "adil" ? colors.lavenderSoft : colors.roseSoft}
                       className={`profile-avatar ${id}`}
                       style={{ flexShrink: 0 }}
                     >
                       {PARTNERS[id].initial}
-                      <i />
-                    </span>
+                      <Squircle as="span" radius={3} background={colors.background} style={{ position: "absolute", width: 9, height: 9, bottom: 6, right: 6 }} />
+                    </Squircle>
                     <strong style={{ fontSize: 16 }}>
                       {PARTNERS[id].name} benim
                     </strong>
@@ -591,7 +596,7 @@ function CloudAccessView({
                     >
                       Hadi başlayalım <Icon name="chevron-right" size={13} />
                     </span>
-                  </button>
+                  </Squircle>
                 ))}
               </div>
               {disabled && (
@@ -649,7 +654,7 @@ function CloudAccessView({
               )}
                 </>
               )}
-              <details className="settings-details">
+              <Squircle as="details" radius={22} background={colors.surfaceAlt} className="settings-details">
                 <summary>
                   {reconnecting ? "Giriş anahtarımla aç" : "Cihazımı değiştirdim"}
                 </summary>
@@ -684,7 +689,7 @@ function CloudAccessView({
                     Profilimi bu telefonda aç
                   </Button>
                 </div>
-              </details>
+              </Squircle>
               {reconnecting && (
                 <Button
                   fullWidth
@@ -712,7 +717,7 @@ function CloudAccessView({
                 </p>
               </Surface>
               {embedded && (
-                <details className="settings-details">
+                <Squircle as="details" radius={22} background={colors.surfaceAlt} className="settings-details">
                   <summary>Kurulum bilgileri</summary>
                   <div>
                     <Input
@@ -743,7 +748,7 @@ function CloudAccessView({
                       Ortak alanı hazırla
                     </Button>
                   </div>
-                </details>
+                </Squircle>
               )}
             </>
           )}
@@ -854,12 +859,15 @@ function CloudAccessView({
                     key={id}
                     style={{ display: "flex", alignItems: "center", gap: 11 }}
                   >
-                    <span
+                    <Squircle
+                      as="span"
+                      radius={16}
+                      background={id === "adil" ? colors.lavenderSoft : colors.roseSoft}
                       className={`header-avatar ${id}`}
                       style={{ flexShrink: 0 }}
                     >
                       {PARTNERS[id].initial}
-                    </span>
+                    </Squircle>
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <strong style={{ fontSize: 14 }}>
                         {PARTNERS[id].name}
@@ -877,16 +885,14 @@ function CloudAccessView({
                         {label}
                       </span>
                     </span>
-                    <span
+                    <Squircle
+                      as="span"
+                      radius={3}
+                      background={status.status === "online" ? colors.green : colors.muted}
                       aria-hidden="true"
                       style={{
                         width: 8,
                         height: 8,
-                        borderRadius: 99,
-                        background:
-                          status.status === "online"
-                            ? colors.green
-                            : colors.muted,
                         flexShrink: 0,
                       }}
                     />
@@ -927,23 +933,24 @@ function CloudAccessView({
                     }}
                   >
                     Davet bağlantın
-                    <input
-                      type="text"
-                      value={inviteUrl}
-                      readOnly
-                      onFocus={(event) => event.currentTarget.select()}
-                      style={{
-                        minWidth: 0,
-                        width: "100%",
-                        minHeight: 48,
-                        padding: "11px 12px",
-                        border: `1px solid ${colors.border}`,
-                        borderRadius: 18,
-                        fontSize: 16,
-                        color: colors.ink,
-                        background: colors.surface,
-                      }}
-                    />
+                    <Squircle radius={18} background={colors.surface} borderColor={colors.border} borderWidth={1}>
+                      <input
+                        type="text"
+                        value={inviteUrl}
+                        readOnly
+                        onFocus={(event) => event.currentTarget.select()}
+                        style={{
+                          minWidth: 0,
+                          width: "100%",
+                          minHeight: 48,
+                          padding: "11px 12px",
+                          border: 0,
+                          fontSize: 16,
+                          color: colors.ink,
+                          background: "transparent",
+                        }}
+                      />
+                    </Squircle>
                   </label>
                 </>
               )}
@@ -972,7 +979,7 @@ function CloudAccessView({
               )}
             </>
           )}
-          <details className="settings-details">
+          <Squircle as="details" radius={22} background={colors.surfaceAlt} className="settings-details">
             <summary>Telefon değiştirirken</summary>
             <div>
               <p
@@ -1009,23 +1016,24 @@ function CloudAccessView({
                     }}
                   >
                     Saklayacağın giriş anahtarı
-                    <input
-                      type="text"
-                      value={recoveryKey}
-                      readOnly
-                      onFocus={(event) => event.currentTarget.select()}
-                      style={{
-                        minWidth: 0,
-                        width: "100%",
-                        minHeight: 48,
-                        padding: "11px 12px",
-                        border: `1px solid ${colors.border}`,
-                        borderRadius: 18,
-                        fontSize: 16,
-                        color: colors.ink,
-                        background: colors.surface,
-                      }}
-                    />
+                    <Squircle radius={18} background={colors.surface} borderColor={colors.border} borderWidth={1}>
+                      <input
+                        type="text"
+                        value={recoveryKey}
+                        readOnly
+                        onFocus={(event) => event.currentTarget.select()}
+                        style={{
+                          minWidth: 0,
+                          width: "100%",
+                          minHeight: 48,
+                          padding: "11px 12px",
+                          border: 0,
+                          fontSize: 16,
+                          color: colors.ink,
+                          background: "transparent",
+                        }}
+                      />
+                    </Squircle>
                   </label>
                   <Button
                     fullWidth
@@ -1048,7 +1056,7 @@ function CloudAccessView({
                 </>
               )}
             </div>
-          </details>
+          </Squircle>
           {onDone && (
             <Button fullWidth icon="heart" onClick={onDone}>
               Dünyamıza dön

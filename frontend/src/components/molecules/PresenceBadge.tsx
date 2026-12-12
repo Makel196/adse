@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import type { PartnerId } from "@shared/types";
 import { PARTNERS } from "@shared/constants";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
+import { Squircle } from "@/components/atoms/Squircle";
+import { colors } from "@/constants/theme";
 
 function lastSeenLabel(iso: string | null, now: number): string {
   if (!iso) return "Henüz burada buluşmadık";
@@ -42,7 +44,18 @@ export function PresenceBadge({ partner }: { partner: PartnerId }) {
       role="status"
       aria-label={`${PARTNERS[partner].name}: ${label}`}
     >
-      <i aria-hidden="true" />
+      <Squircle
+        as="span"
+        radius={2}
+        background={online ? colors.green : colors.muted}
+        aria-hidden="true"
+        style={{
+          width: 5,
+          height: 5,
+          flexShrink: 0,
+          ...(online ? { filter: `drop-shadow(0 0 3px ${colors.mintSoft})` } : {}),
+        }}
+      />
       <span>{label}</span>
     </span>
   );
