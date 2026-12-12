@@ -3,7 +3,7 @@ import type { PartnerId } from "@shared/types";
 import { sendRoomWatch, subscribeRoomWatch, type CloudConnection } from "@/services/cloudService";
 import { newPresenceInstanceId } from "@/utils/cloudEpoch";
 import {
-  parseWatchEnvelope, parseWatchSource, shouldAcceptWatchSnapshot, watchPosition,
+  parseWatchEnvelope, parseWatchSource, shouldAcceptWatchSnapshot, watchPosition, watchMaxPosition,
   type WatchEnvelope, type WatchPeer, type WatchSnapshot, type WatchSource,
 } from "@/utils/watchTogether";
 
@@ -150,13 +150,15 @@ export function useWatchTogether({ enabled, roomId, userId, partner }: WatchOpti
     show(run, null);
     await send(run, envelope(run, "watch-state", snapshot));
   }, [envelope, instanceId, requireRun, send, show]);
-  const updatePlayback = useCallback(async (playing: boolean, position: number) => {
+  const updatePlayback = useCallback(async (playing: boolean, position: number, rate?: number) => {
     const run = requireRun();
     const previous = run.snapshot;
     if (!previous) throw new Error("Önce birlikte izleyeceğiniz videoyu seç.");
-    if (!Number.isFinite(position) || position < 0 || position > 604800) throw new Error("Geçerli bir video süresi seç.");
-    if (previous.playing === playing && Math.abs(watchPosition(previous) - position) < 0.65) return;
-    const snapshot: WatchSnapshot = { ...previous, playing, position, rate: 1, revision: ++run.clock, controllerId: instanceId, receivedAt: Date.now(), sequence: 1 };
+    if (!Number.isFinite(position) || position < 0 || position > watchMaxPosition(previous.source)) throw new Error("Geçerli bir video süresi seç.");
+    const nextRate = rate ?? previous.rate;
+    if (!Number.isFinite(nextRate) || nextRate < 0.25 || nextRate > 2) throw new Error("Geçerli bir oynatma hızı seç.");
+    if (previous.playing === playing && previous.rate === nextRate && Math.abs(watchPosition(previous) - position) < 0.65) return;
+    const snapshot: WatchSnapshot = { ...previous, playing, position, rate: nextRate, revision: ++run.clock, controllerId: instanceId, receivedAt: Date.now(), sequence: 1 };
     run.snapshot = snapshot;
     show(run, null);
     await send(run, envelope(run, "watch-state", snapshot));
@@ -167,5 +169,5 @@ export function useWatchTogether({ enabled, roomId, userId, partner }: WatchOpti
     await send(run, envelope(run, "watch-request"));
   }, [envelope, instanceId, requireRun, send, shareSnapshot]);
   const visible = view.scope === scope ? view : initialView(scope, enabled ? "connecting" : "offline");
-  return { instanceId, connection: visible.connection, snapshot: visible.snapshot, error: visible.error, peers: visible.peers, shareSource, updatePlayback, requestSync };
+  return { scope, instanceId, connection: visible.connection, snapshot: visible.snapshot, error: visible.error, peers: visible.peers, shareSource, updatePlayback, requestSync };
 }

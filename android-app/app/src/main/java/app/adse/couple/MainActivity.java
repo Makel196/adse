@@ -72,6 +72,8 @@ public final class MainActivity extends Activity {
     private boolean tokenRequestInFlight;
     private SharedPreferences pushPreferences;
     private NativeUpdateManager updater;
+    private VideoFullscreen fullscreen;
+    private SiteWatchController siteWatch;
     private final SharedPreferences.OnSharedPreferenceChangeListener pushPreferenceListener = (preferences, key) -> {
         if (PushNotifications.TOKEN_KEY.equals(key)) publishPushToken(pageGeneration);
     };
@@ -97,6 +99,7 @@ public final class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(darkTheme ? DARK : CREAM);
         root.setOnApplyWindowInsetsListener((view, insets) -> {
+            if (fullscreen != null && fullscreen.isShowing()) { view.setPadding(0, 0, 0, 0); return insets; }
             if (Build.VERSION.SDK_INT >= 30) {
                 Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 Insets ime = insets.getInsets(WindowInsets.Type.ime());
@@ -105,6 +108,7 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(root);
+        fullscreen = new VideoFullscreen(this, root, () -> { applyNativeTheme(); root.requestApplyInsets(); });
         webView = new WebView(this);
         webView.setBackgroundColor(CREAM);
         WebView.setWebContentsDebuggingEnabled(false);
@@ -114,7 +118,8 @@ public final class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + (BuildConfig.SELF_UPDATE_ENABLED ? " ADSEAndroid/2.6" : " ADSEAndroid/2.5 ADSEDistribution/Play"));
+        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.7" +
+            (!BuildConfig.SELF_UPDATE_ENABLED || NativeUpdateManager.isStoreDistribution(this) ? " ADSEDistribution/Play" : ""));
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
@@ -132,7 +137,16 @@ public final class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
         createMessage(root);
+        siteWatch = new SiteWatchController(this, root, fullscreen, new SiteWatchController.Listener() {
+            @Override public boolean current(int generation, String nonce) { return canContinueSiteWatch(generation, nonce); }
+            @Override public void event(String type, JSONObject detail, int generation) { publishPushEvent(type, detail.toString(), generation, null); }
+        });
         webView.setWebChromeClient(new WebChromeClient() {
+            @Override public void onShowCustomView(View custom, CustomViewCallback callback) {
+                WebView owner = webView; int generation = pageGeneration; String nonce = introSession.currentToken(pageGeneration);
+                fullscreen.show(owner, custom, callback, () -> owner == webView && canContinueSiteWatch(generation, nonce));
+            }
+            @Override public void onHideCustomView() { fullscreen.hide(webView); }
             @Override public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> requestMicrophone(request));
             }
@@ -145,6 +159,12 @@ public final class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
+                if ("adse".equalsIgnoreCase(request.getUrl().getScheme()) && "site-watch".equalsIgnoreCase(request.getUrl().getHost())) {
+                    SiteWatchPolicy.Request site = SiteWatchPolicy.parse(url, view.getUrl(), request.isForMainFrame(), request.getMethod(), request.isRedirect(),
+                        foreground && !failedNavigation && !rendererGone && !isFinishing() && !isDestroyed(), request.hasGesture(), introSession.currentToken(pageGeneration));
+                    if (site != null) siteWatch.handle(site, pageGeneration, introSession.currentToken(pageGeneration));
+                    return true;
+                }
                 if ("adse".equalsIgnoreCase(request.getUrl().getScheme()) && "update".equalsIgnoreCase(request.getUrl().getHost())) {
                     String action = UpdatePolicy.action(url, view.getUrl(), request.isForMainFrame(), request.getMethod(), request.isRedirect(),
                         foreground && !failedNavigation && !rendererGone && !isFinishing() && !isDestroyed(), request.hasGesture(), introSession.currentToken(pageGeneration));
@@ -180,7 +200,7 @@ public final class MainActivity extends Activity {
                 }
                 if (isTrusted(url)) return false;
                 if (TrustedNavigation.isAllowedVideoFrame(url, view.getUrl(), request.isForMainFrame())) return false;
-                if (request.isForMainFrame()) { introSound.stop(); introSession.invalidate(); updater.contextLost(); }
+                if (request.isForMainFrame()) { introSound.stop(); introSession.invalidate(); updater.contextLost(); fullscreen.hide(view); siteWatch.close(false); }
                 String invitation = invitationTarget(request.getUrl());
                 if (request.isForMainFrame() && invitation != null) { view.loadUrl(invitation); return true; }
                 if (request.isForMainFrame() && request.hasGesture()) openExternal(request.getUrl());
@@ -188,6 +208,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 pageGeneration++;
+                fullscreen.hide(view); siteWatch.close(false);
                 updater.contextLost();
                 pushReadyGeneration = -1;
                 notificationTapInFlight = 0;
@@ -221,6 +242,7 @@ public final class MainActivity extends Activity {
                 showError("Güvenli bağlantı doğrulanamadı. Telefonunun tarihini ve internet bağlantını kontrol et.");
             }
             @Override public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                fullscreen.hide(view); siteWatch.close(false);
                 denyPendingMicrophone();
                 introSound.stop();
                 introSession.invalidate();
@@ -348,6 +370,8 @@ public final class MainActivity extends Activity {
         root.addView(message, new FrameLayout.LayoutParams(-1, -1));
     }
     private void showError(String text) {
+        if (fullscreen != null) fullscreen.exit();
+        if (siteWatch != null) siteWatch.close(false);
         if (updater != null) updater.contextLost();
         introSound.stop();
         introSession.invalidate();
@@ -420,6 +444,10 @@ public final class MainActivity extends Activity {
         return BuildConfig.SELF_UPDATE_ENABLED && foreground && webView != null && !rendererGone && !failedNavigation &&
             !isFinishing() && !isDestroyed() && expectedGeneration == pageGeneration && isTrusted(webView.getUrl()) &&
             nonce != null && nonce.equals(introSession.currentToken(pageGeneration));
+    }
+    private boolean canContinueSiteWatch(int expectedGeneration, String nonce) {
+        return foreground && webView != null && !rendererGone && !failedNavigation && !isFinishing() && !isDestroyed() &&
+            expectedGeneration == pageGeneration && isTrusted(webView.getUrl()) && nonce != null && nonce.equals(introSession.currentToken(pageGeneration));
     }
     private void handlePushRequest(PushBridgePolicy.Request request) {
         if ("unbind".equals(request.action)) { PushNotifications.setBinding(this, null); return; }
@@ -512,6 +540,8 @@ public final class MainActivity extends Activity {
     }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private void handleBack() {
+        if (fullscreen != null && fullscreen.exit()) return;
+        if (siteWatch != null && siteWatch.isOpen()) { siteWatch.close(true); return; }
         if (rendererGone) { finish(); return; }
         if (isTrusted(webView.getUrl())) {
             webView.evaluateJavascript("(function(){if(document.querySelector('[role=dialog]')){window.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));return true;}return false;})()", handled -> { if (!"true".equals(handled)) backOrFinish(); });
@@ -526,6 +556,8 @@ public final class MainActivity extends Activity {
     @SuppressLint("GestureBackNavigation")
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { handleBack(); }
     @Override protected void onPause() {
+        if (fullscreen != null) fullscreen.exit();
+        if (siteWatch != null) siteWatch.onPause();
         foreground = false;
         if (updater != null) updater.onPause();
         introSound.stop();
@@ -546,6 +578,7 @@ public final class MainActivity extends Activity {
         refreshSystemTheme();
         if (webView != null) publishIntroToken(webView, webView.getUrl(), false);
         if (updater != null) updater.onResume();
+        if (siteWatch != null) siteWatch.onResume();
         deliverNotificationTap();
     }
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -556,6 +589,8 @@ public final class MainActivity extends Activity {
     }
     @Override public void onConfigurationChanged(Configuration configuration) { super.onConfigurationChanged(configuration); refreshSystemTheme(); }
     @Override protected void onDestroy() {
+        if (fullscreen != null) fullscreen.exit();
+        if (siteWatch != null) siteWatch.close(false);
         if (updater != null) updater.destroy();
         introSound.stop(); introSession.invalidate(); denyPendingMicrophone();
         if (pushPreferences != null) pushPreferences.unregisterOnSharedPreferenceChangeListener(pushPreferenceListener);

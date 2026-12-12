@@ -4,11 +4,12 @@ import { colors, radii } from "@/constants/theme";
 import { loadYouTubeApi, youtubeEmbedUrl, youtubePlayerErrorMessage, type YouTubePlayer } from "@/services/youtubePlayer";
 import type { SharedPlayerHandle, SharedVideoPlayerProps } from "./SharedVideoPlayer.types";
 import { observePlayerCommand, playerCommand, type PlayerCommand } from "@/utils/playerCommandGate";
+import { NativeSitePlayer } from "./NativeSitePlayer";
 
 const finite = (value: number) => Number.isFinite(value) ? Math.max(0, value) : 0;
 const now = () => performance.now();
 
-export const SharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayerProps>(function SharedVideoPlayer(props, ref) {
+const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayerProps>(function StandardSharedVideoPlayer(props, ref) {
   const callbacks = useRef(props);
   callbacks.current = props;
   const video = useRef<HTMLVideoElement | null>(null);
@@ -222,7 +223,8 @@ export const SharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlaye
         ref={iframe}
         src={embed}
         title="Birlikte izlediğimiz YouTube videosu"
-        allow="autoplay; encrypted-media; picture-in-picture"
+        allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+        allowFullScreen
         referrerPolicy="strict-origin-when-cross-origin"
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%", minHeight: 200, border: 0 }}
       /> : <p role="alert" style={{ padding: 16, color: "#fff" }}>Geçerli bir YouTube videosu seçin.</p> : <video
@@ -230,7 +232,7 @@ export const SharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlaye
         ref={video}
         src={source.url}
         controls
-        controlsList="nofullscreen noremoteplayback"
+        controlsList="noremoteplayback"
         disableRemotePlayback
         disablePictureInPicture
         playsInline
@@ -258,4 +260,8 @@ export const SharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlaye
     {loading && !error && <p role="status" style={{ margin: 0, fontSize: 12, color: colors.textSecondary }}>Video hazırlanıyor…</p>}
     {error && <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: colors.danger }}>{error}</p>}
   </div>;
+});
+
+export const SharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayerProps>(function SharedVideoPlayer(props, ref) {
+  return props.source.kind === "site" ? <NativeSitePlayer {...props} ref={ref} /> : <StandardSharedVideoPlayer {...props} ref={ref} />;
 });

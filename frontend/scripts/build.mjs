@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Güncellemeyi Kontrol Et ile yeni Android sürümünü ADSE indirir ve kurulum onayını açar. Ortak kayıtlar ve yeni sürüm haberleri bildirimlerde; eski kayıtlar da geçmişinizde.",
+          "YouTube ve video oynatıcılarında kişiye özel tam ekran eklendi. Güncel Android'de desteklenen site oynatıcısını birlikte izlemeyi deneyebilirsiniz. Yeni Android sürümü uygulama içinden indirilir; son kurulumu siz onaylarsınız.",
       },
       null,
       2,

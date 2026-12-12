@@ -42,6 +42,33 @@ describe("private shared watching", () => {
     assert.equal(parseWatchSource("https://media.example.org/film.webm").kind, "video");
     for (const input of ["http://media.example.org/film.mp4", "javascript:alert(1)", "data:video/mp4,anything", "/film.mp4", "https://example.org/watch/film", "https://user:password@example.org/film.mp4", "https://example.org/?url=film.mp4"]) assert.throws(() => parseWatchSource(input));
   });
+  it("accepts only canonical film pages for the experimental site adapter, never embeds or normalized authority tricks", () => {
+    const slug = "the-thing-sey-1-hd-hdf-hdf-7";
+    const canonical = `https://www.hdfilmcehennemi.nl/${slug}/`;
+    for (const input of [canonical, `https://hdfilmcehennemi.nl/${slug}`, `https://hdfilmcehennemi.nl/${slug}/`])
+      assert.deepEqual(parseWatchSource(input), { kind: "site", url: canonical });
+    for (const input of [
+      `http://hdfilmcehennemi.nl/${slug}/`, `https://hdfilmcehennemi.nl:443/${slug}/`,
+      `https://@hdfilmcehennemi.nl/${slug}/`, `https://user@hdfilmcehennemi.nl/${slug}/`,
+      `https://www.hdfilmcehennemi.nl.evil.invalid/${slug}/`, `https://hdfilmcehennemi.mobi/${slug}/`,
+      `https://hdfilmcehennemi.nl/${slug}/?`, `https://hdfilmcehennemi.nl/${slug}/#`,
+      `https://hdfilmcehennemi.nl/${slug}/?signed=private`, `https://hdfilmcehennemi.nl/category/${slug}/`,
+      `https://hdfilmcehennemi.nl/other/../${slug}/`, `https://hdfilmcehennemi.nl/%74he-thing/`,
+      "https://hdfilmcehennemi.nl/", `https://hdfilmcehennemi.nl/${slug}/video.mp4`,
+      `https://hdfilmcehennemi.nl/${"a".repeat(199)}/`,
+    ]) assert.throws(() => parseWatchSource(input), input);
+  });
+  it("keeps site sessions ephemeral and bounds their native-compatible position and playback rate", () => {
+    const source = parseWatchSource("https://hdfilmcehennemi.nl/the-thing-sey-1-hd-hdf-hdf-7/");
+    const site = snapshot({ sessionId: first, source, position: 86400, rate: 2 });
+    assert.equal(parseWatchEnvelope(wire(site))?.snapshot?.source.kind, "site");
+    const extra = parseWatchEnvelope(wire({ ...site, fullscreen: true, volume: 0.5 }))?.snapshot;
+    assert.ok(extra && !("fullscreen" in extra) && !("volume" in extra));
+    assert.equal(parseWatchEnvelope(wire({ ...site, position: 86401 })), null);
+    assert.equal(parseWatchEnvelope(wire({ ...site, sessionId: "not-a-native-uuid" })), null);
+    assert.equal(parseWatchEnvelope(wire({ ...site, rate: 2.01 })), null);
+    assert.equal(watchPosition(site, 10000000000), 86400);
+  });
   it("validates snapshots and replaces untrusted receipt timestamps locally", () => {
     const parsed = parseWatchEnvelope(wire({ ...snapshot(), receivedAt: 9999999999999 }), 5000);
     assert.equal(parsed?.snapshot?.receivedAt, 5000);

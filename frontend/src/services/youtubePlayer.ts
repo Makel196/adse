@@ -89,7 +89,7 @@ export function youtubeEmbedUrl(videoId: string, pageOrigin: string): string {
   if ((origin.protocol !== "https:" && !(origin.protocol === "http:" && ["localhost", "127.0.0.1"].includes(origin.hostname))) || origin.username || origin.password)
     throw new Error("YouTube için güvenli bir uygulama adresi gerekiyor.");
   const embed = new URL(`https://www.youtube.com/embed/${videoId}`);
-  embed.search = new URLSearchParams({ enablejsapi: "1", origin: origin.origin, playsinline: "1", fs: "0", autoplay: "0" }).toString();
+  embed.search = new URLSearchParams({ enablejsapi: "1", origin: origin.origin, playsinline: "1", fs: "1", autoplay: "0" }).toString();
   return embed.href;
 }
 

@@ -116,6 +116,14 @@ public final class NativeUpdateManager {
             return !"com.android.vending".equals(installer);
         } catch (PackageManager.NameNotFoundException | RuntimeException ignored) { return false; }
     }
+    public static boolean isStoreDistribution(Activity activity) {
+        try {
+            PackageManager packages = activity.getPackageManager();
+            String installer = Build.VERSION.SDK_INT >= 30 ? packages.getInstallSourceInfo(activity.getPackageName()).getInstallingPackageName()
+                : packages.getInstallerPackageName(activity.getPackageName());
+            return "com.android.vending".equals(installer);
+        } catch (PackageManager.NameNotFoundException | RuntimeException ignored) { return false; }
+    }
 
     private void check() {
         cancelWork();

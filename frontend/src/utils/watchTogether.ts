@@ -1,7 +1,7 @@
 import type { PartnerId } from "@shared/types";
 
 export interface WatchSource {
-  kind: "youtube" | "video";
+  kind: "youtube" | "video" | "site";
   url: string;
   videoId?: string;
 }
@@ -37,15 +37,34 @@ const object = (value: unknown): value is Record<string, unknown> =>
 const identifier = (value: unknown): value is string => typeof value === "string" && idPattern.test(value);
 const counter = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value > 0;
 const maxPosition = 7 * 24 * 60 * 60;
+export const SITE_WATCH_MAX_POSITION = 24 * 60 * 60;
+const siteSessionPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+
+/** A film page is passed intact to the site's own player; media URLs are never extracted. */
+export function parseSiteWatchUrl(input: string): string | null {
+  if (typeof input !== "string" || input.length > 512) return null;
+  // Validate the original authority too: URL normalizes default ports and empty credentials.
+  const match = input.trim().match(/^https:\/\/(?:www\.)?hdfilmcehennemi\.nl\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/);
+  if (!match || match[1].length + 2 > 200) return null;
+  return `https://www.hdfilmcehennemi.nl/${match[1]}/`;
+}
+
+export function watchMaxPosition(source: WatchSource): number {
+  return source.kind === "site" ? SITE_WATCH_MAX_POSITION : maxPosition;
+}
 
 export function parseWatchSource(input: string): WatchSource {
   if (typeof input !== "string" || input.length > 4096) throw new Error("Geçerli bir video bağlantısı yapıştır.");
+  const siteUrl = parseSiteWatchUrl(input);
+  if (siteUrl) return { kind: "site", url: siteUrl };
   let url: URL;
   try { url = new URL(/^www\./i.test(input.trim()) ? `https://${input.trim()}` : input.trim()); }
   catch { throw new Error("YouTube veya doğrudan video bağlantısı yapıştır."); }
   if (url.protocol !== "https:" || !url.hostname || url.username || url.password)
     throw new Error("Video bağlantısı https:// ile başlamalı.");
   const host = url.hostname.toLowerCase();
+  if (["hdfilmcehennemi.nl", "www.hdfilmcehennemi.nl"].includes(host))
+    throw new Error("Film sayfasının https:// ile başlayan tam bağlantısını kullan. Ek adres parametreleri desteklenmiyor.");
   let videoId: string | null = null;
   if (["youtube.com", "www.youtube.com", "m.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"].includes(host)) {
     if (url.port) throw new Error("Geçerli bir YouTube bağlantısı yapıştır.");
@@ -67,7 +86,7 @@ export function parseWatchSource(input: string): WatchSource {
 /** Extrapolate only from this device's receipt time, never another phone's clock. */
 export function watchPosition(snapshot: WatchSnapshot, now = Date.now()): number {
   const elapsed = snapshot.playing ? Math.max(0, now - snapshot.receivedAt) / 1000 * snapshot.rate : 0;
-  return Math.min(maxPosition, Math.max(0, snapshot.position + elapsed));
+  return Math.min(watchMaxPosition(snapshot.source), Math.max(0, snapshot.position + elapsed));
 }
 
 export function parseWatchEnvelope(value: unknown, receivedAt = Date.now()): WatchEnvelope | null {
@@ -84,6 +103,7 @@ export function parseWatchEnvelope(value: unknown, receivedAt = Date.now()): Wat
   try { source = parseWatchSource(state.source.url); }
   catch { return null; }
   if (source.kind !== state.source.kind || (source.kind === "youtube" && source.videoId !== state.source.videoId)) return null;
+  if (source.kind === "site" && (!siteSessionPattern.test(state.sessionId) || state.position > SITE_WATCH_MAX_POSITION)) return null;
   envelope.snapshot = { sessionId: state.sessionId, source, playing: state.playing, position: state.position, rate: state.rate, revision: state.revision, controllerId: state.controllerId, sequence: state.sequence, receivedAt };
   return envelope;
 }

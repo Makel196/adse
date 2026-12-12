@@ -55,7 +55,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
 
   function close() {
     if (watch.snapshot?.playing && connected)
-      void watch.updatePlayback(false, player.current?.getCurrentTime() ?? watchPosition(watch.snapshot)).catch(() => {});
+      void watch.updatePlayback(false, ready ? player.current?.getCurrentTime() ?? watchPosition(watch.snapshot) : watchPosition(watch.snapshot)).catch(() => {});
     voice.hangUp();
     onClose();
   }
@@ -67,6 +67,10 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     if (!ready || !snapshot || !media || !connected) return;
     const position = watchPosition(snapshot);
     suppress.current = { playing: snapshot.playing, position, until: Date.now() + 1300 };
+    if (snapshot.source.kind === "site" && media.apply) {
+      media.apply({ playing: snapshot.playing, position, rate: snapshot.rate });
+      return;
+    }
     if (Math.abs(media.getCurrentTime() - position) > 1.5) media.seek(position);
     if (snapshot.playing && !media.isPlaying()) void media.play().catch(() => setNeedsPlay(true));
     else if (!snapshot.playing) media.pause();
@@ -101,13 +105,14 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     }, 600);
     return () => window.clearInterval(timer);
   }, []);
-  function playback(playing: boolean, position: number) {
+  function playback(playing: boolean, position: number, rate?: number) {
     if (!connected || document.visibilityState !== "visible") return;
     const expected = suppress.current;
-    if (expected && Date.now() < expected.until && expected.playing === playing && Math.abs(position - expected.position) < 3) return;
     const snapshot = latest.current;
-    if (snapshot && snapshot.playing === playing && Math.abs(watchPosition(snapshot) - position) < 1.5) return;
-    void watch.updatePlayback(playing, position).catch(report);
+    const sameRate = rate === undefined || snapshot?.rate === rate;
+    if (sameRate && expected && Date.now() < expected.until && expected.playing === playing && Math.abs(position - expected.position) < 3) return;
+    if (sameRate && snapshot && snapshot.playing === playing && Math.abs(watchPosition(snapshot) - position) < 1.5) return;
+    void watch.updatePlayback(playing, position, rate).catch(report);
   }
   async function shareVideo() {
     setError(null); setBusy(true);
@@ -149,21 +154,21 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     {oldAndroid ? <Surface background={colors.goldSoft} padding={15}><p style={{ fontSize: 13, lineHeight: 1.7, margin: "0 0 8px" }}>YouTube ve sesli sohbet için Android uygulamasını güncelleyin. Mevcut ADSE’nin üzerine kurulabilir.</p><a href={APK_DOWNLOAD_URL} referrerPolicy="no-referrer" style={{ color: colors.primary, fontWeight: 800, display: "inline-flex", minHeight: 44, alignItems: "center" }}>Android sürümünü güncelle</a></Surface> : <>
       {!source ? <>
         <p style={{ margin: 0, fontSize: 13, lineHeight: 1.7, color: colors.textSecondary }}>İkiniz de bu odayı açın. Videoyu eklediğinizde oynatma, duraklatma ve zaman birlikte ilerler. Aynı Wi-Fi ağı gerekmez.</p>
-        <Input label="İzleme bağlantısı" value={url} onChange={setUrl} placeholder="YouTube veya doğrudan video bağlantısı" maxLength={4096} />
+        <Input label="İzleme bağlantısı" value={url} onChange={setUrl} placeholder="YouTube, film sayfası veya video bağlantısı" maxLength={4096} />
         <Button fullWidth icon="film" loading={busy} disabled={!connected || !url.trim()} onClick={() => void shareVideo()}>Videoyu odaya getir</Button>
       </> : <>
-        <SharedVideoPlayer key={watch.snapshot!.sessionId} ref={player} source={source} onReady={() => { setReady(true); player.current?.setVolume(volume / 100); }} onPlayback={playback} onError={setPlayerError} onAutoplayBlocked={() => setNeedsPlay(true)} />
+        <SharedVideoPlayer key={`${watch.scope}:${watch.snapshot!.sessionId}`} ref={player} source={source} sessionId={watch.snapshot!.sessionId} scopeKey={watch.scope} connected={connected} onReady={() => { setReady(true); setPlayerError(null); player.current?.setVolume(volume / 100); }} onReadyChange={setReady} onClosed={(position, rate) => { const snapshot = latest.current; const cursor = ready || !snapshot ? position : watchPosition(snapshot); setReady(false); setNeedsPlay(false); if (connected) void watch.updatePlayback(false, cursor, ready ? rate : snapshot?.rate ?? rate).catch(report); }} onPlayback={playback} onError={setPlayerError} onAutoplayBlocked={() => setNeedsPlay(true)} />
         {playerError && <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: colors.danger }}>{playerError}</p>}
-        {needsPlay && <Button fullWidth variant="secondary" icon="play-video" onClick={() => { const media = player.current; if (!media) return; media.seek(watch.snapshot ? watchPosition(watch.snapshot) : 0); void media.play().then(() => { setNeedsPlay(false); if (!watch.snapshot?.playing) void watch.updatePlayback(true, media.getCurrentTime()).catch(report); }).catch(() => setNeedsPlay(true)); }}>Bu telefonda videoyu başlat</Button>}
+        {needsPlay && source.kind !== "site" && <Button fullWidth variant="secondary" icon="play-video" onClick={() => { const media = player.current; if (!media) return; media.seek(watch.snapshot ? watchPosition(watch.snapshot) : 0); void media.play().then(() => { setNeedsPlay(false); if (!watch.snapshot?.playing) void watch.updatePlayback(true, media.getCurrentTime()).catch(report); }).catch(() => setNeedsPlay(true)); }}>Bu telefonda videoyu başlat</Button>}
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}><Button fullWidth icon={watch.snapshot?.playing ? "pause-video" : "play-video"} disabled={!ready || !connected} onClick={togglePlayback}>{watch.snapshot?.playing ? "Duraklat" : "Birlikte başlat"}</Button><Button fullWidth variant="secondary" icon="sync" disabled={!connected} onClick={() => void watch.requestSync().catch(report)}>Aynı ana gel</Button></div>
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: colors.textSecondary }}><span>{timeLabel(progress.position)}</span><span>{timeLabel(progress.duration)}</span></div>
+        {source.kind !== "site" ? <><div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: colors.textSecondary }}><span>{timeLabel(progress.position)}</span><span>{timeLabel(progress.duration)}</span></div>
         <RoomRange label="Video zamanı" value={progress.position} max={Math.max(1, Math.floor(progress.duration))} disabled={!ready || !connected || !progress.duration} onChange={seek} />
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}><span>Video sesi</span><span>{volume}%</span></div>
-        <RoomRange label="Video ses seviyesi" value={volume} max={100} onChange={value => { setVolume(value); player.current?.setVolume(value / 100); }} />
-        <details><summary style={{ minHeight: 44, display: "flex", alignItems: "center", fontSize: 12, color: colors.primary, cursor: "pointer" }}>Başka bir video seç</summary><div style={{ display: "grid", gap: 10 }}><Input label="Yeni izleme bağlantısı" value={url} onChange={setUrl} placeholder="YouTube veya doğrudan video bağlantısı" maxLength={4096} /><Button fullWidth loading={busy} disabled={!connected || !url.trim()} onClick={() => void shareVideo()}>Videoyu değiştir</Button></div></details>
+        <RoomRange label="Video ses seviyesi" value={volume} max={100} onChange={value => { setVolume(value); player.current?.setVolume(value / 100); }} /></> : <p style={{ margin: 0, fontSize: 11, lineHeight: 1.7, color: colors.textSecondary }}>Film zamanı ve ses düzeyini film penceresindeki kontrollerden değiştirebilirsin. Ses düzeyi yalnızca kendi telefonunu etkiler.</p>}
+        <details><summary style={{ minHeight: 44, display: "flex", alignItems: "center", fontSize: 12, color: colors.primary, cursor: "pointer" }}>Başka bir video seç</summary><div style={{ display: "grid", gap: 10 }}><Input label="Yeni izleme bağlantısı" value={url} onChange={setUrl} placeholder="YouTube, film sayfası veya video bağlantısı" maxLength={4096} /><Button fullWidth loading={busy} disabled={!connected || !url.trim()} onClick={() => void shareVideo()}>Videoyu değiştir</Button></div></details>
         <a href={source.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" style={{ fontSize: 12, minHeight: 44, display: "inline-flex", alignItems: "center", color: colors.primary }}>Videoyu kendi sitesinde aç</a>
       </>}
-      <p style={{ fontSize: 11, lineHeight: 1.7, color: colors.textSecondary, margin: 0 }}>YouTube ve doğrudan .mp4 / .webm / .ogg video bağlantıları desteklenir. Her telefon videoyu kendi internetinden oynatır. Diğer film siteleri uygulama içinde eşitlenemeyebilir.</p>
+      <p style={{ fontSize: 11, lineHeight: 1.7, color: colors.textSecondary, margin: 0 }}>YouTube ve doğrudan .mp4 / .webm / .ogg videoları desteklenir. Güncel Android uygulamasında HDFilmCehennemi film sayfaları için deneysel ortak kontrol bulunur; her oynatıcı çalışmayabilir. Her telefon videoyu kendi internetinden oynatır.</p>
       <Surface background={colors.lavenderSoft} padding={15}>
         <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 11 }}><Icon name="mic" size={25} /><span role="status" style={{ fontWeight: 800, fontSize: 13, overflowWrap: "anywhere" }}>{voiceLabel}</span></div>
         {voice.status === "ringing" ? <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}><Button fullWidth icon="phone" onClick={() => void voice.accept()}>Kabul et</Button><Button fullWidth variant="secondary" onClick={voice.decline}>Reddet</Button></div> : voiceActive ? <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}><Button fullWidth variant="secondary" icon="mic" disabled={voice.status !== "connected"} onClick={voice.toggleMute}>{voice.muted ? "Mikrofonu aç" : "Mikrofonu kapat"}</Button><Button fullWidth variant="danger" icon="phone" onClick={voice.hangUp}>Görüşmeyi bitir</Button></div> : <Button fullWidth icon="phone" disabled={!peer || !connected || !enabled} onClick={() => void voice.call()}>Sesli ara</Button>}

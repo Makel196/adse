@@ -45,7 +45,7 @@ describe("official YouTube player integration", () => {
     assert.equal(url.searchParams.get("origin"), "https://makel196.github.io");
     assert.equal(url.searchParams.get("enablejsapi"), "1");
     assert.equal(url.searchParams.get("playsinline"), "1");
-    assert.equal(url.searchParams.get("fs"), "0");
+    assert.equal(url.searchParams.get("fs"), "1");
     assert.equal(url.searchParams.get("autoplay"), "0");
     assert.equal(new URL(youtubeEmbedUrl("M7lc1UVf-VE", "http://127.0.0.1:3337")).searchParams.get("origin"), "http://127.0.0.1:3337");
     for (const id of ["", "too-short", "../bad-path", 'M7lc1UVf-"E']) assert.throws(() => youtubeEmbedUrl(id, "https://example.com"));

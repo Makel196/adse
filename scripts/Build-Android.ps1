@@ -1,7 +1,7 @@
-﻿[CmdletBinding()]
+[CmdletBinding()]
 param(
-    [string]$VersionName = '2.6.0',
-    [ValidateRange(1, 2100000000)][int]$VersionCode = 7,
+    [string]$VersionName = '2.7.0',
+    [ValidateRange(1, 2100000000)][int]$VersionCode = 8,
     [ValidateSet('direct', 'play')][string]$Distribution = 'direct',
     [string]$JdkPath = 'C:\Program Files\Android\Android Studio\jbr',
     [string]$SdkPath = (Join-Path $env:LOCALAPPDATA 'Android\Sdk'),
@@ -67,11 +67,13 @@ try {
     [IO.File]::WriteAllText((Join-Path $androidDir 'local.properties'), ('sdk.dir=' + $SdkPath.Replace('\', '/').Replace(':', '\:') + "`n"), [Text.UTF8Encoding]::new($false))
     $classes = Join-Path $androidDir 'build\navigation-checks'
     New-Item -ItemType Directory -Force -Path $classes | Out-Null
-    Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\TrustedNavigation.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundSession.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundPcm.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\PushBridgePolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\NotificationTapQueue.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\UpdatePolicy.java'), (Join-Path $androidDir 'tests\NavigationChecks.java'), (Join-Path $androidDir 'tests\IntroSoundChecks.java'), (Join-Path $androidDir 'tests\PushNotificationChecks.java'), (Join-Path $androidDir 'tests\UpdatePolicyChecks.java'))
+    Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\TrustedNavigation.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundSession.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundPcm.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\PushBridgePolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\NotificationTapQueue.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\UpdatePolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\SiteWatchPolicy.java'), (Join-Path $androidDir 'tests\NavigationChecks.java'), (Join-Path $androidDir 'tests\IntroSoundChecks.java'), (Join-Path $androidDir 'tests\PushNotificationChecks.java'), (Join-Path $androidDir 'tests\UpdatePolicyChecks.java'), (Join-Path $androidDir 'tests\SiteWatchChecks.java'))
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.NavigationChecks')
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.IntroSoundChecks')
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.PushNotificationChecks')
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.UpdatePolicyChecks')
+    Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.SiteWatchChecks')
+    Invoke-AndroidTool (Get-Command node.exe -ErrorAction Stop).Source @('--test', (Join-Path $androidDir 'tests\site-watch-observer.test.cjs'))
     $javaHomeArgument = '-Dorg.gradle.java.home=' + $JdkPath
     $wrapperJar = Join-Path $androidDir 'gradle\wrapper\gradle-wrapper.jar'
     if (Test-Path -LiteralPath $wrapperJar -PathType Leaf) {
