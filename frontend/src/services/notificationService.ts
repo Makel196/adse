@@ -163,3 +163,25 @@ export function requestNotificationPush(action: "status" | "enable" | "token" = 
   } else if (!isNotificationDeviceActive()) return false;
   return nativeAction(action);
 }
+
+/** A missing native reply must not leave the notification screen checking forever. */
+export function createNotificationStatusProbe(onFailure: () => void) {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const cancel = () => {
+    if (timer !== null) clearTimeout(timer);
+    timer = null;
+  };
+  const failed = () => { cancel(); onFailure(); };
+  return {
+    request(): boolean {
+      if (timer !== null) return true;
+      // Set before sending: even a synchronous native reply can acknowledge it.
+      timer = setTimeout(failed, 8000);
+      if (requestNotificationPush("status")) return true;
+      failed();
+      return false;
+    },
+    acknowledge: cancel,
+    cancel,
+  };
+}

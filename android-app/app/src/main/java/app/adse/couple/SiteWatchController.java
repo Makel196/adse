@@ -56,6 +56,7 @@ public final class SiteWatchController {
     private volatile WebView view;
     private FrameLayout overlay;
     private TextView caption;
+    private Button retry;
     private ScriptHandler script;
     private SiteWatchPolicy.Request opened;
     private String viewerGeneration, mainNonce, status = "closed", message = "Film penceresi kapalı.";
@@ -97,7 +98,7 @@ public final class SiteWatchController {
         viewerGeneration = UUID.randomUUID().toString().replace("-", "");
         sequence = 0; commandSerial = 0; topStarted = false; localStarted = false;
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            status("unsupported", "Bu Android WebView sürümü ortak site oynatıcısını desteklemiyor.");
+            status("unsupported", "Android System WebView'ı Play Store'dan güncelleyip ADSE'yi yeniden aç. Bu sürüm ayrı film penceresini desteklemiyor.");
             status("closed", message); opened = null; return;
         }
         overlay = new FrameLayout(activity); overlay.setBackgroundColor(Color.BLACK);
@@ -108,13 +109,22 @@ public final class SiteWatchController {
         bar.addView(close, new LinearLayout.LayoutParams(-2, dp(48)));
         final WebView player = new WebView(activity); view = player;
         try { WebViewCompat.setProfile(player, "ADSESiteWatch"); }
-        catch (RuntimeException ignored) { errorAndClose("Ayrı film profili oluşturulamadı. Bu WebView sürümü desteklenmiyor."); return; }
+        catch (RuntimeException ignored) { errorAndClose("Ayrı film profili açılamadı. Android System WebView'ı Play Store'dan güncelleyip ADSE'yi yeniden aç."); return; }
         player.setBackgroundColor(Color.BLACK);
         WebSettings settings = player.getSettings(); settings.setJavaScriptEnabled(true); settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false); settings.setAllowContentAccess(false); settings.setAllowFileAccessFromFileURLs(false); settings.setAllowUniversalAccessFromFileURLs(false);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); settings.setSafeBrowsingEnabled(true); settings.setMediaPlaybackRequiresUserGesture(true);
         settings.setJavaScriptCanOpenWindowsAutomatically(false); settings.setSupportMultipleWindows(true); settings.setGeolocationEnabled(false);
         WebViewCompat.getProfile(player).getCookieManager().setAcceptThirdPartyCookies(player, false);
+        retry = new Button(activity); retry.setText("Yeniden dene"); retry.setAllCaps(false); retry.setVisibility(View.GONE);
+        retry.setOnClickListener(button -> {
+            if (view != player || opened == null || !listener.current(mainGeneration, mainNonce)) return;
+            retry.setVisibility(View.GONE);
+            status("opening", "Film sayfası yeniden açılıyor…");
+            armReadinessTimeout();
+            player.loadUrl(request.url);
+        });
+        bar.addView(retry, 1, new LinearLayout.LayoutParams(-2, dp(48)));
         player.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest permission) { permission.deny(); }
             @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) { callback.invoke(origin, false, false); }
@@ -141,12 +151,22 @@ public final class SiteWatchController {
             }
             @Override public void onPageStarted(WebView browser, String url, android.graphics.Bitmap icon) {
                 if (view != player) return;
-                if (topStarted || !SiteWatchPolicy.navigation(url, request.url, true)) { errorAndClose("Film sayfası değişti. ADSE'den yeniden açabilirsin."); return; }
+                if (!SiteWatchPolicy.navigation(url, request.url, true)) { errorAndClose("Film sayfası değişti. ADSE'den yeniden açabilirsin."); return; }
+                if (topStarted && !retirePageFrames()) return;
                 topStarted = true;
+                if (retry != null) retry.setVisibility(View.GONE);
+                status("opening", "Film sayfası yükleniyor. Oynatıcı hazır olunca bu telefonda Oynat'a dokun.");
+                armReadinessTimeout();
             }
             @Override public void onReceivedSslError(WebView browser, SslErrorHandler failure, SslError error) { failure.cancel(); if (view == player) errorAndClose("Film sayfasının güvenli bağlantısı doğrulanamadı."); }
-            @Override public void onReceivedError(WebView browser, WebResourceRequest failed, WebResourceError error) { if (view == player && failed.isForMainFrame()) errorAndClose("Film sayfası açılamadı. Yeniden deneyebilirsin."); }
-            @Override public void onReceivedHttpError(WebView browser, WebResourceRequest failed, WebResourceResponse response) { if (view == player && failed.isForMainFrame() && response.getStatusCode() >= 400) errorAndClose("Film sayfası açılamadı. Yeniden deneyebilirsin."); }
+            @Override public void onReceivedError(WebView browser, WebResourceRequest failed, WebResourceError error) {
+                if (view != player || !failed.isForMainFrame()) return;
+                if (error.getErrorCode() == WebViewClient.ERROR_FAILED_SSL_HANDSHAKE) { errorAndClose("Film sayfasının güvenli bağlantısı kurulamadı."); return; }
+                recoverablePageError("Film sitesine bağlanılamadı (kod " + error.getErrorCode() + "). İnternetini kontrol edip Yeniden dene'ye dokun.", "Bağlantı hatası · " + error.getErrorCode());
+            }
+            @Override public void onReceivedHttpError(WebView browser, WebResourceRequest failed, WebResourceResponse response) {
+                if (view == player && failed.isForMainFrame() && response.getStatusCode() >= 400) recoverablePageError("Film sitesi HTTP " + response.getStatusCode() + " yanıtı verdi. Sayfadaki adımları kontrol edebilir veya Yeniden dene'ye dokunabilirsin.", "Film sitesi · HTTP " + response.getStatusCode());
+            }
             @Override public boolean onRenderProcessGone(WebView browser, android.webkit.RenderProcessGoneDetail detail) { if (view == player) errorAndClose("Film oynatıcısı kapandı. Yeniden açabilirsin."); return true; }
         });
         try {
@@ -166,8 +186,30 @@ public final class SiteWatchController {
             overlay.addView(player, content); overlay.addView(bar, new FrameLayout.LayoutParams(-1, dp(56)));
             root.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
             status("opening", "Film penceresi açılıyor. Her telefonda oynatıcıdan başlat; tam ekran bu telefona özeldir.");
-            handler.postDelayed(timeout, 20000); player.loadUrl(request.url);
+            armReadinessTimeout(); player.loadUrl(request.url);
         } catch (Exception ignored) { errorAndClose("Bu cihazda ortak site oynatıcısı başlatılamadı."); }
+    }
+    private void armReadinessTimeout() { handler.removeCallbacks(timeout); handler.postDelayed(timeout, 20000); }
+    /** A same-film reload is normal; every known document/proxy from the old page is revoked. */
+    private boolean retirePageFrames() {
+        if (retired.size() + frames.size() > 32 || ++commandSerial > 2147483600) { errorAndClose("Film sayfası çok sık yenilendi. ADSE'den yeniden açabilirsin."); return false; }
+        for (Map.Entry<String, Frame> entry : frames.entrySet()) {
+            Frame frame = entry.getValue();
+            if (frame.pendingTask != null) handler.removeCallbacks(frame.pendingTask);
+            frame.pendingTask = null; frame.pending = null;
+            command(frame, "pause", null);
+            retired.add(entry.getKey());
+        }
+        active = null; localStarted = false; frames.clear();
+        if (view != null) fullscreen.hide(view);
+        return true;
+    }
+    private void recoverablePageError(String text, String shortText) {
+        handler.removeCallbacks(timeout);
+        if (!retirePageFrames()) return;
+        status("unsupported", text);
+        if (caption != null) caption.setText(shortText);
+        if (retry != null) retry.setVisibility(View.VISIBLE);
     }
     private void receive(String text, String origin, JavaScriptReplyProxy reply) {
         if (text == null || text.length() > SiteWatchPolicy.MAX_MESSAGE || opened == null) return;
@@ -269,7 +311,7 @@ public final class SiteWatchController {
             if (overlay != null) { root.removeView(overlay); overlay.removeAllViews(); }
             previous.destroy();
         }
-        view = null; overlay = null; caption = null; active = null; frames.clear(); retired.clear(); handler.removeCallbacks(timeout);
+        view = null; overlay = null; caption = null; retry = null; active = null; frames.clear(); retired.clear(); handler.removeCallbacks(timeout);
         if (report && opened != null) status("closed", "Film penceresi kapandı; ADSE ve sesli görüşme açık kalır.");
         opened = null;
     }

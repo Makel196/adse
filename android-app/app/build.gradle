@@ -16,8 +16,8 @@ android {
         applicationId 'app.adse.couple'
         minSdk 26
         targetSdk 36
-        versionCode = (project.findProperty('appVersionCode') ?: '8').toString().toInteger()
-        versionName = (project.findProperty('appVersionName') ?: '2.7.0').toString()
+        versionCode = (project.findProperty('appVersionCode') ?: '9').toString().toInteger()
+        versionName = (project.findProperty('appVersionName') ?: '2.8.0').toString()
     }
     buildFeatures { buildConfig true }
     flavorDimensions += 'distribution'

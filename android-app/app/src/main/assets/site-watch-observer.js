@@ -9,6 +9,9 @@
   let documentId = randomId();
   let video = null, announced = false, serial = 0, suppressUntil = 0, scanTimer = null, ambiguous = false;
   let expected = null;
+  let observedSizes = [];
+  const scheduleScan = () => { if (scanTimer === null) scanTimer = setTimeout(scan, 200); };
+  const sizes = typeof ResizeObserver === "function" ? new ResizeObserver(scheduleScan) : null;
   const valid = (position, rate) => Number.isFinite(position) && position >= 0 && position <= 86400 && Number.isFinite(rate) && rate >= 0.25 && rate <= 2;
   function send(type) {
     if (!video || !valid(video.currentTime, video.playbackRate)) return;
@@ -34,7 +37,13 @@
   function scan() {
     scanTimer = null;
     const container = document.getElementById("videoplayer");
-    const candidates = (container instanceof HTMLVideoElement ? [container] : Array.from(container?.querySelectorAll("video") ?? [])).filter((item) => {
+    const elements = container instanceof HTMLVideoElement ? [container] : Array.from(container?.querySelectorAll("video") ?? []);
+    const nextSizes = container ? container instanceof HTMLVideoElement ? elements : [container, ...elements] : [];
+    if (sizes && (nextSizes.length !== observedSizes.length || nextSizes.some((element, index) => element !== observedSizes[index]))) {
+      sizes.disconnect(); observedSizes = nextSizes;
+      for (const element of observedSizes) sizes.observe(element);
+    }
+    const candidates = elements.filter((item) => {
       const rect = item.getBoundingClientRect(), style = getComputedStyle(item);
       return item instanceof HTMLVideoElement && item.isConnected && rect.width >= 120 && rect.height >= 60 &&
         style.display !== "none" && style.visibility !== "hidden" && style.opacity !== "0";
@@ -79,8 +88,9 @@
       }
     } catch { post(JSON.stringify({ generation, document: documentId, type: "blocked" })); }
   };
-  new MutationObserver(() => { if (scanTimer === null) scanTimer = setTimeout(scan, 200); }).observe(document, { childList: true, subtree: true });
+  new MutationObserver(scheduleScan).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden"] });
   document.addEventListener("DOMContentLoaded", scan);
+  window.addEventListener("resize", scheduleScan);
   window.addEventListener("pointerdown", () => { suppressUntil = 0; expected = null; }, true);
   window.addEventListener("keydown", () => { suppressUntil = 0; expected = null; }, true);
   window.addEventListener("pagehide", () => { if (video) post(JSON.stringify({ generation, document: documentId, type: "gone" })); });

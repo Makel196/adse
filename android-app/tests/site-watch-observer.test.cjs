@@ -7,22 +7,23 @@ const source = fs.readFileSync(path.join(__dirname, '../app/src/main/assets/site
 class Video {
   constructor() { this.currentTime = 0; this.playbackRate = 1; this.paused = true; this.volume = .3; this.muted = true; this.readyState = 2; this.duration = 7200; this.seekable = { length: 1 }; this.isConnected = true; this.listeners = new Map(); this.style = { display: 'block', visibility: 'visible', opacity: '1' }; }
   get src() { throw new Error('The adapter must never inspect a media URL'); }
-  getBoundingClientRect() { return { width: 640, height: 360 }; }
+  getBoundingClientRect() { return { width: this.width ?? 640, height: this.height ?? 360 }; }
   addEventListener(type, callback) { this.listeners.set(type, callback); }
   removeEventListener(type) { this.listeners.delete(type); }
   emit(type) { this.listeners.get(type)?.({ type }); }
   pause() { this.paused = true; }
   play() { this.paused = false; return this.playResult ?? Promise.resolve(); }
 }
-function setup({ videos = [new Video()], origin = 'https://www.hdfilmcehennemi.mobi', container = true } = {}) {
-  const messages = [], timers = [], windowEvents = new Map(); let clock = 0, random = 0, observer;
+function setup({ videos = [new Video()], origin = 'https://www.hdfilmcehennemi.mobi', container = true, resizeSupported = true } = {}) {
+  const messages = [], timers = [], windowEvents = new Map(); let clock = 0, random = 0, observer, mutationOptions, sizeChanged;
   const bridge = { postMessage: (text) => messages.push(JSON.parse(text)) };
   const node = { querySelectorAll: () => videos };
   const window = { adseSitePlayer: bridge, addEventListener: (type, callback) => windowEvents.set(type, callback) };
   vm.runInNewContext(source, {
     window, location: { origin }, HTMLVideoElement: Video,
     document: { getElementById: (id) => id === 'videoplayer' && container ? node : null, addEventListener() {} },
-    MutationObserver: class { constructor(callback) { observer = callback; } observe() {} },
+    MutationObserver: class { constructor(callback) { observer = callback; } observe(_target, options) { mutationOptions = options; } },
+    ResizeObserver: resizeSupported ? class { constructor(callback) { sizeChanged = callback; } observe() {} disconnect() {} } : undefined,
     getComputedStyle: (video) => video.style, performance: { now: () => clock },
     crypto: { getRandomValues: (array) => { array.fill(++random); return array; } },
     setTimeout: (callback) => { timers.push(callback); return timers.length; },
@@ -31,6 +32,9 @@ function setup({ videos = [new Video()], origin = 'https://www.hdfilmcehennemi.m
     messages, videos, bridge,
     advance: (milliseconds) => { clock += milliseconds; },
     mutate() { observer?.(); while (timers.length) timers.shift()(); },
+    attribute(name) { if (mutationOptions?.attributes && mutationOptions.attributeFilter?.includes(name)) observer?.(); while (timers.length) timers.shift()(); },
+    resize() { sizeChanged?.(); while (timers.length) timers.shift()(); },
+    resizeWindow() { windowEvents.get('resize')?.(); while (timers.length) timers.shift()(); },
     gesture() { windowEvents.get('pointerdown')?.(); },
     command(command, value, extra = {}) {
       const ready = messages.filter((message) => message.type === 'ready').at(-1);
@@ -84,4 +88,37 @@ test('readiness requires seekable metadata and command protocol rejects extra ca
   h.command('rate', 4); assert.equal(video.playbackRate, 1);
   h.command('fullscreen'); h.command('volume', 1);
   assert.equal(video.volume, .3); assert.equal(video.muted, true);
+});
+
+test('a player revealed only by a CSS class becomes ready without synthesizing controls', () => {
+  const video = new Video(); video.style.visibility = 'hidden';
+  const h = setup({ videos: [video] }); assert.equal(h.messages.length, 0);
+  video.style.visibility = 'visible'; h.attribute('class');
+  assert.deepEqual(h.messages.map((message) => message.type), ['ready']);
+  h.attribute('class'); h.attribute('style'); h.attribute('hidden');
+  assert.deepEqual(h.messages.map((message) => message.type), ['ready']);
+  const oldDocument = h.messages[0].document;
+  video.style.display = 'none'; h.attribute('style');
+  assert.equal(h.messages.at(-1).type, 'gone');
+  video.style.display = 'block'; h.attribute('style');
+  assert.equal(h.messages.at(-1).type, 'ready');
+  assert.notEqual(h.messages.at(-1).document, oldDocument);
+});
+
+test('layout-only video growth is detected by ResizeObserver and does not echo progress', () => {
+  const video = new Video(); video.width = 0;
+  const h = setup({ videos: [video] }); assert.equal(h.messages.length, 0);
+  video.width = 640; h.resize();
+  assert.deepEqual(h.messages.map((message) => message.type), ['ready']);
+  h.resize(); video.emit('progress');
+  assert.deepEqual(h.messages.map((message) => message.type), ['ready']);
+});
+
+test('window resize detects a responsive player without ResizeObserver support', () => {
+  const video = new Video(); video.height = 0;
+  const h = setup({ videos: [video], resizeSupported: false }); assert.equal(h.messages.length, 0);
+  video.height = 360; h.resizeWindow();
+  assert.deepEqual(h.messages.map((message) => message.type), ['ready']);
+  h.resizeWindow();
+  assert.deepEqual(h.messages.map((message) => message.type), ['ready']);
 });

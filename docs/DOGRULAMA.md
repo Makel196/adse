@@ -318,3 +318,18 @@ Supabase özel değerleri hâlâ doğrulanamadı; kapalı uygulamaya FCM ve fark
 
 
 2.7.0 yayımlandı: kaynak `43dc3b0`, GitHub sürümü `v2.7.0`, Pages `2.7.0-20261212203623128`. Değişmez APK anonim indirilerek gerçek byte uzunluğu ve SHA-256 ile doğrulandı; GitHub'ın latest sürümü aynı asset'i gösterdi. Canlı `version.json` build kimliği, Android code8 ve dosya özeti yerel üretim çıktısıyla eşleşti. Kurulum sayfası HTTP200 ve sabit latest APK bağlantısı doğrulandı. `Notify-ADSERelease.ps1` özel sunucu kurulumu tamamlanmadığı için başarısız döndü; web ve APK yayını korunmaktadır. Sürüm push bildirimi gönderildi diye sayılmaz.
+
+## 2.8.0 film sayfası hatası ve bildirim izni
+
+Kullanıcı Android uygulama bilgisinden 2.7.0 kurulumunu doğruladı; bildirim izin ekranı sonradan açıldı. Film penceresinde “Film sayfası açılamadı” mesajı kaldı. Bu mesaj native ana belge HTTP/ağ hata callback'lerinden geliyor; telefonun asıl HTTP/DNS hata kodu önceki sürümde görünmüyordu. Normal tarayıcıda aynı film sayfası “Just a moment” aşamasından kendi kendine geçip açıldı; film oynatılmadı ve medya adresi okunmadı. Bu gözlem telefonun hata kodunu veya ortak oynatma başarısını doğrulamaz.
+
+Ana belge HTTP/ağ hatasında ikincil görünüm korunup sayfanın kendi yanıtı, sınırlı hata kodu ve yerel Yeniden dene düğmesi gösterilir. SSL/sertifika hataları terminal kalır; devam edilmez. Aynı izinli film sayfasının yeniden yüklenmesi artık pencereyi kapatmaz; bilinen eski belge/proxy'leri ve bekleyen işlemler bırakılıp hazırlık süresi yeniden başlatılır. Yeni görünen HTMLVideo, CSS/boyut değişiminde de kontrol edilir; düzen değişiklikleri oynatma olayına dönüşmez.
+
+Normal doğrulama bileşeni için yalnız tam `https://challenges.cloudflare.com` alt çerçeve gezinmesi kabul edilir. Bu kökende gözlemci veya mesaj köprüsü yoktur; ADSE ana kökeni, üst gezinme, yetkiler ve tam kaynak kuralları genişletilmez. Sahte alan adı, HTTP, kullanıcı bilgisi ve açık port reddedilir. Challenge otomasyonu veya erişim korumasını aşan yöntem eklenmedi.
+
+Bildirim durumu yanıtsız kalırsa 8 saniyede hata ve tekrar deneme sunulur. Gönderilemeyen izin isteği, çevrimdışı durum, eksik oturum veya hazır olmayan sayfa anahtarı artık sessiz kalmaz. Önceden reddedilmiş izin için aynı güvenilir/dokunuş gerektiren enable eylemi yalnız ADSE'nin Android bildirim ayarlarını açar. Arayüz ve kurulu Android sürümü ayrı gösterilir. Birlikte başlat/Duraklat düğmesi her iki metinde 56 px sabit yüksekliktedir.
+
+Tür kontrolü, **259 frontend**, **11 ses**, gerçek PGlite dahil **23 push**, **393 Java** ve **8 gözlemci** testi geçti. Direct/Play Java derleme ve lint'i, bağımsız native/izin/mesaj incelemeleri geçti. İki gerçek telefonda film erişimi/ortak kontrol ve ses doğrulaması hâlâ gereklidir. Supabase sayfası “No custom secrets created” gösterdi; sunucu özel değerleri kullanıcı girişini beklemektedir. Bildirim izni, kapalı uygulamaya FCM teslimiyle aynı doğrulama değildir.
+
+
+2.8.0/code9 direct APK aynı sertifikayla imzalandı: **2.986.701 bayt**, SHA-256 `06978e82004340b7cf96b125f37e44e25d46e04501fd4831ea8d46b3fd299b34`. Gerçek APK bilgileriyle manifest doldurulduktan sonra **9 yayın/Git** kontrolü, üretim build ve Pages dry-run geçti. Android 2.7 üzerinde yeni web açılırsa reddedilmiş izin için henüz bulunmayan native ayar açma işlevi vaat edilmez; elle izin adımları ve paket güncellemesi gösterilir. Bu uyum metninden sonra 24 bildirim kontrolü ve tür kontrolü tekrar geçti.

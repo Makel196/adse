@@ -16,7 +16,7 @@ APK'nın oturumu Chrome'dan ayrıdır; Chrome'da giriş yapılmış olması APK'
 
 Paket web görünümüyle birlikte pencere arka planını, yükleme/hata alanını, yeniden deneme düğmesini ve sistem çubuğu simgelerini de temaya uyarlar. Açık/koyu tercihi sonraki açılışlarda korunur. Sistem seçeneği Android’in gece modunu izler; özel tema tercihi sistem değişince değiştirilmez. Normal APK güncellemesinde eşleşme ve uygulama verisi korunur.
 
-Yeni doğrudan native sürüm ADSEAndroid/2.7 işaretini gönderir. Güvenilir ADSE sayfasının üst çerçevesinden gelen adse://theme mesajı yalnızca üç tercih ve iki renk modu kabul eder; dış intent filtresine kayıtlı değildir. Yanlış kaynak, alt çerçeve, ilave/tekrarlanan parametreler ve tutarsız tercihler reddedilir. JavaScript–Java nesne köprüsü eklenmez. Android’in gerçek sistem modu, güvenilir sayfaya yalnızca sabit bir boolean DOM olayıyla bildirilir; böylece WebView’ın Activity temasına bağlı renk modu sinyali sistem tercihini yanlış yönlendirmez. Otomatik renk ters çevirme kullanılmaz.
+Yeni doğrudan native sürüm ADSEAndroid/2.8 işaretini gönderir. Güvenilir ADSE sayfasının üst çerçevesinden gelen adse://theme mesajı yalnızca üç tercih ve iki renk modu kabul eder; dış intent filtresine kayıtlı değildir. Yanlış kaynak, alt çerçeve, ilave/tekrarlanan parametreler ve tutarsız tercihler reddedilir. JavaScript–Java nesne köprüsü eklenmez. Android’in gerçek sistem modu, güvenilir sayfaya yalnızca sabit bir boolean DOM olayıyla bildirilir; böylece WebView’ın Activity temasına bağlı renk modu sinyali sistem tercihini yanlış yönlendirmez. Otomatik renk ters çevirme kullanılmaz.
 
 ## Açılış melodisi
 
@@ -42,7 +42,7 @@ Sunucu HTTP v1 **yalnız data** mesajı göndermelidir: `type=adse-new-changes`,
 
 ## Uygulama içinden Android güncellemesi
 
-2.7.0 / versionCode 8 doğrudan APK sürümü `ADSEAndroid/2.7` işaretini gönderir; 2.6 ile eklenen uygulama içi güncelleyiciyi içerir. Kullanıcının **Güncellemeyi kontrol et** dokunuşu, sabit Pages manifestini kontrol eder, daha yeni APK'yı uygulamanın özel önbelleğine indirir ve sayfa hâlâ güvenilir/öndeyse Android'in kurulum onayını açar. APK'yı dosya yöneticisinde aramak veya tarayıcıya göndermek gerekmez. İlk kurulum veya bu yeteneği taşımayan eski bir APK'dan geçiş yine bir kez APK kurulmasını gerektirir.
+2.8.0 / versionCode 9 doğrudan APK sürümü `ADSEAndroid/2.8` işaretini gönderir; 2.6 ile eklenen uygulama içi güncelleyiciyi içerir. Kullanıcının **Güncellemeyi kontrol et** dokunuşu, sabit Pages manifestini kontrol eder, daha yeni APK'yı uygulamanın özel önbelleğine indirir ve sayfa hâlâ güvenilir/öndeyse Android'in kurulum onayını açar. APK'yı dosya yöneticisinde aramak veya tarayıcıya göndermek gerekmez. İlk kurulum veya bu yeteneği taşımayan eski bir APK'dan geçiş yine bir kez APK kurulmasını gerektirir.
 
 Manifestin `android` nesnesi `version`, `versionCode`, küçük harf SHA-256 `sha256`, byte cinsinden `size` ve `url` alanlarını taşır. Tek kabul edilen başlangıç adresi `https://github.com/Makel196/adse/releases/download/v<version>/ADSE.apk` biçimidir; `latest` veya başka depo/dosya kabul edilmez. En fazla dört yönlendirme, yalnız resmî GitHub release CDN alanlarına ve HTTPS üzerinden izlenir. İndirme en fazla 80 MiB'dır; ağ bağlantısı/okuma zaman aşımı ve işlem süresi sınırlıdır. Dosya uzunluğu, hash, gerçek APK paket adı, manifestle aynı ve kurulu olandan büyük versionCode, sürüm adı ve kurulu APK'nın mevcut imzalayan sertifikaları ayrı ayrı doğrulanır. Manifestte yazılı bir sertifika kimliği güven kaynağı sayılmaz.
 
@@ -50,7 +50,7 @@ Kurulum Android `PackageInstaller` oturumu üzerinden yapılır. Android 12+ iç
 
 Dar `adse://update` köprüsü yalnız `action=check|status|install` ve geçerli sayfanın `token` alanını kabul eder. Güvenilir ana sayfa/ana çerçeve, GET, yönlendirme olmaması ve Activity'nin önde olması gerekir; `check` ve `install` gerçek dokunuş ister. `status` yalnız durum bildirir, indirme/kurulum başlatmaz. `adse-update-status` olayı kontrol, indirme yüzdesi, izin, hazır/kurulum/güncel/hata durumlarını bildirir. Kapalı uygulamaya yeni sürüm FCM bildirimi bu yoldan bağımsızdır; bildirim gelmesi kendiliğinden indirme veya kurulum yapmaz.
 
-Varsayılan `direct` flavor, yalnız kendi manifestinde `REQUEST_INSTALL_PACKAGES` taşır. `-Distribution play` gelecekteki mağaza paketi için bu izni dışarıda bırakır, kendini `ADSEAndroid/2.7 ADSEDistribution/Play` olarak işaretler ve APK güncelleyiciyi kapatır. Doğrudan flavor dahi Google Play'den (`com.android.vending`) yüklenmişse bu yolu reddeder. Bu ayrım Google Play yayını veya Play In-App Updates desteğinin mevcut olduğu anlamına gelmez; Play Core akışı ayrıca uygulanmalıdır. Play çıktısı doğrudan dağıtımın `ADSE.apk` dosyasının yerine kopyalanmaz.
+Varsayılan `direct` flavor, yalnız kendi manifestinde `REQUEST_INSTALL_PACKAGES` taşır. `-Distribution play` gelecekteki mağaza paketi için bu izni dışarıda bırakır, kendini `ADSEAndroid/2.8 ADSEDistribution/Play` olarak işaretler ve APK güncelleyiciyi kapatır. Doğrudan flavor dahi Google Play'den (`com.android.vending`) yüklenmişse bu yolu reddeder. Bu ayrım Google Play yayını veya Play In-App Updates desteğinin mevcut olduğu anlamına gelmez; Play Core akışı ayrıca uygulanmalıdır. Play çıktısı doğrudan dağıtımın `ADSE.apk` dosyasının yerine kopyalanmaz.
 
 ## Yerel tam ekran ve deneysel site oynatıcısı
 
@@ -78,15 +78,23 @@ Sesli görüşmede yalnızca ADSE'nin tam HTTPS kökeninden, güvenilir ADSE ana
 
 Chromium'un iletişim cihazı seçimi hem RECORD_AUDIO hem MODIFY_AUDIO_SETTINGS ister; bu iki izin eksikse cihaz seçimi veya yankı giderme ile ses yakalama başarısız olabilir. MODIFY_AUDIO_SETTINGS Android'de normal koruma seviyesindedir. ADSE'nin kendi native kodu sistem ses seviyesini, sessiz durumunu veya hoparlör tercihini zorla değiştirmez; WebView görüşme yönlendirmesini kendi yönetir. [Chromium AudioManagerAndroid kaynağı](https://raw.githubusercontent.com/chromium/chromium/main/media/base/android/java/src/org/chromium/media/AudioManagerAndroid.java) ve [Android izin açıklaması](https://developer.android.com/reference/android/Manifest.permission#MODIFY_AUDIO_SETTINGS).
 
+## 2.8 yükleme ve bildirim kurtarma
+
+Aynı izinli film sayfasının yeniden yüklenmesi pencereyi kapatmaz; eski belge/proxy bağlantıları iptal edilip oynatıcı yeniden beklenir. HTTP veya ağ hatasında sayfa ve yerel Yeniden dene düğmesi görünür kalır; HTTP/ağ hata kodu açıklanır. Sertifika/SSL hatasında devam edilmez. Görünürlüğü yalnız CSS veya boyut değişikliğiyle açılan video tekrar değerlendirilir; bu değişiklikler ortak oynatma olayı üretmez.
+
+Normal site doğrulamasının yüklenmesi için yalnız `https://challenges.cloudflare.com` alt çerçevesine izin verilir. Üst sayfa, betik ekleme ve mesaj köprüleri için izin genişletilmez. Doğrulama otomatik çözülmez ve erişim engelleri aşılmaz. [Cloudflare’ın gerekli çerçeve kökeni](https://developers.cloudflare.com/turnstile/reference/content-security-policy/).
+
+Bildirim izni daha önce reddedilmişse mevcut gerçek dokunuş gerektiren enable eylemi yalnız ADSE'nin Android bildirim ayarlarını açar; başka uygulama veya serbest intent kabul edilmez. Yanıtsız native durum kontrolü 8 saniyede tekrar denenebilir hataya döner. İzin isteğinin gönderilememesi, çevrimdışı olma veya henüz hazır olmayan sayfa bağlantısı açıklanır. İzin verilmesi sunucu gönderiminin hazır olduğu anlamına gelmez; Supabase özel değerleri tamamlanmalıdır.
+
 ## Yeniden derleme
 
 Windows için JDK ve Android SDK kurulu olmalıdır. Bu bilgisayardaki Android Studio JBR 21, SDK 36 / Build Tools 35.0.0, Android Gradle Plugin 8.12.0 ve Gradle 8.13 kullanılmıştır. Resmî Gradle wrapper dosyaları projededir; dağıtımın SHA-256 özeti sabitlenmiştir. İlk kullanımda Gradle önbellekte yoksa resmî dağıtım indirilir ve özeti doğrulanır. Yeni SDK lisansları otomatik kabul edilmez.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Android.ps1 -VersionName 2.7.0 -VersionCode 8
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Android.ps1 -VersionName 2.8.0 -VersionCode 9
 ```
 
-APK'lar `android-app/artifacts/ADSE-2.7.0.apk` ve `android-app/artifacts/ADSE.apk` olarak hazırlanır. Script yerel URL/davet, açılış, bildirim ve güncelleme istek politikası, dokunuş sırası, imza eşleme ve PCM kontrollerini, release derlemesini ve lint'i çalıştırır; APK imzasını, hizalamasını ve manifest bilgisini doğrular. `build-info.json` dosyasında APK'nın SHA-256 özeti, byte uzunluğu ve değişmez sürüm indirme adresi bulunur. Native sürüm varsayılanı web sürümünden bağımsızdır. Eksik önbellek bağımlılıklarını resmî Maven depolarından almak gerekirse `-Online` kullanılabilir; SDK paketi indirme kapalıdır. Farklı kurulumlarda `-JdkPath` ve `-SdkPath` verilebilir.
+APK'lar `android-app/artifacts/ADSE-2.8.0.apk` ve `android-app/artifacts/ADSE.apk` olarak hazırlanır. Script yerel URL/davet, açılış, bildirim ve güncelleme istek politikası, dokunuş sırası, imza eşleme ve PCM kontrollerini, release derlemesini ve lint'i çalıştırır; APK imzasını, hizalamasını ve manifest bilgisini doğrular. `build-info.json` dosyasında APK'nın SHA-256 özeti, byte uzunluğu ve değişmez sürüm indirme adresi bulunur. Native sürüm varsayılanı web sürümünden bağımsızdır. Eksik önbellek bağımlılıklarını resmî Maven depolarından almak gerekirse `-Online` kullanılabilir; SDK paketi indirme kapalıdır. Farklı kurulumlarda `-JdkPath` ve `-SdkPath` verilebilir.
 
 `google-services.json` eksikken release scripti durur. Yalnız yerel Java derleme/lint kontrolü için `-AllowUnconfiguredPush` kullanılabilir; bu seçenek release imzasını okumaz, APK hazırlamaz ve `artifacts` dosyalarını değiştirmez. Google Services eklentisi yalnız istemci dosyası mevcutken uygulanır; Firebase SDK bağımlılıkları dosya olmadan da derlenebilir.
 

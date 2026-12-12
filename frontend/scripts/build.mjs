@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "YouTube ve video oynatıcılarında kişiye özel tam ekran eklendi. Güncel Android'de desteklenen site oynatıcısını birlikte izlemeyi deneyebilirsiniz. Yeni Android sürümü uygulama içinden indirilir; son kurulumu siz onaylarsınız.",
+          "Film sayfası hataları ve yeniden yükleme davranışı düzeltildi. Bildirim izinleri için tekrar deneme ve Android ayarlarına dönüş eklendi. Birlikte başlat ve Duraklat düğmelerinin yüksekliği eşitlendi.",
       },
       null,
       2,

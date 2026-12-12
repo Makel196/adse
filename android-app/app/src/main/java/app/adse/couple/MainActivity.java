@@ -118,7 +118,7 @@ public final class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.7" +
+        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.8" +
             (!BuildConfig.SELF_UPDATE_ENABLED || NativeUpdateManager.isStoreDistribution(this) ? " ADSEDistribution/Play" : ""));
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -470,6 +470,21 @@ public final class MainActivity extends Activity {
         if ("enable".equals(request.action)) {
             if (!PushNotifications.configured()) { publishPushStatus(); return; }
             PushNotifications.createChannel(this);
+            if ("denied".equals(PushNotifications.status(this))) {
+                // A blocked app/channel or a previous denial may suppress another prompt.
+                // The existing gesture-checked action opens only this app's OS settings.
+                publishPushStatus();
+                try {
+                    startActivity(new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                } catch (ActivityNotFoundException ignored) {
+                    try {
+                        startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                            Uri.parse("package:" + getPackageName())));
+                    } catch (ActivityNotFoundException unavailable) { publishPushStatus(); }
+                }
+                return;
+            }
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
                 if (notificationPromptOpen || microphonePromptOpen) { publishPushStatus(); return; }
                 notificationPromptOpen = true;

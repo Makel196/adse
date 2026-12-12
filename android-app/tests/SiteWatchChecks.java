@@ -33,6 +33,16 @@ public final class SiteWatchChecks {
         check(SiteWatchPolicy.navigation(FILM, FILM, true)); check(SiteWatchPolicy.navigation(FILM + "#player", FILM, true));
         check(!SiteWatchPolicy.navigation(FILM.replace("the-thing", "other"), FILM, true));
         check(SiteWatchPolicy.navigation("https://www.hdfilmcehennemi.mobi/video/embed/abc", FILM, false));
+        String challenge = "https://challenges.cloudflare.com/cdn-cgi/challenge-platform/widget/turnstile?mode=normal";
+        check(SiteWatchPolicy.navigation(challenge, FILM, false));
+        check(!SiteWatchPolicy.navigation(challenge, FILM, true));
+        check(!SiteWatchPolicy.allowedOrigin("https://challenges.cloudflare.com"));
+        check(!SiteWatchPolicy.playerOrigin("https://challenges.cloudflare.com"));
+        check(!SiteWatchPolicy.origins().contains("https://challenges.cloudflare.com"));
+        for (String invalid : new String[] { challenge.replace("https:", "http:"), challenge.replace(".com/", ".com:443/"),
+            challenge.replace("https://", "https://user@"), challenge.replace("challenges.cloudflare.com", "challenges.cloudflare.com.evil.example"),
+            challenge.replace("challenges.cloudflare.com", "evil.challenges.cloudflare.com"), challenge.replace("challenges.cloudflare.com", "cloudflare.com") })
+            check(!SiteWatchPolicy.navigation(invalid, FILM, false));
         for (String invalid : new String[] { "https://makel196.github.io/adse/", "https://makel196.github.io/other/", "file:///test", "content://test", "intent://test", "adse://notifications", "javascript:alert(1)", "http://www.hdfilmcehennemi.mobi/video" }) {
             check(!SiteWatchPolicy.navigation(invalid, FILM, false)); check(!SiteWatchPolicy.resource(invalid));
         }

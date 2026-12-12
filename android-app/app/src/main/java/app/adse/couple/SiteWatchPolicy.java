@@ -44,7 +44,8 @@ public final class SiteWatchPolicy {
                 String withoutFragment = new URI(uri.getScheme(), uri.getRawAuthority(), uri.getRawPath(), uri.getRawQuery(), null).toString();
                 return initial != null && initial.equals(canonicalFilm(withoutFragment));
             }
-            return allowedOrigin("https://" + uri.getHost());
+            // Load the site's ordinary verification widget, without granting it a message bridge.
+            return allowedOrigin("https://" + uri.getHost()) || "challenges.cloudflare.com".equals(uri.getHost());
         } catch (URISyntaxException ignored) { return false; }
     }
     public static boolean resource(String value) {

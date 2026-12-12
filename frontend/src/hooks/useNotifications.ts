@@ -13,6 +13,7 @@ import {
   setNotificationDeviceContext,
   resetNotificationDeviceBinding,
   saveNotificationCache,
+  createNotificationStatusProbe,
 } from "../services/notificationService";
 import {
   createNotificationInbox,
@@ -87,18 +88,29 @@ export function useNotifications(options: NotificationOptions) {
   const enablePush = useCallback(() => new Promise<boolean>((resolve) => {
     finishPushRequest(false);
     const owner = current.current;
-    if (!owner.scopeKey || !owner.roomId || !owner.userId || !owner.networkOnline || !supportsNativeNotificationPush()) {
+    const rejectRequest = (message: string, unavailable = false) => {
+      setPushStatus(unavailable ? "unavailable" : "error");
+      setPushError(message);
       resolve(false);
-      return;
-    }
+    };
+    if (!supportsNativeNotificationPush()) return rejectRequest("Telefon bildirimlerini açmak için güncel Android paketini mevcut ADSE’nin üzerine kur.", true);
+    if (!owner.scopeKey || !owner.roomId || !owner.userId) return rejectRequest("Telefon bildirimlerini açmadan önce kendi dünyana giriş yap.");
+    if (!owner.networkOnline) return rejectRequest("Telefon bildirimlerini bağlamak için internete bağlan.");
+    if (typeof document === "undefined" || document.visibilityState !== "visible") return rejectRequest("Bildirim iznini açmak için ADSE’ye geri dönüp yeniden dokun.");
+    if (!/^[a-f0-9]{32}$/.test(document.documentElement.dataset.introToken ?? "")) return rejectRequest("Telefon bağlantısı henüz hazır değil. Birkaç saniye sonra yeniden dene.");
     setPushError(null);
+    setPushStatus("checking");
     pushWaiter.current = { resolve, timer: setTimeout(() => {
       setPushStatus("error");
       setPushError("Telefon bildirimleri doğrulanamadı. Yeniden deneyebilirsin.");
       finishPushRequest(false);
     }, 30000) };
     // This call is synchronous with the UI click; Android checks the real gesture.
-    if (!requestNotificationPush("enable")) finishPushRequest(false);
+    if (!requestNotificationPush("enable")) {
+      setPushStatus("error");
+      setPushError("Bildirim izni ekranı açılamadı. ADSE’yi yeniden açıp tekrar dene.");
+      finishPushRequest(false);
+    }
   }), [finishPushRequest]);
 
   useEffect(() => {
@@ -109,6 +121,12 @@ export function useNotifications(options: NotificationOptions) {
     let registrationTimer: ReturnType<typeof setTimeout> | null = null;
     let latestToken = "";
     let nativeGranted = false;
+    const probe = createNotificationStatusProbe(() => {
+      if (!ownsPage() || document.visibilityState !== "visible") return;
+      setPushStatus("error");
+      setPushError("Telefonun bildirim durumu alınamadı. Yeniden deneyebilir veya ADSE’yi yeniden açabilirsin.");
+      finishPushRequest(false);
+    });
     const clearRegistrationTimer = () => {
       if (registrationTimer !== null) clearTimeout(registrationTimer);
       registrationTimer = null;
@@ -129,7 +147,9 @@ export function useNotifications(options: NotificationOptions) {
     setPushError(null);
     const status = () => {
       if (!ownsPage()) return;
-      if (owner.scopeKey && owner.userId && owner.roomId && isNotificationDeviceActive()) requestNotificationPush("status");
+      if (!supportsNativeNotificationPush()) return;
+      if (document.visibilityState !== "visible") { probe.cancel(); return; }
+      if (owner.scopeKey && owner.userId && owner.roomId && isNotificationDeviceActive()) probe.request();
       else deactivateNotificationDevice();
     };
     const onStatus = (event: Event) => {
@@ -138,6 +158,8 @@ export function useNotifications(options: NotificationOptions) {
       if (!detail || typeof detail !== "object") return;
       const value = detail as { status?: unknown; configured?: unknown };
       if (typeof value.configured !== "boolean" || !["setup-required", "permission-required", "denied", "granted"].includes(String(value.status))) return;
+      probe.acknowledge();
+      setPushError(null);
       nativeGranted = value.configured && value.status === "granted";
       if (!nativeGranted) {
         latestToken = "";
@@ -195,7 +217,7 @@ export function useNotifications(options: NotificationOptions) {
           finishPushRequest(false);
         });
     };
-    const onVisible = () => { if (document.visibilityState === "visible") status(); };
+    const onVisible = () => { if (document.visibilityState === "visible") status(); else probe.cancel(); };
     if (supportsNativeNotificationPush()) {
       window.addEventListener("adse-intro-ready", status);
       window.addEventListener("adse-push-status", onStatus);
@@ -207,6 +229,7 @@ export function useNotifications(options: NotificationOptions) {
     return () => {
       alive = false;
       clearTimeout(timer);
+      probe.cancel();
       clearRegistrationTimer();
       finishPushRequest(false);
       window.removeEventListener("adse-intro-ready", status);

@@ -74,6 +74,7 @@ export function UpdateDialog() {
       <BrandLogo size={52} mode="pulse" />
       <div style={{ display: "flex", flexDirection: "column", gap: 5, minWidth: 0 }}>
         <strong style={{ fontSize: 16, color: colors.ink }}>ADSE v{currentVersion}</strong>
+        {nativeAndroid && <span style={{ fontSize: 11, lineHeight: 1.5, color: colors.textSecondary }}>Arayüz: {currentVersion} · Android: {nativeUpdate.installedRuntime ?? "Sürüm okunamadı"}</span>}
         <Badge label={statusLabel} background={failed ? colors.surfaceAlt : updateAvailable || nativeBusy || resumeInstall ? colors.primarySoft : colors.mintSoft}
           color={failed ? colors.textSecondary : updateAvailable || nativeBusy || resumeInstall ? colors.primary : colors.green} />
       </div>

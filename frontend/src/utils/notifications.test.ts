@@ -342,6 +342,41 @@ function serviceHarness(userAgent = "ADSEAndroid/2.5") {
 }
 
 describe("native notification transport", () => {
+  it("times out a missing status acknowledgement and permits a new probe without duplicate sends", () => {
+    const h = serviceHarness();
+    let failed = 0;
+    const probe = h.service.createNotificationStatusProbe(() => failed++);
+    assert.equal(probe.request(), true);
+    assert.equal(probe.request(), true);
+    assert.equal(h.urls.length, 1);
+    h.advance(7999);
+    assert.equal(failed, 0);
+    h.advance(1);
+    assert.equal(failed, 1);
+    assert.equal(probe.request(), true);
+    assert.equal(h.urls.length, 2);
+    probe.acknowledge();
+    h.advance(8000);
+    assert.equal(failed, 1, "a late timer must not overwrite an acknowledged native status");
+  });
+
+  it("reports an unsent status request immediately and cancels old probes on page cleanup", () => {
+    const h = serviceHarness();
+    let failed = 0;
+    const probe = h.service.createNotificationStatusProbe(() => failed++);
+    h.document.documentElement.dataset.introToken = "";
+    assert.equal(probe.request(), false);
+    assert.equal(failed, 1);
+    assert.deepEqual(h.urls, []);
+    h.advance(8000);
+    assert.equal(failed, 1);
+    h.document.documentElement.dataset.introToken = "a".repeat(32);
+    assert.equal(probe.request(), true);
+    probe.cancel();
+    h.advance(8000);
+    assert.equal(failed, 1, "disposed page's pending probe must not report a new-scope error");
+  });
+
   it("sends only the finite nonce-bound commands on capable visible native hosts", () => {
     const h = serviceHarness();
     assert.equal(h.service.getNotificationPushStatus(), "checking");
