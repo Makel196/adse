@@ -46,6 +46,7 @@ import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { syncCloudState } from "@/services/cloudService";
 import { playSound, type SoundCue } from "@/services/soundService";
 import { getPartners, normalizePartnerName } from "@/utils/partners";
+import { isMusicText, serializeMusic, type MusicContent } from "@/utils/music";
 import {
   cloudOwner,
   cloudScopeKey,
@@ -157,6 +158,9 @@ interface AppContextValue {
   deleteSpecialDate: (id: string) => void;
   addLoveNote: (text: string) => void;
   deleteLoveNote: (id: string) => void;
+  addMusic: (input: MusicContent) => boolean;
+  updateMusic: (id: string, input: MusicContent) => boolean;
+  deleteMusic: (id: string) => void;
   updateSyncConfig: (next: SyncConfig) => Promise<void>;
   createGithubRoom: (token: string) => Promise<string | null>;
   triggerSync: (showToast?: boolean) => Promise<void>;
@@ -1204,6 +1208,61 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [mutateState],
   );
 
+  const addMusic = useCallback((input: MusicContent): boolean => {
+    let text: string;
+    try { text = serializeMusic(input); }
+    catch (error) {
+      notify(error instanceof Error ? error.message : "Şarkı kaydedilemedi.", "danger");
+      return false;
+    }
+    const addedAt = new Date();
+    const createdAt = [addedAt.getFullYear(), String(addedAt.getMonth() + 1).padStart(2, "0"), String(addedAt.getDate()).padStart(2, "0")].join("-");
+    mutateState((prev) => ({
+      ...prev,
+      loveNotes: [{
+        id: createId("music"), author: currentPartner, text,
+        createdAt,
+        updatedAt: Math.max(Date.now(), prev.lastModifiedAt + 1),
+      }, ...prev.loveNotes],
+    }));
+    notify("Şarkı müziklerimize eklendi.", "success", "note");
+    return true;
+  }, [currentPartner, mutateState, notify]);
+
+  const updateMusic = useCallback((id: string, input: MusicContent): boolean => {
+    const existing = stateRef.current.loveNotes.find((note) => note.id === id && !note.deleted && isMusicText(note.text));
+    if (!existing) {
+      notify("Bu şarkı artık listede değil.", "danger");
+      return false;
+    }
+    let text: string;
+    try { text = serializeMusic(input); }
+    catch (error) {
+      notify(error instanceof Error ? error.message : "Şarkı güncellenemedi.", "danger");
+      return false;
+    }
+    mutateState((prev) => ({
+      ...prev,
+      loveNotes: prev.loveNotes.map((note) => note.id === id ? {
+        ...note, text, updatedAt: Math.max(Date.now(), prev.lastModifiedAt + 1, note.updatedAt + 1),
+      } : note),
+    }));
+    notify("Şarkımız güncellendi.", "success", "note");
+    return true;
+  }, [mutateState, notify]);
+
+  const deleteMusic = useCallback((id: string) => {
+    const existing = stateRef.current.loveNotes.find((note) => note.id === id && !note.deleted && isMusicText(note.text));
+    if (!existing) return;
+    mutateState((prev) => ({
+      ...prev,
+      loveNotes: prev.loveNotes.map((note) => note.id === id ? {
+        ...note, deleted: true, updatedAt: Math.max(Date.now(), prev.lastModifiedAt + 1, note.updatedAt + 1),
+      } : note),
+    }));
+    notify("Şarkı müziklerimizden kaldırıldı.");
+  }, [mutateState, notify]);
+
   const updateSyncConfig = useCallback(
     async (next: SyncConfig) => {
       configRef.current = next;
@@ -1330,6 +1389,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteSpecialDate,
       addLoveNote,
       deleteLoveNote,
+      addMusic,
+      updateMusic,
+      deleteMusic,
       updateSyncConfig,
       createGithubRoom,
       triggerSync,
@@ -1385,6 +1447,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteSpecialDate,
       addLoveNote,
       deleteLoveNote,
+      addMusic,
+      updateMusic,
+      deleteMusic,
       updateSyncConfig,
       createGithubRoom,
       triggerSync,

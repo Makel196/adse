@@ -154,7 +154,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Düğme, alt menü ve kapatma sesleri tamamlandı. Telefon ses başlatmayı beklettiğinde sonraki dokunuş yeniden dener; uygulamaya döndükten sonra sesler devam eder.",
+          "Keşfet’e Müziklerimiz eklendi. Sevdiğiniz şarkıları, sanatçısını, dinleme bağlantısını ve size özel notları birlikte kaydedip düzenleyebilirsiniz.",
       },
       null,
       2,

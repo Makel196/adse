@@ -13,6 +13,7 @@ import { SectionTitle } from "@/components/molecules/SectionTitle";
 import { PresenceBadge } from "@/components/molecules/PresenceBadge";
 import { PoetryCorner } from "@/components/organisms/PoetryCorner";
 import { isPoemText } from "@/utils/poetry";
+import { isMusicText } from "@/utils/music";
 import type { TabId } from "@/constants/navigation";
 import { useAppStore } from "@/hooks/useAppStore";
 import { colors } from "@/constants/theme";
@@ -94,7 +95,7 @@ export function HomeScreen() {
       return (aIndex < 0 ? storyIds.length : aIndex) - (bIndex < 0 ? storyIds.length : bIndex) || a.date.localeCompare(b.date);
     });
   const latestNote = [...state.loveNotes]
-    .filter((n) => !n.deleted && !isPoemText(n.text))
+    .filter((n) => !n.deleted && !isPoemText(n.text) && !isMusicText(n.text))
     .sort((a, b) => b.updatedAt - a.updatedAt)[0];
   const shortcuts: {
     tab: TabId;

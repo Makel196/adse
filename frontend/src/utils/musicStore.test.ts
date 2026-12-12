@@ -1,0 +1,207 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+import { buildSync } from "esbuild";
+import { createInitialAppState } from "../../../shared/constants/defaults";
+import type { CoupleAppState, LoveNoteItem as LoveNote } from "../../../shared/types/domain";
+import { mergeAppState } from "./mergeState";
+import { parseMusic, serializeMusic, type MusicContent } from "./music";
+import { serializePoem } from "./poetry";
+
+const source = buildSync({
+  entryPoints: [fileURLToPath(new URL("../store/AppContext.tsx", import.meta.url))],
+  tsconfig: fileURLToPath(new URL("../../tsconfig.json", import.meta.url)),
+  bundle: true,
+  write: false,
+  format: "cjs",
+  platform: "browser",
+  external: [
+    "react",
+    "react/jsx-runtime",
+    "@/services",
+    "@/hooks/useAppUpdates",
+    "@/hooks/useCloudAccount",
+    "@/services/cloudService",
+    "@/services/soundService",
+  ],
+}).outputFiles[0].text;
+
+interface MusicActions {
+  addMusic(input: MusicContent): boolean;
+  updateMusic(id: string, input: MusicContent): boolean;
+  deleteMusic(id: string): void;
+  exportStateJson(): string;
+}
+
+const draft: MusicContent = {
+  title: "Bizim şarkımız",
+  artist: "Bir sanatçı",
+  url: "https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC",
+  note: "İlk dansımız",
+};
+
+function note(id: string, text: string): LoveNote {
+  return { id, text, author: "adil", createdAt: "2026-01-01", updatedAt: 100 };
+}
+
+// Run the real provider's public callbacks with inert React effects and external
+// services. Actions update stateRef synchronously, so no renderer is needed to
+// inspect their exported state and actual persistence calls.
+function setup(initial = createInitialAppState(), initialTime = 1_000) {
+  let now = initialTime;
+  const saves: CoupleAppState[] = [];
+  const react = {
+    createContext: () => ({ Provider: {} }),
+    useCallback: (callback: unknown) => callback,
+    useEffect() {},
+    useLayoutEffect() {},
+    useMemo: (factory: () => unknown) => factory(),
+    useRef: (current: unknown) => ({ current }),
+    useState: (value: unknown) => [typeof value === "function" ? value() : value, () => {}],
+  };
+  const modules: Record<string, unknown> = {
+    react,
+    "react/jsx-runtime": { jsx: (_type: unknown, props: unknown) => props },
+    "@/services": {
+      loadStoredState: () => initial,
+      loadStoredPartner: () => "sevgi",
+      loadSyncConfig: () => ({ mode: "local" }),
+      isSyncConfigured: () => false,
+      createSyncQueue: () => async (work: () => Promise<unknown>) => work(),
+      saveStoredState: (next: CoupleAppState) => saves.push(JSON.parse(JSON.stringify(next))),
+    },
+    "@/hooks/useAppUpdates": { useAppUpdates: () => ({}) },
+    "@/hooks/useCloudAccount": {
+      useCloudAccount: () => ({
+        loading: false,
+        configured: false,
+        user: null,
+        room: null,
+        config: null,
+        offlineWorld: null,
+        networkOnline: true,
+      }),
+    },
+    "@/services/cloudService": {},
+    "@/services/soundService": { playSound() {} },
+  };
+  const module = { exports: {} };
+  const scope = vm.createContext({
+    module,
+    exports: module.exports,
+    require: (name: string) => {
+      assert.ok(name in modules, `Unexpected provider dependency: ${name}`);
+      return modules[name];
+    },
+    Date: class extends Date { static now() { return now; } },
+    URL,
+    window: { setTimeout: () => 1, clearTimeout() {} },
+  });
+  vm.runInContext(source, scope);
+  const { AppProvider } = module.exports as {
+    AppProvider(props: { children: null }): { value: MusicActions };
+  };
+  const actions = AppProvider({ children: null }).value;
+  return {
+    actions,
+    saves,
+    state: () => JSON.parse(actions.exportStateJson()) as CoupleAppState,
+    setTime: (time: number) => { now = time; },
+  };
+}
+
+describe("music store actions", () => {
+  it("persists add, edit and delete through the actual provider while preserving notes and authorship", () => {
+    const ordinary = note("ordinary", "Bugün de seni seviyorum.");
+    const poem = note("poem", serializePoem({ title: "Akşam", poet: "Biz", body: "Yanımda sen\nDünyam aydınlık" }));
+    const initial = { ...createInitialAppState(), loveNotes: [ordinary, poem] };
+    const { actions, saves, state } = setup(initial);
+    const originalKeys = Object.keys(state()).sort();
+
+    assert.equal(actions.addMusic(draft), true);
+    assert.equal(saves.length, 1);
+    const added = state().loveNotes[0];
+    assert.equal(added.author, "sevgi");
+    assert.match(added.createdAt, /^\d{4}-\d{2}-\d{2}$/);
+    assert.deepEqual(parseMusic(added.text), draft);
+    assert.deepEqual(Object.keys(state()).sort(), originalKeys);
+    assert.deepEqual(state().loveNotes.slice(1), [ordinary, poem]);
+    assert.deepEqual(saves[0], state());
+
+    const edited = { ...draft, title: "Birlikte dinlediğimiz", note: "Yeni bir anı" };
+    assert.equal(actions.updateMusic(added.id, edited), true);
+    assert.equal(saves.length, 2);
+    const updated = state().loveNotes[0];
+    assert.deepEqual(parseMusic(updated.text), edited);
+    assert.equal(updated.id, added.id);
+    assert.equal(updated.author, added.author);
+    assert.equal(updated.createdAt, added.createdAt);
+    assert.ok(updated.updatedAt > added.updatedAt);
+
+    actions.deleteMusic(added.id);
+    assert.equal(saves.length, 3);
+    const deleted = state().loveNotes[0];
+    assert.equal(deleted.deleted, true);
+    assert.equal(deleted.author, added.author);
+    assert.equal(deleted.createdAt, added.createdAt);
+    assert.ok(deleted.updatedAt > updated.updatedAt);
+    assert.deepEqual(state().loveNotes.slice(1), [ordinary, poem]);
+    assert.deepEqual(saves[2], state());
+  });
+
+  it("rejects invalid additions and edits without persisting a mutation", () => {
+    const existing = note("music-existing", serializeMusic(draft));
+    const { actions, saves, state } = setup({ ...createInitialAppState(), loveNotes: [existing] });
+    const before = state();
+    for (const invalid of [
+      { ...draft, title: "  " },
+      { ...draft, url: "javascript:alert(1)" },
+    ]) {
+      assert.equal(actions.addMusic(invalid), false);
+      assert.equal(actions.updateMusic(existing.id, invalid), false);
+    }
+    assert.equal(saves.length, 0);
+    assert.deepEqual(state(), before);
+  });
+
+  it("cannot edit or delete ordinary notes, poems, absent IDs or deleted songs", () => {
+    const initial = {
+      ...createInitialAppState(),
+      loveNotes: [
+        note("ordinary", "Sadece bir not"),
+        note("poem", serializePoem({ title: "", poet: "", body: "Bir dize" })),
+        { ...note("deleted-song", serializeMusic(draft)), deleted: true },
+      ],
+    };
+    const { actions, saves, state } = setup(initial);
+    const before = state();
+    for (const id of ["ordinary", "poem", "missing", "deleted-song"]) {
+      assert.equal(actions.updateMusic(id, draft), false);
+      actions.deleteMusic(id);
+    }
+    assert.equal(saves.length, 0);
+    assert.deepEqual(state(), before);
+  });
+
+  it("keeps edits and tombstones newer than future-dated songs after clock rollback", () => {
+    const existing = { ...note("future-song", serializeMusic(draft)), updatedAt: 4_000_000 };
+    const initial = { ...createInitialAppState(), loveNotes: [existing], lastModifiedAt: 50_000 };
+    const { actions, saves, state, setTime } = setup(initial, 10_000);
+
+    assert.equal(actions.updateMusic(existing.id, { ...draft, note: "Düzenlendi" }), true);
+    const edited = state();
+    assert.ok(edited.loveNotes[0].updatedAt > existing.updatedAt);
+    assert.ok(edited.lastModifiedAt > initial.lastModifiedAt);
+    assert.equal(mergeAppState(edited, initial).loveNotes[0].text, edited.loveNotes[0].text);
+
+    setTime(1_000);
+    actions.deleteMusic(existing.id);
+    const deleted = state();
+    assert.equal(saves.length, 2);
+    assert.ok(deleted.loveNotes[0].updatedAt > edited.loveNotes[0].updatedAt);
+    assert.ok(deleted.lastModifiedAt > edited.lastModifiedAt);
+    assert.equal(mergeAppState(deleted, initial).loveNotes[0].deleted, true);
+    assert.equal(mergeAppState(initial, deleted).loveNotes[0].deleted, true);
+  });
+});

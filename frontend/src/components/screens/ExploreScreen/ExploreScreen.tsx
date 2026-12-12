@@ -6,6 +6,7 @@ import type {
   PlaceCategory,
 } from "@shared/types";
 import { isPoemText } from "@/utils/poetry";
+import { isMusicText } from "@/utils/music";
 import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
@@ -17,11 +18,12 @@ import { Surface } from "@/components/atoms/Surface";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import { ScreenHeading } from "@/components/molecules/ScreenHeading";
+import { MusicLibrary } from "@/components/organisms/MusicLibrary";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 import { daysUntilNextOccurrence, formatShortDate } from "@/utils/format";
 
-type ExploreSubTab = "activities" | "places" | "foods" | "dates" | "notes";
+type ExploreSubTab = "activities" | "places" | "foods" | "dates" | "notes" | "music";
 
 const ACTIVITY_CAT_LABELS: Record<ActivityCategory | "all", string> = {
   all: "Tümü",
@@ -79,7 +81,7 @@ export function ExploreScreen() {
   const [randomAct, setRandomAct] = useState<string | null>(null);
   const [randomFood, setRandomFood] = useState<string | null>(null);
 
-  const [sheetKind, setSheetKind] = useState<ExploreSubTab | null>(null);
+  const [sheetKind, setSheetKind] = useState<Exclude<ExploreSubTab, "music"> | null>(null);
 
   // Form state'leri
   const [actTitle, setActTitle] = useState("");
@@ -134,7 +136,7 @@ export function ExploreScreen() {
     [state.specialDates],
   );
   const activeNotes = useMemo(
-    () => state.loveNotes.filter((n) => !n.deleted && !isPoemText(n.text)),
+    () => state.loveNotes.filter((n) => !n.deleted && !isPoemText(n.text) && !isMusicText(n.text)),
     [state.loveNotes],
   );
 
@@ -211,6 +213,12 @@ export function ExploreScreen() {
               icon: "note",
               background: colors.roseSoft,
             },
+            {
+              id: "music",
+              label: "Müziklerimiz",
+              icon: "music",
+              background: colors.lavenderSoft,
+            },
           ] as const
         ).map((tab) => (
           <Squircle
@@ -237,31 +245,9 @@ export function ExploreScreen() {
             <span>{tab.label}</span>
           </Squircle>
         ))}
-        <Squircle
-          as="button"
-          onClick={() => {
-            setSubTab("activities");
-            pickRandomActivity();
-          }}
-          radius={24}
-          background={colors.surface}
-          style={{
-            minHeight: 84,
-            padding: "12px 4px",
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 8,
-            color: colors.textSecondary,
-            fontSize: 12,
-            fontWeight: 800,
-          }}
-        >
-          <Icon name="dice" size={26} />
-          <span>Sürpriz seç</span>
-        </Squircle>
       </div>
+
+      {subTab === "music" && <MusicLibrary />}
 
       {/* 1. AKTİVİTELER */}
       {subTab === "activities" && (

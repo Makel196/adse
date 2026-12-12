@@ -20,6 +20,7 @@ ADSE'nin ayrı Supabase projesi `kyohigqvchetmnijjpuh` hazırlanmış, özel oda
 | Yarış       | Meydan okumalar, refleks oyunu, çift quizi ve görev çarkı                                             |
 | Keşfet      | Aktiviteler, gezilecek yerler, yemekler, özel günler ve notlar                                        |
 | Şiir köşesi | Başlık, dizeler ve isteğe bağlı şair adıyla ortak şiir defteri                                        |
+| Müziklerimiz | Keşfet'te ortak şarkı listesi; sanatçı, dinleme bağlantısı ve size özel notlar |
 | Sesler      | Minik Kalpler ve Ay Işığı temaları; ses açma/kapatma, seviye ve dinleme örnekleri                     |
 | Görünüm     | Açık, koyu ve telefonun temasını izleyen sistem seçimi; her cihazda ayrı saklanır                  |
 
@@ -38,6 +39,8 @@ Kart, düğme, avatar, etiket, giriş alanı, alt menü ve paneller aynı `0.6` 
 Uygulamanın telefon ölçeği sabittir; iki parmakla ve çift dokunarak yakınlaştırma kapalıdır. Normal yatay/dikey kaydırma ve form kullanımı korunur. Android 1.9.2 paketi WebView yakınlaştırmasını ayrıca kapatır; bu native değişiklik için yeni APK mevcut uygulamanın üzerine kurulmalıdır. Tarayıcı erişilebilirlik tercihleri web görünümündeki ölçek sınırını geçersiz kılabilir.
 
 Film notlarındaki `https://…` ve `www.…` adresleri hem film kartında hem de rastgele seçim panelinde dokunulabilir. Webde yeni sekmede, Android uygulamasında sistem tarayıcısında açılır. Notun metni, satır sonları ve kayıtları korunur.
+
+**Keşfet → Müziklerimiz** bölümüne sevdiğiniz şarkıları ekleyin. Şarkı adı zorunludur; sanatçı, HTTPS dinleme bağlantısı ve size özel not isteğe bağlıdır. İki kişi aynı listeyi görür, düzenleyebilir veya şarkıyı kaldırabilir. **Dinle**, kaydettiğiniz bağlantıyı açar; şarkı dosyası indirilmez ve otomatik oynatma yapılmaz. Yeni dünyalar boş başlar. Kayıtlar mevcut özel dünya eşitlemesi ve çevrimdışı saklama akışını kullanır; eski web sürümlerinin yedek/eşitleme biçimi korunur. Yeni arayüzde şarkılar aşk notlarından ayrı gösterilir.
 
 ## Birlikte izleme ve sesli sohbet
 
