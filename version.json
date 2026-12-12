@@ -1,11 +1,11 @@
 {
-  "version": "2.1.2",
-  "buildId": "2.1.2-20261212172455031",
-  "builtAt": "2026-12-12T17:24:55.031Z",
+  "version": "2.2.0",
+  "buildId": "2.2.0-20261212173336019",
+  "builtAt": "2026-12-12T17:33:36.019Z",
   "android": {
     "runtimeVersion": "2.1",
     "version": "2.1.0",
     "versionCode": 4
   },
-  "notes": "Düğme, alt menü ve kapatma sesleri tamamlandı. Telefon ses başlatmayı beklettiğinde sonraki dokunuş yeniden dener; uygulamaya döndükten sonra sesler devam eder."
+  "notes": "Keşfet’e Müziklerimiz eklendi. Sevdiğiniz şarkıları, sanatçısını, dinleme bağlantısını ve size özel notları birlikte kaydedip düzenleyebilirsiniz."
 }
