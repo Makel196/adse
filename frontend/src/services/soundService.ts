@@ -366,6 +366,8 @@ export function playSound(cue: SoundCue): boolean {
   if (resuming) {
     if (
       !pendingCue ||
+      pendingCue.generation !== generation ||
+      now() - pendingCue.time >= 500 ||
       getSoundPriority(cue) >= getSoundPriority(pendingCue.cue)
     ) {
       pendingCue = { cue, time: now(), generation };

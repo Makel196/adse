@@ -182,6 +182,19 @@ describe("mobile sound playback lifecycle", () => {
     assert.equal(contexts[0].starts, 2);
   });
 
+  it("replaces an expired high-priority cue with a fresh tap on resume retry", async () => {
+    const { sound, contexts, advance } = setup();
+    sound.unlockSounds();
+    sound.playSound("heart");
+    advance(501);
+    sound.unlockSounds();
+    assert.equal(contexts[0].attempts.length, 2);
+    assert.equal(sound.playSound("tap"), true);
+    contexts[0].finish(1);
+    await settle();
+    assert.equal(contexts[0].starts, 2);
+  });
+
   it("keeps disabled, zero-volume and hidden preferences silent", async () => {
     for (const settings of [{ enabled: false }, { volume: 0 }]) {
       const { sound, contexts } = setup(settings);
