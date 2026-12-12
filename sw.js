@@ -1,4 +1,4 @@
-const CACHE_NAME = "adse-cache-1.6.0-20261212133915348";
+const CACHE_NAME = "adse-cache-1.6.1-20261212134445334";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
