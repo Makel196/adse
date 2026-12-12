@@ -14,7 +14,9 @@ export interface UpdateCheckResult {
 
 export function getCurrentBuildInfo() {
   const version =
-    typeof __ADSE_APP_VERSION__ !== "undefined" ? __ADSE_APP_VERSION__ : "1.1.0";
+    typeof __ADSE_APP_VERSION__ !== "undefined"
+      ? __ADSE_APP_VERSION__
+      : "1.1.0";
   const buildId =
     typeof __ADSE_BUILD_ID__ !== "undefined" ? __ADSE_BUILD_ID__ : "dev";
   return { version, buildId };
@@ -37,8 +39,8 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
     const remote = (await response.json()) as RemoteVersionInfo;
     const hasUpdate = Boolean(
       remote?.buildId &&
-        current.buildId !== "dev" &&
-        remote.buildId !== current.buildId,
+      current.buildId !== "dev" &&
+      remote.buildId !== current.buildId,
     );
     return {
       hasUpdate,
@@ -60,7 +62,11 @@ export async function applyUpdate(): Promise<void> {
   try {
     if ("caches" in window) {
       const keys = await window.caches.keys();
-      await Promise.all(keys.map((key) => window.caches.delete(key)));
+      await Promise.all(
+        keys
+          .filter((key) => key.startsWith("adse-cache-"))
+          .map((key) => window.caches.delete(key)),
+      );
     }
     if ("serviceWorker" in navigator) {
       const reg = await navigator.serviceWorker.getRegistration();

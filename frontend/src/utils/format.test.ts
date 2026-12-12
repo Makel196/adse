@@ -18,6 +18,8 @@ describe("format yardimcilari", () => {
 
   it("para birimini TL olarak bicimlendirir", () => {
     assert.equal(formatCurrencyTRY(2750), "2.750 ₺");
+    assert.equal(formatCurrencyTRY(123.45), "123,45 ₺");
+    assert.equal(formatCurrencyTRY(0.1 + 0.2), "0,3 ₺");
   });
 
   it("gun sayaci ve yillik tekrar geri sayimini dogru hesaplar", () => {

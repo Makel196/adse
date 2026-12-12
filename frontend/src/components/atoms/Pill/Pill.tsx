@@ -14,16 +14,15 @@ export function Pill({ label, selected = false, icon, onClick }: PillProps) {
       onClick={onClick}
       aria-pressed={selected}
       radius={radii.md}
-      background={selected ? colors.ink : colors.surface}
-      borderColor={selected ? colors.ink : colors.border}
-      borderWidth={1}
+      background={selected ? colors.primarySoft : colors.surface}
+      borderWidth={0}
       style={{
         display: "inline-flex",
         alignItems: "center",
         gap: 8,
-        minHeight: 42,
+        minHeight: 44,
         padding: "0 15px",
-        color: selected ? colors.white : colors.textSecondary,
+        color: selected ? colors.primary : colors.textSecondary,
         fontSize: 13,
         fontWeight: 700,
         whiteSpace: "nowrap",
@@ -34,7 +33,7 @@ export function Pill({ label, selected = false, icon, onClick }: PillProps) {
         <Icon
           name={icon}
           size={16}
-          color={selected ? "#C7EFDF" : undefined}
+          color={selected ? colors.primary : undefined}
         />
       )}
       <span>{label}</span>

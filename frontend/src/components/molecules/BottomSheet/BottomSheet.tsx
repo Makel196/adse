@@ -1,32 +1,72 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "@/components/atoms/Icon";
 import { Squircle } from "@/components/atoms/Squircle";
 import { colors, radii, shadows } from "@/constants/theme";
 import type { BottomSheetProps } from "./BottomSheet.types";
 
-/**
- * Kestrim alttan açılan 36px squircle modal pencere.
- * Path: src/components/molecules/BottomSheet/BottomSheet.tsx
- */
 export function BottomSheet({
   open,
   title,
   onClose,
   children,
 }: BottomSheetProps) {
+  const panel = useRef<HTMLDivElement>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
     if (!open) return;
+    const previous = document.activeElement as HTMLElement | null;
+    const node = panel.current;
+    const getFocusable = () =>
+      Array.from(
+        node?.querySelectorAll<HTMLElement>(
+          'button, input, textarea, select, a[href], summary, [tabindex="0"]',
+        ) ?? [],
+      ).filter(
+        (el) => !el.hasAttribute("disabled") && el.getClientRects().length > 0,
+      );
+    const initial = getFocusable()[0];
+    initial?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        closeRef.current();
+      }
+      if (event.key === "Tab") {
+        const items = getFocusable();
+        const first = items[0];
+        const last = items[items.length - 1];
+        if (!first) {
+          event.preventDefault();
+          return;
+        }
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
     };
+    const background = document.querySelector<HTMLElement>(".app-layout");
+    const wasInert = background?.hasAttribute("inert") ?? false;
+    background?.setAttribute("inert", "");
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (!wasInert) background?.removeAttribute("inert");
+      previous?.focus({ preventScroll: true });
+    };
+  }, [open]);
   if (!open) return null;
-
-  return (
+  const host = document.querySelector(".app-phone-shell");
+  if (!host) return null;
+  return createPortal(
     <div
+      ref={panel}
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -38,7 +78,8 @@ export function BottomSheet({
         display: "flex",
         flexDirection: "column",
         justifyContent: "flex-end",
-        padding: "24px 12px calc(12px + var(--safe-bottom))",
+        padding: "20px 10px calc(10px + var(--safe-bottom))",
+        backdropFilter: "blur(3px)",
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
@@ -47,30 +88,28 @@ export function BottomSheet({
       <Squircle
         radius={radii.sheet}
         background={colors.surface}
-        borderColor={colors.border}
-        borderWidth={1}
         className="anim-sheet"
         style={{
           width: "100%",
-          maxHeight: "86%",
+          maxHeight: "94%",
           display: "flex",
           flexDirection: "column",
-          padding: "16px 20px 22px",
+          padding: "14px 20px 22px",
           boxShadow: shadows.float,
           overflow: "hidden",
         }}
       >
         <div
+          aria-hidden="true"
           style={{
-            width: 38,
+            width: 34,
             height: 4,
-            borderRadius: 999,
+            borderRadius: 99,
             background: colors.border,
             margin: "0 auto 14px",
             flexShrink: 0,
           }}
         />
-
         <div
           style={{
             display: "flex",
@@ -84,45 +123,38 @@ export function BottomSheet({
           <h2
             style={{
               margin: 0,
-              fontSize: 18,
+              fontSize: 20,
               fontWeight: 800,
-              letterSpacing: "-0.5px",
+              letterSpacing: "-.6px",
               color: colors.ink,
             }}
           >
             {title}
           </h2>
-          <Squircle
-            as="button"
+          <button
+            className="icon-button"
             onClick={onClose}
             aria-label="Kapat"
-            radius={radii.md}
-            background={colors.surfaceAlt}
-            style={{
-              width: 38,
-              height: 38,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              flexShrink: 0,
-            }}
+            style={{ background: colors.surfaceAlt, flexShrink: 0 }}
           >
             <Icon name="close" size={20} />
-          </Squircle>
+          </button>
         </div>
-
         <div
           className="no-scrollbar"
           style={{
             overflowY: "auto",
+            minHeight: 0,
             display: "flex",
             flexDirection: "column",
             gap: 14,
+            overscrollBehavior: "contain",
           }}
         >
           {children}
         </div>
       </Squircle>
-    </div>
+    </div>,
+    host,
   );
 }

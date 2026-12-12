@@ -7,13 +7,13 @@ export const BUTTON_PALETTES: Record<
   { bg: string; fg: string; border: string; iconBg: string }
 > = {
   primary: {
-    bg: colors.ink,
+    bg: colors.primary,
     fg: colors.white,
-    border: colors.ink,
+    border: "transparent",
     iconBg: "rgba(255,255,255,0.12)",
   },
   secondary: {
-    bg: colors.mint,
+    bg: colors.primarySoft,
     fg: colors.ink,
     border: "transparent",
     iconBg: "rgba(23,39,39,0.08)",
@@ -27,7 +27,7 @@ export const BUTTON_PALETTES: Record<
   ghost: {
     bg: colors.surface,
     fg: colors.ink,
-    border: colors.border,
+    border: "transparent",
     iconBg: colors.surfaceAlt,
   },
   link: {
@@ -39,7 +39,7 @@ export const BUTTON_PALETTES: Record<
 };
 
 export const BUTTON_SIZES: Record<ButtonSize, React.CSSProperties> = {
-  sm: { minHeight: 40, padding: "8px 14px", fontSize: 13 },
+  sm: { minHeight: 44, padding: "8px 14px", fontSize: 13 },
   md: { minHeight: 50, padding: "10px 18px", fontSize: 14 },
   lg: { minHeight: 56, padding: "12px 20px", fontSize: 14 },
 };

@@ -16,7 +16,6 @@ export function UpdateDialog() {
   const { updates, notify } = useAppStore();
   const {
     currentVersion,
-    currentBuildId,
     checking,
     applying,
     hasUpdate,
@@ -35,7 +34,7 @@ export function UpdateDialog() {
   return (
     <BottomSheet
       open={dialogOpen}
-      title="Uygulama & Güncellemeler"
+      title="ADSE hep yanında"
       onClose={() => setDialogOpen(false)}
     >
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
@@ -51,9 +50,6 @@ export function UpdateDialog() {
               color={hasUpdate ? colors.primary : colors.green}
             />
           </div>
-          <span style={{ fontSize: 11, fontWeight: 600, color: colors.textSecondary }}>
-            Yapı: {currentBuildId}
-          </span>
         </div>
       </div>
 
@@ -71,7 +67,7 @@ export function UpdateDialog() {
           <span style={{ fontSize: 12, lineHeight: 1.45, color: colors.textSecondary }}>
             {hasUpdate && remoteInfo?.notes
               ? remoteInfo.notes
-              : "GitHub'a yeni bir değişiklik gönderdiğinde telefonlar açılışta veya 3 dakikada bir otomatik kontrol eder."}
+              : "Yeni bir sürüm çıktığında sana haber veririz. Güzel anların her zaman yanında."}
           </span>
           {checkedAt && (
             <span style={{ fontSize: 11, fontWeight: 600, color: colors.muted }}>
@@ -113,7 +109,6 @@ export function UpdateDialog() {
         )}
       </div>
 
-      {/* Telefona Uygulama Olarak Kurma Bölümü */}
       <Surface radius={radii.card} padding={16}>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>

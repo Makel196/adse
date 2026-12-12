@@ -1,319 +1,265 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/atoms/Button";
+import { BrandLogo } from "@/components/atoms/BrandLogo";
+import { Icon } from "@/components/atoms/Icon";
 import { Input } from "@/components/atoms/Input";
-import { Pill } from "@/components/atoms/Pill";
 import { Surface } from "@/components/atoms/Surface";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
-import { colors, radii } from "@/constants/theme";
+import { CloudAccess } from "@/components/organisms/CloudAccess";
+import { SoundSettings } from "@/components/organisms/SoundSettings";
+import { colors } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
-import { encodeInvitePayload, isSyncConfigured, type SyncConfig } from "@/services";
+import { useCloudAccount } from "@/hooks/useCloudAccount";
 
-type SettingsSection = "github" | "supabase" | "backup";
-
-/**
- * Domain olmadan iki telefon arasında online eşitleme ve yedekleme yönetimi.
- * Path: src/components/organisms/SyncSettingsSheet/SyncSettingsSheet.tsx
- */
+type Page = "general" | "connect" | "backup";
 export function SyncSettingsSheet() {
   const {
     state,
     syncSheetOpen,
     setSyncSheetOpen,
-    syncConfig,
-    syncStatus,
-    lastSyncedAt,
-    syncError,
-    updateSyncConfig,
-    createGithubRoom,
-    triggerSync,
     updateRelationshipStartDate,
     importStateJson,
     exportStateJson,
     notify,
+    updates,
   } = useAppStore();
-
-  const [section, setSection] = useState<SettingsSection>(
-    syncConfig.mode === "supabase" ? "supabase" : "github",
-  );
-  const [draft, setDraft] = useState<SyncConfig>(syncConfig);
-  const [busy, setBusy] = useState(false);
-  const [startDate, setStartDate] = useState(state.relationshipStartDate);
-  const [backupText, setBackupText] = useState("");
-
+  const cloud = useCloudAccount();
+  const scope = JSON.stringify([
+    cloud.config?.url ?? null,
+    cloud.user?.id ?? null,
+    cloud.room?.id ?? null,
+  ]);
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
+  const previousScope = useRef(scope);
+  const canUseBackup =
+    !cloud.configured || (!!cloud.user && !!cloud.room && !cloud.loading);
+  const [page, setPage] = useState<Page>("general");
+  const [dateDraft, setDateDraft] = useState({
+    scope,
+    text: state.relationshipStartDate,
+  });
+  const startDate = dateDraft.scope === scope ? dateDraft.text : "";
+  function setStartDate(text: string) {
+    setDateDraft({ scope, text });
+  }
+  const [backupDraft, setBackupDraft] = useState({ scope, text: "" });
+  const backup =
+    backupDraft.scope === scope && canUseBackup ? backupDraft.text : "";
+  function setBackup(text: string) {
+    setBackupDraft({ scope, text });
+  }
+  useEffect(() => {
+    if (previousScope.current === scope) return;
+    previousScope.current = scope;
+    setBackupDraft({ scope, text: "" });
+    setPage("general");
+    setStartDate("");
+    setSyncSheetOpen(false);
+  }, [scope, setSyncSheetOpen]);
   useEffect(() => {
     if (syncSheetOpen) {
-      setDraft(syncConfig);
       setStartDate(state.relationshipStartDate);
+      setPage("general");
     }
-  }, [syncSheetOpen, syncConfig, state.relationshipStartDate]);
-
-  async function handleCreateGist() {
-    if (!draft.githubToken.trim()) {
-      notify("Önce gist yetkili GitHub Token girin.", "danger");
-      return;
-    }
-    setBusy(true);
-    const gistId = await createGithubRoom(draft.githubToken);
-    if (gistId) {
-      setDraft((prev) => ({
-        ...prev,
-        mode: "github",
-        githubGistId: gistId,
-      }));
-    }
-    setBusy(false);
-  }
-
-  async function handleSaveGithub() {
-    setBusy(true);
-    await updateSyncConfig({ ...draft, mode: "github" });
-    setBusy(false);
-  }
-
-  async function handleSaveSupabase() {
-    setBusy(true);
-    await updateSyncConfig({ ...draft, mode: "supabase" });
-    setBusy(false);
-  }
-
-  async function handleCopyInviteLink() {
-    const activeCfg: SyncConfig =
-      section === "supabase"
-        ? { ...draft, mode: "supabase" }
-        : { ...draft, mode: "github" };
-
-    if (!isSyncConfigured(activeCfg)) {
-      notify("Önce bağlantıyı kaydedin veya oda oluşturun.", "danger");
-      return;
-    }
-    const encoded = encodeInvitePayload(activeCfg);
-    const inviteUrl = `${window.location.origin}${window.location.pathname}#sync=${encoded}`;
-    try {
-      await navigator.clipboard.writeText(inviteUrl);
-      notify("Sevgiline göndereceğin kurulum linki kopyalandı!", "success");
-    } catch {
-      setBackupText(inviteUrl);
-      notify("Link aşağıya yazıldı, kopyalayıp gönderebilirsin.");
-    }
-  }
-
-  async function handleCopyBackup() {
+  }, [syncSheetOpen]);
+  async function exportBackup() {
+    if (!canUseBackup) return;
+    const owner = scope;
     const json = exportStateJson();
-    setBackupText(json);
+    if (scopeRef.current !== owner) return;
+    setBackup(json);
     try {
       await navigator.clipboard.writeText(json);
-      notify("Tüm veriler panoya kopyalandı!", "success");
+      if (scopeRef.current === owner) notify("Yedeğin kopyalandı.", "success");
     } catch {
-      notify("Yedek JSON kutuya yazıldı.");
+      if (scopeRef.current === owner)
+        notify("Yedeğini aşağıdaki alandan kopyalayabilirsin.");
     }
   }
-
   return (
     <BottomSheet
       open={syncSheetOpen}
-      title="Online Eşitleme & Ayarlar"
+      title={
+        page === "general"
+          ? "Bizim dünyamız"
+          : page === "connect"
+            ? "Birlikte kullanalım"
+            : "Anılarımızı sakla"
+      }
       onClose={() => setSyncSheetOpen(false)}
     >
-      <div style={{ display: "flex", gap: 8, overflowX: "auto" }} className="no-scrollbar">
-        <Pill
-          label="GitHub Sync"
-          icon="cloud"
-          selected={section === "github"}
-          onClick={() => setSection("github")}
-        />
-        <Pill
-          label="Supabase"
-          icon="sync"
-          selected={section === "supabase"}
-          onClick={() => setSection("supabase")}
-        />
-        <Pill
-          label="İlişki & Yedek"
-          icon="heart"
-          selected={section === "backup"}
-          onClick={() => setSection("backup")}
-        />
-      </div>
-
-      <Surface background={colors.surfaceAlt} radius={radii.md} padding={12}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: colors.ink }}>
-              Durum:{" "}
-              {syncStatus === "synced"
-                ? "Online Eşitlendi"
-                : syncStatus === "syncing"
-                  ? "Eşitleniyor..."
-                  : syncStatus === "error"
-                    ? "Bağlantı Hatası"
-                    : "Yalnızca Bu Cihaz (Yerel)"}
-            </span>
-            <span style={{ fontSize: 11, color: colors.textSecondary }}>
-              {syncError
-                ? syncError
-                : lastSyncedAt
-                  ? `Son güncelleme: ${new Date(lastSyncedAt).toLocaleTimeString("tr-TR")}`
-                  : "İki telefonda ortak görmek için GitHub Gist veya Supabase bağlayın."}
-            </span>
-          </div>
-          {isSyncConfigured(syncConfig) && (
-            <Button size="sm" variant="secondary" icon="sync" onClick={() => void triggerSync(true)}>
-              Eşitle
-            </Button>
-          )}
-        </div>
-      </Surface>
-
-      {section === "github" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: colors.textSecondary }}>
-            Domain gerekmez! GitHub ayarlarından yalnızca <strong>gist</strong> yetkili bir
-            Personal Access Token alıp tek tıkla gizli ortak oda oluşturun, sonra davet
-            linkini Sevgi&apos;ye gönderin.
-          </p>
-
-          <Input
-            variant="password"
-            label="GitHub Token (gist yetkili)"
-            placeholder="ghp_... veya github_pat_..."
-            value={draft.githubToken}
-            onChange={(v) => setDraft((p) => ({ ...p, githubToken: v }))}
-          />
-
-          <Input
-            label="Ortak Gist ID (İlk kurulumda boş bırakın)"
-            placeholder="Oluştur butonuna basınca otomatik dolar"
-            value={draft.githubGistId}
-            onChange={(v) => setDraft((p) => ({ ...p, githubGistId: v }))}
-          />
-
-          <div style={{ display: "flex", gap: 8 }}>
-            <Button
-              variant="secondary"
-              size="md"
-              icon="spark"
-              fullWidth
-              loading={busy}
-              onClick={() => void handleCreateGist()}
-            >
-              Yeni Oda Oluştur
-            </Button>
-            <Button
-              variant="primary"
-              size="md"
-              icon="check"
-              fullWidth
-              loading={busy}
-              onClick={() => void handleSaveGithub()}
-            >
-              Bağlan
-            </Button>
-          </div>
-
-          <Button
-            variant="ghost"
-            size="md"
-            icon="share"
-            fullWidth
-            onClick={() => void handleCopyInviteLink()}
-          >
-            Sevgiliye Tek-Tık Davet Linki Kopyala
-          </Button>
-        </div>
+      {page !== "general" && (
+        <button
+          type="button"
+          className="text-link"
+          style={{ minHeight: 44, alignSelf: "flex-start" }}
+          onClick={() => setPage("general")}
+        >
+          <Icon name="chevron-left" size={16} /> Ayarlara dön
+        </button>
       )}
-
-      {section === "supabase" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.5, color: colors.textSecondary }}>
-            Ücretsiz Supabase projenizde depodaki <code>supabase/schema.sql</code> dosyasını
-            çalıştırıp aşağıdaki alanları doldurabilirsiniz.
+      {page === "general" && (
+        <>
+          <div
+            style={{
+              display: "flex",
+              gap: 13,
+              alignItems: "center",
+              paddingBottom: 6,
+            }}
+          >
+            <BrandLogo size={58} />
+            <div>
+              <strong style={{ fontSize: 19 }}>Adil & Sevgi</strong>
+              <p
+                style={{
+                  color: colors.textSecondary,
+                  fontSize: 12,
+                  margin: "5px 0 0",
+                }}
+              >
+                Bir sürü hayal, iki güzel kalp.
+              </p>
+            </div>
+          </div>
+          <Surface background={colors.primarySoft} padding={18}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 13 }}>
+              <Input
+                label="Hikâyemiz ne zaman başladı?"
+                variant="date"
+                value={startDate}
+                onChange={setStartDate}
+              />
+              <Button
+                size="sm"
+                fullWidth
+                icon="heart"
+                onClick={() => {
+                  if (!startDate) {
+                    notify("Geçerli bir başlangıç tarihi seç.", "danger");
+                    return;
+                  }
+                  updateRelationshipStartDate(startDate);
+                }}
+              >
+                Bu bizim ilk günümüz
+              </Button>
+            </div>
+          </Surface>
+          <Surface
+            background={colors.mintSoft}
+            onClick={() => setPage("connect")}
+            padding={18}
+          >
+            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+              <Icon name="heart" size={25} />
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <strong style={{ fontSize: 14 }}>Ortak alanımız</strong>
+                <span
+                  style={{
+                    display: "block",
+                    fontSize: 12,
+                    color: colors.textSecondary,
+                    marginTop: 5,
+                    lineHeight: 1.6,
+                  }}
+                >
+                  {cloud.room
+                    ? "İki kalp, aynı planlar."
+                    : cloud.user
+                      ? "İkiniz için bir alan açın."
+                      : "İki telefondan birlikte kullan."}
+                </span>
+              </span>
+              <Icon name="chevron-right" size={18} />
+            </div>
+          </Surface>
+          <SoundSettings />
+          <Surface
+            onClick={() => {
+              setSyncSheetOpen(false);
+              updates.setDialogOpen(true);
+            }}
+            padding={18}
+          >
+            <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+              <Icon name="gift" size={25} />
+              <span style={{ flex: 1, fontSize: 14, fontWeight: 700 }}>
+                Telefonuma ekle
+              </span>
+              <Icon name="chevron-right" size={18} />
+            </div>
+          </Surface>
+          <Surface onClick={() => setPage("backup")} padding={18}>
+            <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+              <Icon name="note" size={25} />
+              <span style={{ flex: 1, fontSize: 14, fontWeight: 700 }}>
+                Yedekle & taşı
+              </span>
+              <Icon name="chevron-right" size={18} />
+            </div>
+          </Surface>
+        </>
+      )}
+      {page === "connect" && (
+        <CloudAccess embedded onDone={() => setSyncSheetOpen(false)} />
+      )}
+      {page === "backup" && canUseBackup && (
+        <>
+          <p
+            style={{
+              fontSize: 13,
+              lineHeight: 1.8,
+              color: colors.textSecondary,
+              margin: 0,
+            }}
+          >
+            Anılarını sakla veya yeni telefonuna taşı. İçe aktardığın yedek
+            mevcut planlarınla birleştirilir.
           </p>
-
-          <Input
-            label="Supabase Project URL"
-            placeholder="https://xyz.supabase.co"
-            value={draft.supabaseUrl}
-            onChange={(v) => setDraft((p) => ({ ...p, supabaseUrl: v }))}
-          />
-          <Input
-            variant="password"
-            label="Supabase Anon Key"
-            placeholder="eyJ..."
-            value={draft.supabaseAnonKey}
-            onChange={(v) => setDraft((p) => ({ ...p, supabaseAnonKey: v }))}
-          />
-          <Input
-            label="Ortak Oda Kodu"
-            placeholder="ADIL-SEVGI"
-            value={draft.supabaseRoomCode}
-            onChange={(v) => setDraft((p) => ({ ...p, supabaseRoomCode: v }))}
-          />
-
           <Button
-            variant="primary"
+            fullWidth
+            variant="secondary"
+            icon="copy"
+            onClick={() => void exportBackup()}
+          >
+            Yedeğimi hazırla
+          </Button>
+          <Input
+            label="Veri yedeği"
+            value={backup}
+            onChange={(text) => {
+              if (canUseBackup) setBackup(text);
+            }}
+            placeholder="Hazırladığın yedek burada görünecek."
+            multiline
+            rows={5}
+          />
+          <Button
             fullWidth
             icon="check"
-            loading={busy}
-            onClick={() => void handleSaveSupabase()}
+            disabled={!backup.trim()}
+            onClick={() => {
+              if (
+                canUseBackup &&
+                backupDraft.scope === scope &&
+                importStateJson(backup)
+              )
+                setBackup("");
+            }}
           >
-            Supabase Odasına Bağlan
+            Bu yedeği içe aktar
           </Button>
-          <Button
-            variant="ghost"
-            fullWidth
-            icon="share"
-            onClick={() => void handleCopyInviteLink()}
-          >
-            Sevgiliye Tek-Tık Davet Linki Kopyala
-          </Button>
-        </div>
+        </>
       )}
-
-      {section === "backup" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <Input
-            variant="date"
-            label="İlişki Başlangıç Tarihi"
-            value={startDate}
-            onChange={setStartDate}
-          />
-          <Button
-            variant="secondary"
-            size="md"
-            icon="calendar"
-            fullWidth
-            onClick={() => updateRelationshipStartDate(startDate)}
-          >
-            Başlangıç Tarihini Kaydet
-          </Button>
-
-          <Input
-            multiline
-            rows={4}
-            label="JSON Veri Yedeği / Aktarım"
-            placeholder="Dışa aktar veya diğer telefondan gelen JSON'u buraya yapıştır..."
-            value={backupText}
-            onChange={setBackupText}
-          />
-
-          <div style={{ display: "flex", gap: 8 }}>
-            <Button variant="ghost" fullWidth icon="copy" onClick={() => void handleCopyBackup()}>
-              Dışa Aktar
-            </Button>
-            <Button
-              variant="primary"
-              fullWidth
-              icon="check"
-              onClick={() => {
-                if (importStateJson(backupText)) {
-                  setBackupText("");
-                }
-              }}
-            >
-              İçe Aktar
-            </Button>
-          </div>
-        </div>
+      {page === "backup" && !canUseBackup && (
+        <p
+          role="status"
+          style={{ fontSize: 13, lineHeight: 1.8, color: colors.textSecondary }}
+        >
+          Yedeğini açmak için kendi hesabınla ortak alanına giriş yap.
+        </p>
       )}
     </BottomSheet>
   );

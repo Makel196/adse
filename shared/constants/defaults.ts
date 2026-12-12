@@ -3,9 +3,53 @@ import type {
   CoupleAppState,
   MoodType,
   PartnerId,
+  SpecialDateItem,
 } from "../types";
 
 export const APP_STATE_VERSION = 1;
+export const PERSONAL_DATES_VERSION = 1;
+export const PERSONAL_RELATIONSHIP_START_DATE = "2025-10-25";
+
+/** Dates supplied by Adil; birthday years are recurrence anchors, not birth years. */
+export const PERSONAL_SPECIAL_DATES: Omit<SpecialDateItem, "updatedAt">[] = [
+  {
+    id: "milestone-first-seen",
+    title: "İlk kez gördüğümüz gün",
+    date: "2025-10-11",
+    repeatYearly: true,
+    icon: "heart",
+  },
+  {
+    id: "milestone-first-talk",
+    title: "İlk konuşmamız",
+    date: "2025-10-14",
+    repeatYearly: true,
+    icon: "note",
+  },
+  {
+    id: "milestone-relationship",
+    title: "Sevgili olduğumuz gün",
+    date: PERSONAL_RELATIONSHIP_START_DATE,
+    repeatYearly: true,
+    icon: "heart",
+  },
+  {
+    id: "birthday-sevgi",
+    title: "Sevgi’nin doğum günü",
+    date: "2026-11-28",
+    repeatYearly: true,
+    icon: "gift",
+    omitYear: true,
+  },
+  {
+    id: "birthday-adil",
+    title: "Adil’in doğum günü",
+    date: "2026-02-21",
+    repeatYearly: true,
+    icon: "gift",
+    omitYear: true,
+  },
+];
 
 export const PARTNERS: Record<
   PartnerId,
@@ -43,12 +87,48 @@ export const MOOD_OPTIONS: {
   soft: string;
   icon: "smile" | "heart" | "spark" | "bolt" | "moon" | "coffee";
 }[] = [
-  { id: "mutlu", label: "Çok Mutlu", color: "#286B51", soft: "#C7EFDF", icon: "smile" },
-  { id: "ozledim", label: "Seni Özledim", color: "#F46B8A", soft: "#FDEAF0", icon: "heart" },
-  { id: "romantik", label: "Romantik", color: "#FF765C", soft: "#FCEBE2", icon: "spark" },
-  { id: "enerjik", label: "Enerjik", color: "#DBA346", soft: "#FDF2D6", icon: "bolt" },
-  { id: "sakin", label: "Huzurlu", color: "#315EF5", soft: "#E9EDFF", icon: "moon" },
-  { id: "yorgun", label: "Kahve Lazım", color: "#8E72FF", soft: "#EEEAFF", icon: "coffee" },
+  {
+    id: "mutlu",
+    label: "Çok Mutlu",
+    color: "#286B51",
+    soft: "#C7EFDF",
+    icon: "smile",
+  },
+  {
+    id: "ozledim",
+    label: "Seni Özledim",
+    color: "#F46B8A",
+    soft: "#FDEAF0",
+    icon: "heart",
+  },
+  {
+    id: "romantik",
+    label: "Romantik",
+    color: "#FF765C",
+    soft: "#FCEBE2",
+    icon: "spark",
+  },
+  {
+    id: "enerjik",
+    label: "Enerjik",
+    color: "#DBA346",
+    soft: "#FDF2D6",
+    icon: "bolt",
+  },
+  {
+    id: "sakin",
+    label: "Huzurlu",
+    color: "#315EF5",
+    soft: "#E9EDFF",
+    icon: "moon",
+  },
+  {
+    id: "yorgun",
+    label: "Kahve Lazım",
+    color: "#8E72FF",
+    soft: "#EEEAFF",
+    icon: "coffee",
+  },
 ];
 
 export const QUICK_SAVING_AMOUNTS = [100, 250, 500, 1000] as const;
@@ -59,7 +139,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-1",
     title: "Tema Gecesi + Ev Yapımı Pizza",
-    description: "Bir ülke seçin, o ülkenin müziğini açın ve hamurundan itibaren birlikte pizza hazırlayın.",
+    description:
+      "Bir ülke seçin, o ülkenin müziğini açın ve hamurundan itibaren birlikte pizza hazırlayın.",
     category: "evde",
     completed: false,
     addedBy: "sistem",
@@ -67,7 +148,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-2",
     title: "Göz Kapalı Tat Testi",
-    description: "Biri 6 farklı atıştırmalık veya içecek hazırlasın, diğeri gözleri bağlı tahmin etsin.",
+    description:
+      "Biri 6 farklı atıştırmalık veya içecek hazırlasın, diğeri gözleri bağlı tahmin etsin.",
     category: "evde",
     completed: false,
     addedBy: "sistem",
@@ -75,7 +157,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-3",
     title: "5 Dakika Portre Çizimi",
-    description: "Kronometreyi 5 dakikaya kurun, birbirinizin portresini çizip aynı anda gösterin.",
+    description:
+      "Kronometreyi 5 dakikaya kurun, birbirinizin portresini çizip aynı anda gösterin.",
     category: "yaratici",
     completed: false,
     addedBy: "sistem",
@@ -83,7 +166,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-4",
     title: "Zaman Kapsülü Mektubu",
-    description: "Gelecek yıl bugünkü kendinize ve birbirinize birer mektup yazıp tarih atarak saklayın.",
+    description:
+      "Gelecek yıl bugünkü kendinize ve birbirinize birer mektup yazıp tarih atarak saklayın.",
     category: "romantik",
     completed: false,
     addedBy: "sistem",
@@ -91,7 +175,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-5",
     title: "36 Soru Gecesi",
-    description: "Loş ışık ve sıcak içecek eşliğinde sırayla derin ve eğlenceli tanışma sorularını cevaplayın.",
+    description:
+      "Loş ışık ve sıcak içecek eşliğinde sırayla derin ve eğlenceli tanışma sorularını cevaplayın.",
     category: "romantik",
     completed: false,
     addedBy: "sistem",
@@ -99,7 +184,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-6",
     title: "Gün Batımı Pikniği",
-    description: "Termosta çay/kahve, sevdiğiniz meyveler ve battaniye ile manzaralı bir tepede gün batımı izleyin.",
+    description:
+      "Termosta çay/kahve, sevdiğiniz meyveler ve battaniye ile manzaralı bir tepede gün batımı izleyin.",
     category: "disarida",
     completed: false,
     addedBy: "sistem",
@@ -107,7 +193,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-7",
     title: "Fotoğraf Yürüyüşü Yarışması",
-    description: "Aynı rotada yürürken gizlice 5 kare çekin, kahvecide oturup en iyi kareyi oylayın.",
+    description:
+      "Aynı rotada yürürken gizlice 5 kare çekin, kahvecide oturup en iyi kareyi oylayın.",
     category: "yaratici",
     completed: false,
     addedBy: "sistem",
@@ -115,7 +202,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-8",
     title: "200 TL Gizli Hediye Görevi",
-    description: "Aynı mağazada 10 dakika içinde birbirinize 200 TL altında en düşünceli sürprizi seçin.",
+    description:
+      "Aynı mağazada 10 dakika içinde birbirinize 200 TL altında en düşünceli sürprizi seçin.",
     category: "disarida",
     completed: false,
     addedBy: "sistem",
@@ -123,7 +211,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-9",
     title: "3 Mekan Tatlı Tadım Rotası",
-    description: "Tek yerde doymak yerine 3 farklı pastanede birer kaşık/dilim tatlı paylaşıp puanlayın.",
+    description:
+      "Tek yerde doymak yerine 3 farklı pastanede birer kaşık/dilim tatlı paylaşıp puanlayın.",
     category: "disarida",
     completed: false,
     addedBy: "sistem",
@@ -131,7 +220,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-10",
     title: "Şehirden Uzak Yıldız İzleme",
-    description: "Işıkların azaldığı bir noktaya gidip battaniye altında yıldız ve takımyıldız arayın.",
+    description:
+      "Işıkların azaldığı bir noktaya gidip battaniye altında yıldız ve takımyıldız arayın.",
     category: "romantik",
     completed: false,
     addedBy: "sistem",
@@ -139,7 +229,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-11",
     title: "Antika & İkinci El Pazarı Keşfi",
-    description: "Pazar sabahı erken çıkıp nostaljik plaklar, fincanlar veya küçük hatıralar bulun.",
+    description:
+      "Pazar sabahı erken çıkıp nostaljik plaklar, fincanlar veya küçük hatıralar bulun.",
     category: "disarida",
     completed: false,
     addedBy: "sistem",
@@ -147,7 +238,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-12",
     title: "Plansız Vapur veya Otobüs Rotası",
-    description: "İsmini beğendiğiniz rastgele bir durakta inin ve etrafı ilk kez görüyormuş gibi gezin.",
+    description:
+      "İsmini beğendiğiniz rastgele bir durakta inin ve etrafı ilk kez görüyormuş gibi gezin.",
     category: "disarida",
     completed: false,
     addedBy: "sistem",
@@ -155,7 +247,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-13",
     title: "Birlikte Büyük Puzzle veya Lego",
-    description: "Arka planda podcast veya akustik müzikle tek oturuşta ortak bir eser tamamlayın.",
+    description:
+      "Arka planda podcast veya akustik müzikle tek oturuşta ortak bir eser tamamlayın.",
     category: "evde",
     completed: false,
     addedBy: "sistem",
@@ -163,7 +256,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-14",
     title: "Ev Sineması & El Yapımı Bilet",
-    description: "Işıkları kapatın, mısır patlatın ve birbiriniz için kağıttan özel sinema bileti kesin.",
+    description:
+      "Işıkları kapatın, mısır patlatın ve birbiriniz için kağıttan özel sinema bileti kesin.",
     category: "evde",
     completed: false,
     addedBy: "sistem",
@@ -171,7 +265,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-15",
     title: "MasterChef Tatlı/Yemek Düellosu",
-    description: "Aynı 3 temel malzemeyle 30 dakikada en yaratıcı tabağı kim çıkaracak yarışın.",
+    description:
+      "Aynı 3 temel malzemeyle 30 dakikada en yaratıcı tabağı kim çıkaracak yarışın.",
     category: "yaratici",
     completed: false,
     addedBy: "sistem",
@@ -179,7 +274,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-16",
     title: "Çocukluk Albümü & Anı Gecesi",
-    description: "Çocukluk fotoğraflarınızı sırayla açıp o günün en komik hikayesini anlatın.",
+    description:
+      "Çocukluk fotoğraflarınızı sırayla açıp o günün en komik hikayesini anlatın.",
     category: "romantik",
     completed: false,
     addedBy: "sistem",
@@ -187,7 +283,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-17",
     title: "Hava ile Kuruyan Kil Atölyesi",
-    description: "Evde bir paket kil alıp birbirinize anahtarlık, kupa altlığı veya kalp kase şekillendirin.",
+    description:
+      "Evde bir paket kil alıp birbirinize anahtarlık, kupa altlığı veya kalp kase şekillendirin.",
     category: "yaratici",
     completed: false,
     addedBy: "sistem",
@@ -195,7 +292,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-18",
     title: "Ortak Şarkı Listesi Oluşturma",
-    description: "Sadece ikinizin anılarını anlatan 15 şarkılık özel bir çalma listesi hazırlayın.",
+    description:
+      "Sadece ikinizin anılarını anlatan 15 şarkılık özel bir çalma listesi hazırlayın.",
     category: "romantik",
     completed: false,
     addedBy: "sistem",
@@ -203,7 +301,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-19",
     title: "Sabah Gün Doğumu Kahvesi",
-    description: "Hafta sonu normalden erken uyanıp kimse yokken sahilde veya balkonda ilk kahveyi için.",
+    description:
+      "Hafta sonu normalden erken uyanıp kimse yokken sahilde veya balkonda ilk kahveyi için.",
     category: "disarida",
     completed: false,
     addedBy: "sistem",
@@ -211,7 +310,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-20",
     title: "Sahil Boyu Bisiklet Turu",
-    description: "İki bisiklet kiralayıp mola vererek dondurma yiyerek uzun bir rota sürün.",
+    description:
+      "İki bisiklet kiralayıp mola vererek dondurma yiyerek uzun bir rota sürün.",
     category: "disarida",
     completed: false,
     addedBy: "sistem",
@@ -219,7 +319,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-21",
     title: "İki Kişilik Kitap Kulübü",
-    description: "İnce bir romanı veya aynı hikayeyi okuyup kahve eşliğinde en sevdiğiniz cümleleri tartışın.",
+    description:
+      "İnce bir romanı veya aynı hikayeyi okuyup kahve eşliğinde en sevdiğiniz cümleleri tartışın.",
     category: "yaratici",
     completed: false,
     addedBy: "sistem",
@@ -227,7 +328,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-22",
     title: "İlk Buluşmayı Yeniden Canlandırma",
-    description: "İlk konuştuğunuz veya buluştuğunuz konsepti bugüne uyarlayıp minik bir rol yapma gecesi yapın.",
+    description:
+      "İlk konuştuğunuz veya buluştuğunuz konsepti bugüne uyarlayıp minik bir rol yapma gecesi yapın.",
     category: "romantik",
     completed: false,
     addedBy: "sistem",
@@ -235,7 +337,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-23",
     title: "Yeni Bir Dilde 10 Tatlı Cümle",
-    description: "İtalyanca veya İspanyolca 10 romantik ve günlük ifade öğrenip akşam boyunca kullanın.",
+    description:
+      "İtalyanca veya İspanyolca 10 romantik ve günlük ifade öğrenip akşam boyunca kullanın.",
     category: "yaratici",
     completed: false,
     addedBy: "sistem",
@@ -243,7 +346,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-24",
     title: "Yağmurlu Gün Yürüyüşü",
-    description: "Tek şemsiye altında yürüyüp eve dönünce sıcak çikolata veya salep için.",
+    description:
+      "Tek şemsiye altında yürüyüp eve dönünce sıcak çikolata veya salep için.",
     category: "romantik",
     completed: false,
     addedBy: "sistem",
@@ -251,7 +355,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-25",
     title: "Gece Geç Saat Tost/Çorba Kaçamağı",
-    description: "Gece yarısından sonra giyinip sadece birer sıcak çorba veya kaşarlı tost yemeye çıkın.",
+    description:
+      "Gece yarısından sonra giyinip sadece birer sıcak çorba veya kaşarlı tost yemeye çıkın.",
     category: "disarida",
     completed: false,
     addedBy: "sistem",
@@ -259,7 +364,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-26",
     title: "Ortak Hayal Panosu (Vision Board)",
-    description: "Gelecek 2 yılda görmek istediğiniz yerleri ve hedefleri tek bir dijital veya kağıt panoda toplayın.",
+    description:
+      "Gelecek 2 yılda görmek istediğiniz yerleri ve hedefleri tek bir dijital veya kağıt panoda toplayın.",
     category: "yaratici",
     completed: false,
     addedBy: "sistem",
@@ -267,7 +373,8 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-27",
     title: "Patili Dostları Besleme Yürüyüşü",
-    description: "Yanınıza mama alıp mahallenin veya parkın kedilerine/köpeklerine birlikte ikram verin.",
+    description:
+      "Yanınıza mama alıp mahallenin veya parkın kedilerine/köpeklerine birlikte ikram verin.",
     category: "disarida",
     completed: false,
     addedBy: "sistem",
@@ -275,130 +382,37 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-28",
     title: "Telefonsuz 3 Saat Kutu Oyunu",
-    description: "Bildirimleri kapatın; Uno, Tabu, Jenga veya kağıt oyunlarıyla 3 turluk kupa yapın.",
+    description:
+      "Bildirimleri kapatın; Uno, Tabu, Jenga veya kağıt oyunlarıyla 3 turluk kupa yapın.",
     category: "evde",
     completed: false,
     addedBy: "sistem",
   },
 ];
 
-function currentMonthKey(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  return `${y}-${m}`;
-}
-
 export function createInitialAppState(): CoupleAppState {
   const baseTs = 1765500000000;
-  const monthKey = currentMonthKey();
-  const todayIso = new Date().toISOString().slice(0, 10);
 
   return {
     version: APP_STATE_VERSION,
-    relationshipStartDate: "2025-06-14",
+    personalDatesVersion: PERSONAL_DATES_VERSION,
+    relationshipStartDate: PERSONAL_RELATIONSHIP_START_DATE,
     partnerStatuses: {
-      adil: {
-        mood: "ozledim",
-        message: "Akşam film seçelim mi?",
-        updatedAt: baseTs,
-      },
-      sevgi: {
-        mood: "mutlu",
-        message: "Listeye yeni tatlı mekanı ekledim!",
-        updatedAt: baseTs,
-      },
+      adil: { mood: "sakin", message: "", updatedAt: baseTs },
+      sevgi: { mood: "sakin", message: "", updatedAt: baseTs },
     },
-    movies: [
-      {
-        id: "mov-1",
-        title: "Before Sunrise",
-        mediaType: "film",
-        genre: "Romantik / Dram",
-        status: "watchlist",
-        addedBy: "sevgi",
-        note: "Viyana sokaklarında sabaha kadar yürüyüş hissi",
-        ratings: {},
-        updatedAt: baseTs,
-      },
-      {
-        id: "mov-2",
-        title: "About Time",
-        mediaType: "film",
-        genre: "Romantik / Fantastik",
-        status: "watched",
-        addedBy: "adil",
-        note: "Her anın kıymetini hatırlatan sıcacık film",
-        ratings: { adil: 5, sevgi: 5 },
-        watchedAt: todayIso,
-        updatedAt: baseTs,
-      },
-      {
-        id: "mov-3",
-        title: "Your Name (Kimi no Na wa)",
-        mediaType: "anime",
-        genre: "Animasyon / Romantik",
-        status: "watchlist",
-        addedBy: "adil",
-        note: "Görselleri ve müzikleri için battaniye altı seçimi",
-        ratings: {},
-        updatedAt: baseTs,
-      },
-    ],
-    savingEntries: [
-      {
-        id: "sav-1",
-        amount: 1500,
-        monthKey,
-        addedBy: "adil",
-        note: "Tatil kumbarasına ilk adım",
-        goalId: "goal-1",
-        createdAt: todayIso,
-        updatedAt: baseTs,
-      },
-      {
-        id: "sav-2",
-        amount: 1250,
-        monthKey,
-        addedBy: "sevgi",
-        note: "Kahve bütçesinden artanlar",
-        goalId: "goal-1",
-        createdAt: todayIso,
-        updatedAt: baseTs,
-      },
-    ],
-    savingGoals: [
-      {
-        id: "goal-1",
-        title: "Yaz Tatili Kaçamağı",
-        targetAmount: 25000,
-        icon: "compass",
-        accent: "#315EF5",
-        updatedAt: baseTs,
-      },
-      {
-        id: "goal-2",
-        title: "Ortak Polaroid & Anı Kutusu",
-        targetAmount: 4500,
-        icon: "camera",
-        accent: "#FF765C",
-        updatedAt: baseTs,
-      },
-    ],
-    monthlyTargets: {
-      [monthKey]: {
-        monthKey,
-        amount: DEFAULT_MONTHLY_TARGET,
-        updatedAt: baseTs,
-      },
-    },
+    movies: [],
+    savingEntries: [],
+    savingGoals: [],
+    monthlyTargets: {},
     challenges: [
       {
         id: "chl-1",
         title: "İlk Günaydın Mesajı",
-        description: "Sabah uyandığında karşı tarafa ilk günaydını atan +1 puan alır.",
+        description:
+          "Sabah uyandığında karşı tarafa ilk günaydını atan +1 puan alır.",
         icon: "sun",
-        scores: { adil: 4, sevgi: 5 },
+        scores: { adil: 0, sevgi: 0 },
         targetScore: 15,
         createdBy: "sevgi",
         updatedAt: baseTs,
@@ -408,7 +422,7 @@ export function createInitialAppState(): CoupleAppState {
         title: "Su İçme Hatırlatma Düellosu",
         description: "Günlük su hedefini tamamlayıp kanıtlayan puanı kapar.",
         icon: "spark",
-        scores: { adil: 3, sevgi: 3 },
+        scores: { adil: 0, sevgi: 0 },
         targetScore: 10,
         createdBy: "adil",
         updatedAt: baseTs,
@@ -418,7 +432,7 @@ export function createInitialAppState(): CoupleAppState {
         title: "Online Kelime / Bilmece Turu",
         description: "Gün içindeki mini oyunlarda kazanan skoru yazar.",
         icon: "trophy",
-        scores: { adil: 2, sevgi: 1 },
+        scores: { adil: 0, sevgi: 0 },
         targetScore: 10,
         createdBy: "adil",
         updatedAt: baseTs,
@@ -427,111 +441,17 @@ export function createInitialAppState(): CoupleAppState {
     reflexRecords: {},
     quizRounds: [],
     bonusPoints: { adil: 0, sevgi: 0 },
-    places: [
-      {
-        id: "plc-1",
-        name: "Kapadokya Balon Vadisi",
-        city: "Nevşehir",
-        category: "tatil",
-        visited: false,
-        addedBy: "sevgi",
-        note: "Gün doğumunda kahve ve balon manzarası",
-        updatedAt: baseTs,
-      },
-      {
-        id: "plc-2",
-        name: "Moda Sahil & Gün Batımı",
-        city: "İstanbul",
-        category: "manzara",
-        visited: false,
-        addedBy: "adil",
-        note: "Termos kahve + dondurma yürüyüşü",
-        updatedAt: baseTs,
-      },
-      {
-        id: "plc-3",
-        name: "Şirince Taş Sokaklar",
-        city: "İzmir",
-        category: "kafe",
-        visited: false,
-        addedBy: "sevgi",
-        note: "Kumda kahve ve manzaralı kahvaltı",
-        updatedAt: baseTs,
-      },
-    ],
-    foods: [
-      {
-        id: "fod-1",
-        name: "San Sebastian Cheesecake",
-        placeName: "Butik Pastane Keşfi",
-        category: "tatli",
-        tried: false,
-        addedBy: "sevgi",
-        ratings: {},
-        note: "Belçika çikolata soslu olanından!",
-        updatedAt: baseTs,
-      },
-      {
-        id: "fod-2",
-        name: "Odun Ateşinde Napoliten Pizza",
-        placeName: "Mahalle Pizzacısı",
-        category: "aksam",
-        tried: false,
-        addedBy: "adil",
-        ratings: {},
-        note: "Bir Margarita bir Trüflü paylaşmalı",
-        updatedAt: baseTs,
-      },
-      {
-        id: "fod-3",
-        name: "Ev Yapımı Tiramisu Gecesi",
-        placeName: "Bizim Mutfak",
-        category: "evde",
-        tried: false,
-        addedBy: "adil",
-        ratings: {},
-        note: "Cumartesi akşamı birlikte yapacağız",
-        updatedAt: baseTs,
-      },
-    ],
+    places: [],
+    foods: [],
     activities: DEFAULT_ACTIVITIES.map((item) => ({
       ...item,
       updatedAt: baseTs,
     })),
-    specialDates: [
-      {
-        id: "spd-1",
-        title: "Bizim Yıldönümümüz",
-        date: "2025-06-14",
-        repeatYearly: true,
-        icon: "heart",
-        updatedAt: baseTs,
-      },
-      {
-        id: "spd-2",
-        title: "Sevgililer Günü Planı",
-        date: "2027-02-14",
-        repeatYearly: true,
-        icon: "gift",
-        updatedAt: baseTs,
-      },
-    ],
-    loveNotes: [
-      {
-        id: "not-1",
-        author: "adil",
-        text: "İkimizin ortak dünyasına hoş geldin Sevgi, her hayalimizi buraya ekleyelim.",
-        createdAt: todayIso,
-        updatedAt: baseTs,
-      },
-      {
-        id: "not-2",
-        author: "sevgi",
-        text: "Bu ay kumbara hedefimizi geçip kendimize tatlı ısmarlayalım!",
-        createdAt: todayIso,
-        updatedAt: baseTs,
-      },
-    ],
+    specialDates: PERSONAL_SPECIAL_DATES.map((item) => ({
+      ...item,
+      updatedAt: baseTs,
+    })),
+    loveNotes: [],
     lastModifiedAt: baseTs,
   };
 }

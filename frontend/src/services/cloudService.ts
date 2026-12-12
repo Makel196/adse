@@ -1,0 +1,675 @@
+import {
+  createClient,
+  type SupabaseClient,
+  type User,
+} from "@supabase/supabase-js";
+import type { CoupleAppState, PartnerId } from "@shared/types";
+import { parseAppStateBackup } from "@/utils/validateBackup";
+import {
+  createCloudEpoch,
+  newPresenceInstanceId,
+  type CloudEpochTicket,
+} from "@/utils/cloudEpoch";
+import {
+  normalizeInviteToken,
+  parseCloudRoom,
+  roomPresence,
+  syncWithRevision,
+  type CloudRoom,
+  type CloudUser,
+  type CloudPresence,
+  type CloudConnection,
+} from "@/utils/cloudProtocol";
+export type {
+  CloudRoom,
+  CloudUser,
+  CloudPresence,
+  PartnerPresence,
+  CloudMember,
+} from "@/utils/cloudProtocol";
+
+export interface CloudConfig {
+  url: string;
+  publishableKey: string;
+}
+const CONFIG_KEY = "adse_cloud_config_v1";
+let client: SupabaseClient | null = null;
+let clientConfig: CloudConfig | null = null;
+let cachedRoom: CloudRoom | null = null;
+let cachedRoomOwner: CloudEpochTicket | null = null;
+const identityEpoch = createCloudEpoch();
+let internalAuthCleanup: (() => void) | null = null;
+let authActionId = 0;
+let activeAuth: {
+  id: number;
+  kind: "signin" | "signup" | "signout";
+  email?: string;
+} | null = null;
+let defaultPresenceInstance: string | null = null;
+interface CloudRequest {
+  client: SupabaseClient;
+  owner: CloudEpochTicket;
+}
+function clearRoomCache() {
+  cachedRoom = null;
+  cachedRoomOwner = null;
+}
+function staleRequest(): Error {
+  return new Error("Hesap veya bağlantı değişti. Ortak alanı yeniden aç.");
+}
+function assertRequest(request: CloudRequest) {
+  if (client !== request.client || !identityEpoch.current(request.owner))
+    throw staleRequest();
+}
+function cacheRoom(request: CloudRequest, room: CloudRoom | null) {
+  assertRequest(request);
+  cachedRoom = room;
+  cachedRoomOwner = { ...request.owner };
+  return room;
+}
+async function cloudRequest(): Promise<CloudRequest> {
+  const requestClient = requireClient();
+  const user = await getCloudUser();
+  if (!user || client !== requestClient) throw staleRequest();
+  const owner = identityEpoch.capture();
+  if (owner.userId !== user.id) throw staleRequest();
+  return { client: requestClient, owner };
+}
+function beginAuth(kind: "signin" | "signup" | "signout", email?: string) {
+  const requestClient = requireClient();
+  const id = ++authActionId;
+  activeAuth = { id, kind, email: email?.trim().toLowerCase() };
+  identityEpoch.invalidate();
+  clearRoomCache();
+  return { client: requestClient, id };
+}
+function assertAuth(action: { client: SupabaseClient; id: number }) {
+  if (client !== action.client || authActionId !== action.id)
+    throw staleRequest();
+}
+
+const presenceCleanups = new Set<() => void>();
+
+function browserStorage(): Storage | null {
+  try {
+    return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+function normalizeConfig(config: CloudConfig): CloudConfig {
+  const url = new URL(config.url.trim());
+  if (
+    (url.protocol !== "https:" &&
+      !(
+        url.protocol === "http:" &&
+        ["localhost", "127.0.0.1"].includes(url.hostname)
+      )) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    url.pathname !== "/"
+  ) {
+    throw new Error("Geçerli bir Supabase proje adresi gir.");
+  }
+  const publishableKey = config.publishableKey.trim();
+  if (publishableKey.startsWith("sb_secret_") || publishableKey.length < 20) {
+    throw new Error("Yalnızca projenin publishable anahtarını kullan.");
+  }
+  if (publishableKey.startsWith("eyJ")) {
+    try {
+      const claims = JSON.parse(
+        atob(
+          publishableKey.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"),
+        ),
+      );
+      if (claims.role !== "anon") throw new Error();
+    } catch {
+      throw new Error(
+        "Yönetici anahtarları uygulamada kullanılamaz. Publishable anahtarını seç.",
+      );
+    }
+  } else if (!publishableKey.startsWith("sb_publishable_")) {
+    throw new Error("Yalnızca projenin publishable anahtarını kullan.");
+  }
+  return { url: url.origin, publishableKey };
+}
+export function getConfiguredCloud(): CloudConfig | null {
+  if (clientConfig) return { ...clientConfig };
+  try {
+    const raw = browserStorage()?.getItem(CONFIG_KEY);
+    if (!raw) return null;
+    return normalizeConfig(JSON.parse(raw) as CloudConfig);
+  } catch {
+    return null;
+  }
+}
+export function configureCloud(config: CloudConfig): CloudConfig {
+  const normalized = normalizeConfig(config);
+  if (
+    clientConfig?.url !== normalized.url ||
+    clientConfig.publishableKey !== normalized.publishableKey
+  ) {
+    for (const cleanup of [...presenceCleanups]) cleanup();
+    if (client) void client.removeAllChannels();
+    internalAuthCleanup?.();
+    internalAuthCleanup = null;
+    identityEpoch.invalidate();
+    identityEpoch.observe(null);
+    authActionId += 1;
+    activeAuth = null;
+    client = null;
+    clearRoomCache();
+  }
+  clientConfig = normalized;
+  try {
+    browserStorage()?.setItem(CONFIG_KEY, JSON.stringify(normalized));
+  } catch {
+    /* Current session still works. */
+  }
+  return { ...normalized };
+}
+function requireClient(): SupabaseClient {
+  const config = getConfiguredCloud();
+  if (!config) throw new Error("Önce ortak alan bağlantısını tamamla.");
+  if (!client) {
+    clientConfig = config;
+    client = createClient(config.url, config.publishableKey, {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: true,
+        flowType: "pkce",
+        storageKey: `adse-cloud-auth-${new URL(config.url).hostname}`,
+      },
+      realtime: { params: { eventsPerSecond: 5 } },
+    });
+    const created = client;
+    const { data } = created.auth.onAuthStateChange((event, session) => {
+      if (client !== created) return;
+      const nextId = session?.user.id ?? null;
+      if (activeAuth && (event === "SIGNED_IN" || event === "SIGNED_OUT")) {
+        const expected =
+          activeAuth.kind === "signout"
+            ? nextId === null
+            : !!nextId &&
+              session?.user.email?.toLowerCase() === activeAuth.email;
+        if (!expected) {
+          authActionId += 1;
+          activeAuth = null;
+        }
+      }
+      if (identityEpoch.observe(nextId) || event === "SIGNED_OUT") {
+        if (event === "SIGNED_OUT") identityEpoch.invalidate();
+        clearRoomCache();
+      }
+    });
+    internalAuthCleanup = () => data.subscription.unsubscribe();
+  }
+  return client;
+}
+function userInfo(user: User | null): CloudUser | null {
+  return user ? { id: user.id, email: user.email ?? null } : null;
+}
+function cloudError(
+  error: { message?: string; code?: string } | null | undefined,
+): Error {
+  const code = error?.code;
+  if (code === "invalid_credentials")
+    return new Error("E-posta veya şifre eşleşmedi.");
+  if (code === "email_not_confirmed")
+    return new Error(
+      "Gelen kutundaki bağlantıdan e-postanı doğrula, sonra yeniden giriş yap.",
+    );
+  if (code === "user_already_exists")
+    return new Error("Bu e-posta zaten kayıtlı. Giriş yapmayı dene.");
+  if (
+    code === "over_email_send_rate_limit" ||
+    code === "over_request_rate_limit"
+  )
+    return new Error("Çok hızlı denedik. Biraz bekleyip tekrar dene.");
+  if (code === "PGRST202" || code === "42P01")
+    return new Error(
+      "Ortak alan henüz hazırlanmamış. Supabase kurulumunu tamamla.",
+    );
+  if (code === "42501")
+    return new Error(error?.message || "Bu ortak alana erişimin yok.");
+  return new Error(
+    error?.message ||
+      "Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.",
+  );
+}
+function assertCredentials(
+  email: string,
+  password: string,
+  signingUp: boolean,
+) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+    throw new Error("Geçerli bir e-posta adresi gir.");
+  if (!password || (signingUp && password.length < 8))
+    throw new Error("En az 8 karakterli bir şifre seç.");
+}
+export async function getCloudUser(): Promise<CloudUser | null> {
+  if (!getConfiguredCloud()) return null;
+  const requestClient = requireClient();
+  const before = identityEpoch.capture();
+  const { data, error } = await requestClient.auth.getSession();
+  if (client !== requestClient) throw staleRequest();
+  const nextId = data.session?.user.id ?? null;
+  const after = identityEpoch.capture();
+  if (before.generation !== after.generation && nextId !== after.userId)
+    throw staleRequest();
+  if (error) throw cloudError(error);
+  if (identityEpoch.observe(nextId)) clearRoomCache();
+  return userInfo(data.session?.user ?? null);
+}
+export function subscribeCloudAuth(
+  listener: (user: CloudUser | null) => void,
+): () => void {
+  if (!getConfiguredCloud()) return () => {};
+  const requestClient = requireClient();
+  let active = true;
+  const { data } = requestClient.auth.onAuthStateChange((_event, session) => {
+    const next = userInfo(session?.user ?? null);
+    const owner = identityEpoch.capture();
+    queueMicrotask(() => {
+      if (active && client === requestClient && identityEpoch.current(owner))
+        listener(next);
+    });
+  });
+  return () => {
+    active = false;
+    data.subscription.unsubscribe();
+  };
+}
+export async function signInCloud(
+  email: string,
+  password: string,
+): Promise<CloudUser> {
+  assertCredentials(email, password, false);
+  const action = beginAuth("signin", email);
+  try {
+    const { data, error } = await action.client.auth.signInWithPassword({
+      email: email.trim(),
+      password,
+    });
+    assertAuth(action);
+    if (error) throw cloudError(error);
+    const user = userInfo(data.user);
+    if (!user) throw new Error("Hesabına giriş yapılamadı.");
+    if (identityEpoch.observe(user.id)) clearRoomCache();
+    return user;
+  } finally {
+    if (activeAuth?.id === action.id) activeAuth = null;
+  }
+}
+export async function signUpCloud(
+  email: string,
+  password: string,
+): Promise<{ user: CloudUser | null; confirmationRequired: boolean }> {
+  assertCredentials(email, password, true);
+  const action = beginAuth("signup", email);
+  const redirect =
+    typeof window === "undefined"
+      ? undefined
+      : window.location.origin + window.location.pathname;
+  try {
+    const { data, error } = await action.client.auth.signUp({
+      email: email.trim(),
+      password,
+      options: { emailRedirectTo: redirect },
+    });
+    assertAuth(action);
+    if (error) throw cloudError(error);
+    return { user: userInfo(data.user), confirmationRequired: !data.session };
+  } finally {
+    if (activeAuth?.id === action.id) activeAuth = null;
+  }
+}
+export async function signOutCloud(): Promise<void> {
+  for (const cleanup of [...presenceCleanups]) cleanup();
+  const action = beginAuth("signout");
+  try {
+    const { error } = await action.client.auth.signOut({ scope: "local" });
+    assertAuth(action);
+    if (error) throw cloudError(error);
+    identityEpoch.observe(null);
+    clearRoomCache();
+  } finally {
+    if (activeAuth?.id === action.id) activeAuth = null;
+  }
+}
+export async function getMyRoom(): Promise<CloudRoom | null> {
+  if (!(await getCloudUser())) return null;
+  const request = await cloudRequest();
+  const { data, error } = await request.client.rpc("adse_my_room");
+  assertRequest(request);
+  if (error) throw cloudError(error);
+  return cacheRoom(request, data ? parseCloudRoom(data) : null);
+}
+export async function createCloudRoom(
+  partner: PartnerId,
+  state: CoupleAppState,
+): Promise<{ room: CloudRoom; inviteToken: string }> {
+  const payload = parseAppStateBackup(JSON.stringify(state));
+  const request = await cloudRequest();
+  const { data, error } = await request.client.rpc("adse_create_room", {
+    p_partner: partner,
+    p_payload: payload,
+  });
+  assertRequest(request);
+  if (error) throw cloudError(error);
+  if (!data || typeof data.inviteToken !== "string")
+    throw new Error("Ortak alan oluşturulamadı.");
+  const room = parseCloudRoom(data.room);
+  const inviteToken = normalizeInviteToken(data.inviteToken);
+  cacheRoom(request, room);
+  return { room, inviteToken };
+}
+export async function rotateCloudInvite(): Promise<string> {
+  const request = await cloudRequest();
+  const { data, error } = await request.client.rpc("adse_rotate_invite");
+  assertRequest(request);
+  if (error) throw cloudError(error);
+  return normalizeInviteToken(data as string);
+}
+export async function joinCloudRoom(inviteToken: string): Promise<CloudRoom> {
+  const request = await cloudRequest();
+  const { data, error } = await request.client.rpc("adse_join_room", {
+    p_invite_token: normalizeInviteToken(inviteToken),
+  });
+  assertRequest(request);
+  if (error) throw cloudError(error);
+  return cacheRoom(request, parseCloudRoom(data))!;
+}
+export async function syncCloudState(
+  state: CoupleAppState,
+  getCurrent: () => CoupleAppState = () => state,
+): Promise<CoupleAppState> {
+  const request = await cloudRequest();
+  const supabase = request.client;
+  const room =
+    cachedRoomOwner && identityEpoch.current(cachedRoomOwner)
+      ? cachedRoom
+      : await getMyRoom();
+  assertRequest(request);
+  if (!room)
+    throw new Error("Önce ortak alanını oluştur veya davet bağlantısını aç.");
+  const roomId = room.id;
+  const checkAccount = async () => {
+    assertRequest(request);
+  };
+  return syncWithRevision(
+    getCurrent,
+    async () => {
+      await checkAccount();
+      const { data, error } = await supabase.rpc("adse_read_state", {
+        p_room: roomId,
+      });
+      assertRequest(request);
+      if (error) throw cloudError(error);
+      if (!data || !Number.isSafeInteger(data.revision) || data.revision < 0)
+        throw new Error("Ortak planlar okunamadı.");
+      return {
+        payload: parseAppStateBackup(JSON.stringify(data.payload)),
+        revision: data.revision as number,
+      };
+    },
+    async (payload, revision) => {
+      await checkAccount();
+      const { data, error } = await supabase.rpc("adse_write_state", {
+        p_room: roomId,
+        p_expected_revision: revision,
+        p_payload: payload,
+      });
+      assertRequest(request);
+      if (error) throw cloudError(error);
+      if (
+        !data ||
+        typeof data.applied !== "boolean" ||
+        !Number.isSafeInteger(data.revision)
+      )
+        throw new Error("Planlar kaydedilemedi.");
+      if (cachedRoom?.id === roomId)
+        cachedRoom = { ...cachedRoom, revision: data.revision };
+      return {
+        applied: data.applied as boolean,
+        revision: data.revision as number,
+      };
+    },
+  );
+}
+async function touchPresence(
+  request: CloudRequest,
+  roomId: string,
+  active: boolean,
+  instanceId: string,
+): Promise<CloudRoom> {
+  assertRequest(request);
+  const { data, error } = await request.client.rpc("adse_touch_presence", {
+    p_room: roomId,
+    p_active: active,
+    p_instance: instanceId,
+  });
+  assertRequest(request);
+  if (error) throw cloudError(error);
+  return cacheRoom(request, parseCloudRoom(data))!;
+}
+export async function recordLastSeen(
+  roomId?: string,
+  active = true,
+  instanceId?: string,
+): Promise<CloudRoom> {
+  const request = await cloudRequest();
+  const id =
+    roomId ??
+    (cachedRoomOwner && identityEpoch.current(cachedRoomOwner)
+      ? cachedRoom?.id
+      : null);
+  if (!id) throw new Error("Ortak alan bulunamadı.");
+  defaultPresenceInstance ??= newPresenceInstanceId();
+  return touchPresence(
+    request,
+    id,
+    active,
+    instanceId ?? defaultPresenceInstance,
+  );
+}
+
+/** The heartbeat is server-authenticated; private realtime is only a refresh hint. */
+export function subscribeRoomPresence(
+  room: CloudRoom,
+  onPresence: (presence: CloudPresence) => void,
+  onRemoteChange: () => void,
+): () => void {
+  const supabase = requireClient();
+  const request: CloudRequest = {
+    client: supabase,
+    owner: identityEpoch.capture(),
+  };
+  const instanceId = newPresenceInstanceId();
+  const current = () =>
+    client === request.client && identityEpoch.current(request.owner);
+  let alive = true;
+  let connected = false;
+  let connection: CloudConnection = "connecting";
+  let snapshot = room;
+  let sampledServerMs = Date.parse(room.serverNow);
+  let sampleAt = performance.now();
+  let pendingHeartbeat = false;
+  let requestedActivity = true;
+  let refreshing = false;
+  let nextRefresh = false;
+  const hidden = () =>
+    typeof document !== "undefined" && document.visibilityState !== "visible";
+  const emit = () => {
+    if (alive && current())
+      onPresence(
+        roomPresence(
+          snapshot,
+          connection,
+          sampledServerMs + (performance.now() - sampleAt),
+        ),
+      );
+  };
+  const accept = (next: CloudRoom) => {
+    snapshot = next;
+    sampledServerMs = Date.parse(next.serverNow);
+    sampleAt = performance.now();
+    emit();
+  };
+  const refresh = async () => {
+    if (!alive || !current() || hidden()) return;
+    if (refreshing) {
+      nextRefresh = true;
+      return;
+    }
+    refreshing = true;
+    try {
+      const next = await getMyRoom();
+      if (alive && current() && next?.id === room.id) accept(next);
+    } catch {
+      if (alive) {
+        connection = "error";
+        emit();
+      }
+    } finally {
+      refreshing = false;
+      if (alive && nextRefresh) {
+        nextRefresh = false;
+        void refresh();
+      }
+    }
+  };
+  const heartbeat = async (active: boolean) => {
+    requestedActivity = active;
+    if (
+      !alive ||
+      !current() ||
+      pendingHeartbeat ||
+      (active && (!connected || hidden()))
+    )
+      return;
+    pendingHeartbeat = true;
+    try {
+      const next = await touchPresence(request, room.id, active, instanceId);
+      if (alive) {
+        connection = active && connected && !hidden() ? "connected" : "offline";
+        accept(next);
+      }
+    } catch {
+      if (alive) {
+        connection = "error";
+        emit();
+      }
+    } finally {
+      pendingHeartbeat = false;
+      if (alive && requestedActivity !== active)
+        void heartbeat(requestedActivity);
+    }
+  };
+  emit();
+  const channel = supabase
+    .channel(`room:${room.id}`, { config: { private: true } })
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "adse_members",
+        filter: `room_id=eq.${room.id}`,
+      },
+      () => {
+        void refresh();
+      },
+    )
+    .on(
+      "postgres_changes",
+      {
+        event: "UPDATE",
+        schema: "public",
+        table: "adse_states",
+        filter: `room_id=eq.${room.id}`,
+      },
+      () => {
+        if (alive && current() && !hidden()) onRemoteChange();
+      },
+    )
+    .on("presence", { event: "sync" }, () => {
+      void refresh();
+    })
+    .subscribe((status) => {
+      if (!alive) return;
+      if (status === "SUBSCRIBED") {
+        connected = true;
+        connection = hidden() ? "offline" : "connecting";
+        emit();
+        void heartbeat(!hidden());
+      } else if (
+        status === "CHANNEL_ERROR" ||
+        status === "TIMED_OUT" ||
+        status === "CLOSED"
+      ) {
+        connected = false;
+        connection = "error";
+        emit();
+      }
+    });
+  const visibility = () => {
+    if (!alive) return;
+    if (hidden()) {
+      connection = "offline";
+      emit();
+      void heartbeat(false);
+    } else {
+      connection = "connecting";
+      emit();
+      void heartbeat(true);
+      void refresh();
+    }
+  };
+  const offline = () => {
+    connected = false;
+    connection = "offline";
+    emit();
+  };
+  const online = () => {
+    connection = "connecting";
+    emit();
+    void refresh();
+  };
+  const leaving = () => {
+    void heartbeat(false);
+  };
+  if (typeof document !== "undefined")
+    document.addEventListener("visibilitychange", visibility);
+  if (typeof window !== "undefined") {
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", online);
+    window.addEventListener("pagehide", leaving);
+  }
+  const heartbeatTimer = setInterval(() => {
+    void heartbeat(true);
+  }, 15000);
+  const expiryTimer = setInterval(emit, 3000);
+  const cleanup = () => {
+    if (!alive) return;
+    alive = false;
+    presenceCleanups.delete(cleanup);
+    clearInterval(heartbeatTimer);
+    clearInterval(expiryTimer);
+    if (typeof document !== "undefined")
+      document.removeEventListener("visibilitychange", visibility);
+    if (typeof window !== "undefined") {
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", online);
+      window.removeEventListener("pagehide", leaving);
+    }
+    // Best effort; a crash/lost network expires on the server in at most 45 seconds.
+    void touchPresence(request, room.id, false, instanceId).catch(() => {});
+    void supabase.removeChannel(channel);
+  };
+  presenceCleanups.add(cleanup);
+  return cleanup;
+}

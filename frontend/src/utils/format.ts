@@ -29,8 +29,7 @@ const MONTHS_SHORT_TR = [
 ];
 
 export function formatCurrencyTRY(amount: number): string {
-  const rounded = Math.round(amount);
-  return `${new Intl.NumberFormat("tr-TR").format(rounded)} ₺`;
+  return `${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(amount)} ₺`;
 }
 
 export function getCurrentMonthKey(date = new Date()): string {

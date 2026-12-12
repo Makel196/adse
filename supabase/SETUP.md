@@ -1,0 +1,14 @@
+# ADSE özel ortak alan kurulumu
+
+1. Supabase Dashboard içinde ADSE için ayrı bir proje oluşturun. Mevcut başka bir uygulamanın veritabanını kullanmayın.
+2. SQL Editor içinde `schema.sql` dosyasını çalıştırın. İlk kurulum için `schema.sql` her iki migration dosyasını da içerir. Mevcut ilk sürüm kurulumu için yalnızca `migrations/202612120002_device_presence.sql` güncellemesini çalıştırın. Eski `couple_rooms` verileri silinmez, anonim erişimleri kapatılır.
+3. Authentication → Providers → Email bölümünde e-posta/şifre girişini etkin bırakın. E-posta doğrulaması açıksa her kişi kendi gelen kutusundaki bağlantıyı doğrulayıp sonra giriş yapmalıdır. Authentication → URL Configuration içinde Site URL ve izinli Redirect URL alanlarına ADSE'nin HTTPS yayın adresini, depo alt yoluyla birlikte ekleyin.
+4. Realtime için `adse_members` ve `adse_states` tabloları `supabase_realtime` yayınına SQL ile eklenir. SQL Editor rolünüzün bunu değiştirme izni olduğundan emin olun. İsteğe bağlı Realtime Settings içinde public kanal erişimini kapatabilirsiniz; uygulama `room:<uuid>` özel kanalını kullanır.
+5. Projenin Connect bölümünden **Project URL** ve **publishable key** alın. Uygulama kurulumu veya yayın ortamı bunları kullanır. `sb_secret_`, `service_role`, veritabanı şifresi veya yönetici erişim anahtarı uygulamaya eklenmez.
+6. Her kişi kendi e-postası ve şifresiyle hesap açar. İlk kişi profilini seçip ortak alanı oluşturur, davet bağlantısını yalnızca sevgilisiyle paylaşır. Davet diğer profili otomatik atar; hesaplar arayüzden birbirinin rolüne geçemez. Davet bir kez kullanılabilir ve 7 gün geçerlidir. Tek üye varken yeniden davet oluşturulursa eski davet geçersiz olur.
+
+İzinleri sınamak için temiz geliştirme projesinde `verify-access.sql` dosyasını SQL Editor içinde çalıştırabilirsiniz. Test üç geçici Auth kullanıcısı oluşturur; üye/üye olmayan kişi erişimini, üçüncü kişinin reddini, rol değiştirmenin engellenmesini ve çakışan belge sürümünü doğrular. En son `rollback` ile tüm test kullanıcıları ve verileri geri alınır. Başarısız bir SQL editör oturumunda da `rollback;` çalıştırıp işlemi kapatın.
+
+Çevrimiçi durumu, istemcinin bildirdiği serbest metinden çıkarılmaz. Her uygulama sekmesi/cihazı ayrı bir kimlikle, hesabına bağlı sunucu saatli yaşam sinyali yazar. Bir sekmenin kapanması diğer açık cihazın çevrimiçi durumunu kapatmaz. Uygulama görünürken 15 saniyede bir yenilenir; uygulamadan ayrılırken kapatılmaya çalışılır. Ani bağlantı kesilmesinde kayıt en çok 45 saniyede geçersiz olur. Bağlantı doğrulanmadan arayüz çevrimiçi göstermez. Doğru çalışan kilitli telefon bildirimleri bu değişikliğin parçası değildir.
+
+Ortak belge yazımları sürüm karşılaştırmasıyla yapılır; başka telefon önce yazarsa yeni belge okunur ve tekrar birleştirilir. Aynı kayıt içindeki alanlar hâlâ mevcut uygulamanın zaman damgalı birleştirme davranışını kullanır. Değişmeyen belge yeniden yazılmadığından Realtime güncelleme döngüsü oluşmaz.

@@ -65,11 +65,19 @@ export function GamesScreen() {
       notify("Yarışma adını yazın.", "danger");
       return;
     }
+    const target = Number(targetScore);
+    if (!Number.isSafeInteger(target) || target < 1 || target > 1000000) {
+      notify(
+        "Hedef puanı 1 ile 1.000.000 arasında bir tam sayı olmalı.",
+        "danger",
+      );
+      return;
+    }
     addChallenge({
       title,
       description: desc || "İlk hedef skora ulaşan kazanır!",
       icon: "trophy",
-      targetScore: Number(targetScore) || 10,
+      targetScore: target,
     });
     setTitle("");
     setDesc("");
@@ -80,9 +88,9 @@ export function GamesScreen() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <ScreenHeading
-        eyebrow="ADİL VS SEVGİ"
-        title="Tatlı Yarışlar"
-        subtitle="Günlük mini meydan okumalar, refleks düellosu ve çift quizi ile puan toplayın."
+        eyebrow="KAZANAN HEP İKİMİZİZ"
+        title="Tatlı bir rekabet"
+        subtitle="Biraz oyun, biraz kahkaha, bolca biz."
         icon="trophy"
         iconBg={colors.goldSoft}
       />
@@ -90,40 +98,82 @@ export function GamesScreen() {
       {/* Canlı Liderlik Kartı */}
       <Squircle
         radius={radii.card}
-        background={colors.ink}
-        style={{ padding: 18, color: colors.white }}
+        background={colors.lavenderSoft}
+        style={{ padding: 22, color: colors.ink }}
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <Icon name="crown" size={22} />
-              <span style={{ fontSize: 15, fontWeight: 800, color: colors.mint }}>
+              <span
+                style={{ fontSize: 17, fontWeight: 800, color: colors.ink }}
+              >
                 {leader}
               </span>
             </div>
-            <span style={{ fontSize: 11, fontWeight: 600, color: colors.onDarkMuted }}>
-              Genel Skor Tablosu
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                color: colors.textSecondary,
+              }}
+            >
+              Puanlarımız
             </span>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 10 }}>
-            <Squircle radius={radii.md} background="rgba(49,94,245,0.28)" style={{ padding: 12, textAlign: "center" }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#BFD0FF" }}>ADİL</div>
-              <div style={{ fontSize: 28, fontWeight: 800 }}>{totalScores.adil}</div>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "1fr auto 1fr",
+              alignItems: "center",
+              gap: 10,
+            }}
+          >
+            <Squircle
+              radius={radii.control}
+              background={colors.surface}
+              style={{ padding: 18, textAlign: "center" }}
+            >
+              <Badge partner="adil" />
+              <div style={{ fontSize: 38, fontWeight: 800, marginTop: 8 }}>
+                {totalScores.adil}
+              </div>
+              <span style={{ fontSize: 12, color: colors.textSecondary }}>
+                tatlı puan
+              </span>
             </Squircle>
 
-            <span style={{ fontSize: 13, fontWeight: 800, color: colors.onDarkMuted }}>VS</span>
+            <Icon name="heart" size={22} />
 
-            <Squircle radius={radii.md} background="rgba(244,107,138,0.28)" style={{ padding: 12, textAlign: "center" }}>
-              <div style={{ fontSize: 11, fontWeight: 700, color: "#FFC7D5" }}>SEVGİ</div>
-              <div style={{ fontSize: 28, fontWeight: 800 }}>{totalScores.sevgi}</div>
+            <Squircle
+              radius={radii.control}
+              background={colors.surface}
+              style={{ padding: 18, textAlign: "center" }}
+            >
+              <Badge partner="sevgi" />
+              <div style={{ fontSize: 38, fontWeight: 800, marginTop: 8 }}>
+                {totalScores.sevgi}
+              </div>
+              <span style={{ fontSize: 12, color: colors.textSecondary }}>
+                tatlı puan
+              </span>
             </Squircle>
           </div>
         </div>
       </Squircle>
 
       {/* Alt Sekmeler */}
-      <div style={{ display: "flex", gap: 8, overflowX: "auto" }} className="no-scrollbar">
+      <div
+        style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 2 }}
+        className="no-scrollbar"
+      >
         <Pill
           label="Yarışmalar"
           icon="trophy"
@@ -137,7 +187,7 @@ export function GamesScreen() {
           onClick={() => setSubTab("reflex")}
         />
         <Pill
-          label="Çift Quiz"
+          label="Beni tanıyor musun?"
           icon="spark"
           selected={subTab === "quiz"}
           onClick={() => setSubTab("quiz")}
@@ -152,16 +202,21 @@ export function GamesScreen() {
 
       {subTab === "challenges" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <Button variant="primary" fullWidth icon="plus" onClick={() => setAddOpen(true)}>
-            Yeni Mini Yarışma Ekle
+          <Button
+            variant="primary"
+            fullWidth
+            icon="plus"
+            onClick={() => setAddOpen(true)}
+          >
+            Birbirimize meydan okuyalım
           </Button>
 
           {activeChallenges.length === 0 ? (
             <EmptyState
               icon="trophy"
-              title="Aktif yarışma yok"
-              description="İlk tatlı rekabetinizi oluşturun; örneğin kitap bitirme veya yürüyüş adımı!"
-              actionLabel="Yarışma Başlat"
+              title="İlk meydan okuma kimden?"
+              description="Bu hafta kim daha çok kitap okuyacak? Ya da kim önce 5 yürüyüş yapacak? Kuralları siz koyun."
+              actionLabel="İlk yarışımızı başlat"
               onAction={() => setAddOpen(true)}
             />
           ) : (
@@ -170,29 +225,78 @@ export function GamesScreen() {
               const sevgiWon = ch.scores.sevgi >= ch.targetScore;
               return (
                 <Surface key={ch.id} radius={radii.card} padding={16}>
-                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
-                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <Badge label={`Hedef: ${ch.targetScore}`} background={colors.goldSoft} color={colors.ink} />
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 12,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "flex-start",
+                        gap: 10,
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: "flex",
+                          flexDirection: "column",
+                          gap: 4,
+                        }}
+                      >
+                        <div
+                          style={{
+                            display: "flex",
+                            alignItems: "center",
+                            gap: 6,
+                          }}
+                        >
+                          <Badge
+                            label={`Hedef: ${ch.targetScore}`}
+                            background={colors.goldSoft}
+                            color={colors.ink}
+                          />
                           {(adilWon || sevgiWon) && (
                             <Badge
-                              label={adilWon ? "Adil Kazandı!" : "Sevgi Kazandı!"}
+                              label={
+                                adilWon && sevgiWon
+                                  ? "İkiniz de hedefe ulaştınız!"
+                                  : adilWon
+                                    ? "Adil hedefe ulaştı!"
+                                    : "Sevgi hedefe ulaştı!"
+                              }
                               background={colors.mint}
                               color={colors.green}
                             />
                           )}
                         </div>
-                        <h3 style={{ margin: "2px 0 0", fontSize: 16, fontWeight: 800, color: colors.ink }}>
+                        <h3
+                          style={{
+                            margin: "2px 0 0",
+                            fontSize: 16,
+                            fontWeight: 800,
+                            color: colors.ink,
+                          }}
+                        >
                           {ch.title}
                         </h3>
-                        <span style={{ fontSize: 12, color: colors.textSecondary }}>
+                        <span
+                          style={{
+                            fontSize: 13,
+                            lineHeight: 1.5,
+                            color: colors.textSecondary,
+                          }}
+                        >
                           {ch.description}
                         </span>
                       </div>
 
                       <button
                         type="button"
+                        className="icon-button"
                         aria-label="Yarışmayı sil"
                         onClick={() => deleteChallenge(ch.id)}
                       >
@@ -200,7 +304,13 @@ export function GamesScreen() {
                       </button>
                     </div>
 
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                    <div
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns: "1fr 1fr",
+                        gap: 8,
+                      }}
+                    >
                       {(["adil", "sevgi"] as const).map((partner) => {
                         const score = ch.scores[partner];
                         const isAdil = partner === "adil";
@@ -208,13 +318,33 @@ export function GamesScreen() {
                           <Squircle
                             key={partner}
                             radius={radii.md}
-                            background={isAdil ? colors.primarySoft : colors.roseSoft}
+                            background={
+                              isAdil ? colors.lavenderSoft : colors.roseSoft
+                            }
                             style={{ padding: 10 }}
                           >
-                            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                            <div
+                              style={{
+                                display: "flex",
+                                flexDirection: "column",
+                                gap: 8,
+                              }}
+                            >
+                              <div
+                                style={{
+                                  display: "flex",
+                                  justifyContent: "space-between",
+                                  alignItems: "center",
+                                }}
+                              >
                                 <Badge partner={partner} />
-                                <span style={{ fontSize: 18, fontWeight: 800, color: colors.ink }}>
+                                <span
+                                  style={{
+                                    fontSize: 18,
+                                    fontWeight: 800,
+                                    color: colors.ink,
+                                  }}
+                                >
                                   {score}
                                 </span>
                               </div>
@@ -227,19 +357,42 @@ export function GamesScreen() {
                               <div style={{ display: "flex", gap: 6 }}>
                                 <Squircle
                                   as="button"
-                                  onClick={() => incrementChallengeScore(ch.id, partner, -1)}
+                                  onClick={() =>
+                                    incrementChallengeScore(ch.id, partner, -1)
+                                  }
                                   radius={radii.xs}
                                   background={colors.surface}
-                                  style={{ flex: 1, padding: "6px 0", fontSize: 13, fontWeight: 800 }}
+                                  aria-label={`${partner === "adil" ? "Adil" : "Sevgi"} puanını bir azalt`}
+                                  disabled={score <= 0}
+                                  style={{
+                                    flex: 1,
+                                    minHeight: 44,
+                                    padding: "8px 0",
+                                    fontSize: 14,
+                                    fontWeight: 800,
+                                    opacity: score <= 0 ? 0.4 : 1,
+                                  }}
                                 >
                                   -1
                                 </Squircle>
                                 <Squircle
                                   as="button"
-                                  onClick={() => incrementChallengeScore(ch.id, partner, 1)}
+                                  onClick={() =>
+                                    incrementChallengeScore(ch.id, partner, 1)
+                                  }
                                   radius={radii.xs}
-                                  background={isAdil ? colors.primary : colors.rose}
-                                  style={{ flex: 2, padding: "6px 0", fontSize: 13, fontWeight: 800, color: colors.white }}
+                                  background={
+                                    isAdil ? colors.lavender : colors.rose
+                                  }
+                                  aria-label={`${partner === "adil" ? "Adil" : "Sevgi"} puanını bir artır`}
+                                  style={{
+                                    flex: 2,
+                                    minHeight: 44,
+                                    padding: "8px 0",
+                                    fontSize: 13,
+                                    fontWeight: 800,
+                                    color: colors.white,
+                                  }}
                                 >
                                   +1 Puan
                                 </Squircle>
@@ -275,7 +428,7 @@ export function GamesScreen() {
       >
         <Input
           label="Yarışma Başlığı"
-          placeholder="Örn: Haftalık 10.000 Adım"
+          placeholder="Örn: Bu hafta 5 yürüyüş"
           value={title}
           onChange={setTitle}
         />
@@ -287,12 +440,17 @@ export function GamesScreen() {
         />
         <Input
           variant="number"
-          label="Kazanan Hedef Puan"
+          label="Hedef puan"
           placeholder="10"
           value={targetScore}
           onChange={setTargetScore}
         />
-        <Button variant="primary" fullWidth icon="check" onClick={handleAddChallenge}>
+        <Button
+          variant="primary"
+          fullWidth
+          icon="check"
+          onClick={handleAddChallenge}
+        >
           Yarışmayı Başlat
         </Button>
       </BottomSheet>

@@ -17,15 +17,18 @@ import type {
   PlaceCategory,
   QuizRound,
 } from "@shared/types";
-import {
-  APP_STATE_VERSION,
-  createInitialAppState,
-} from "@shared/constants";
+import { APP_STATE_VERSION, createInitialAppState } from "@shared/constants";
 import type { TabId } from "@/constants/navigation";
 import { createId } from "@/utils/id";
-import { mergeAppState } from "@/utils/mergeState";
+import { parseAppStateBackup } from "@/utils/validateBackup";
+import {
+  mergeAppState,
+  restoreAppState,
+  updateRelationshipDate,
+} from "@/utils/mergeState";
 import {
   createSharedGist,
+  createSyncQueue,
   decodeInvitePayload,
   isSyncConfigured,
   loadStoredPartner,
@@ -38,6 +41,15 @@ import {
   type SyncConfig,
 } from "@/services";
 import { useAppUpdates } from "@/hooks/useAppUpdates";
+import { useCloudAccount } from "@/hooks/useCloudAccount";
+import { syncCloudState } from "@/services/cloudService";
+import { playSound, type SoundCue } from "@/services/soundService";
+import {
+  cloudOwner,
+  cloudScopeKey,
+  stateForCloudScope,
+  type CloudStateScope,
+} from "@/utils/cloudStateScope";
 
 export type SyncStatus = "local" | "syncing" | "synced" | "error";
 
@@ -61,7 +73,7 @@ interface AppContextValue {
   setActivePartner: (partner: PartnerId) => void;
   setActiveTab: (tab: TabId) => void;
   setSyncSheetOpen: (open: boolean) => void;
-  notify: (text: string, tone?: ToastMessage["tone"]) => void;
+  notify: (text: string, tone?: ToastMessage["tone"], sound?: SoundCue) => void;
   updateRelationshipStartDate: (isoDate: string) => void;
   updateMood: (mood: MoodType, message: string) => void;
   sendMissYouPing: () => void;
@@ -95,7 +107,11 @@ interface AppContextValue {
     icon: string;
     targetScore: number;
   }) => void;
-  incrementChallengeScore: (id: string, partner: PartnerId, delta: number) => void;
+  incrementChallengeScore: (
+    id: string,
+    partner: PartnerId,
+    delta: number,
+  ) => void;
   deleteChallenge: (id: string) => void;
   recordReflexScore: (ms: number) => boolean;
   addBonusPoints: (partner: PartnerId, points: number) => void;
@@ -148,19 +164,24 @@ interface AppContextValue {
 export const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const cloud = useCloudAccount();
+  const cloudRef = useRef(cloud);
+  cloudRef.current = cloud;
+  const scopeRef = useRef<CloudStateScope | null>(null);
+  const scopeGeneration = useRef(0);
   const [state, setState] = useState<CoupleAppState>(() => {
-    const stored = loadStoredState();
-    if (!stored) return createInitialAppState();
-    return mergeAppState(createInitialAppState(), stored);
+    return restoreAppState(createInitialAppState(), loadStoredState());
   });
 
-  const [activePartner, setActivePartnerState] = useState<PartnerId | null>(() =>
-    loadStoredPartner(),
+  const [activePartner, setActivePartnerState] = useState<PartnerId | null>(
+    () => loadStoredPartner(),
   );
   const [activeTab, setActiveTab] = useState<TabId>("home");
-  const [syncConfig, setSyncConfig] = useState<SyncConfig>(() => loadSyncConfig());
+  const [syncConfig, setSyncConfig] = useState<SyncConfig>(() =>
+    loadSyncConfig(),
+  );
   const [syncStatus, setSyncStatus] = useState<SyncStatus>(() =>
-    isSyncConfigured(loadSyncConfig()) ? "synced" : "local",
+    isSyncConfigured(syncConfig) ? "syncing" : "local",
   );
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -169,14 +190,95 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const updates = useAppUpdates();
 
   const stateRef = useRef(state);
-  stateRef.current = state;
   const configRef = useRef(syncConfig);
-  configRef.current = syncConfig;
+  const syncQueueRef = useRef<ReturnType<typeof createSyncQueue> | null>(null);
+  if (!syncQueueRef.current) syncQueueRef.current = createSyncQueue();
   const syncTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
+  const saveCurrentState = useCallback((next: CoupleAppState) => {
+    const scope = scopeRef.current;
+    if (!scope) {
+      saveStoredState(next);
+      return;
+    }
+    try {
+      window.localStorage.setItem(cloudScopeKey(scope), JSON.stringify(next));
+    } catch {
+      /* Keep the in-memory state usable. */
+    }
+  }, []);
+
+  useEffect(() => {
+    if (cloud.loading) return;
+    const nextScope: CloudStateScope | null =
+      cloud.user && cloud.config
+        ? {
+            project: cloud.config.url,
+            userId: cloud.user.id,
+            roomId: cloud.room?.id ?? null,
+          }
+        : null;
+    const previousScope = scopeRef.current;
+    if (
+      (nextScope ? cloudScopeKey(nextScope) : "local") ===
+      (previousScope ? cloudScopeKey(previousScope) : "local")
+    ) {
+      saveCurrentState(stateRef.current);
+      return;
+    }
+    scopeGeneration.current += 1;
+    if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+    let scoped: CoupleAppState | null = null;
+    let claimedOwner: string | null = null;
+    try {
+      claimedOwner = window.localStorage.getItem("adse_local_state_owner_v1");
+      const raw = nextScope
+        ? window.localStorage.getItem(cloudScopeKey(nextScope))
+        : null;
+      if (raw) scoped = parseAppStateBackup(raw);
+    } catch {
+      /* Old raw data is retained; a valid backup can still be imported. */
+    }
+    const next = stateForCloudScope({
+      defaults: createInitialAppState(),
+      legacy: loadStoredState(),
+      scoped,
+      previous: stateRef.current,
+      previousScope,
+      nextScope,
+      claimedOwner,
+    });
+    scopeRef.current = nextScope;
+    if (nextScope && !claimedOwner) {
+      try {
+        window.localStorage.setItem(
+          "adse_local_state_owner_v1",
+          cloudOwner(nextScope),
+        );
+      } catch {
+        /* Storage may be unavailable. */
+      }
+    }
+    stateRef.current = next;
+    setState(next);
+    saveCurrentState(next);
+    setSyncStatus("local");
+    setSyncError(null);
+    setLastSyncedAt(null);
+  }, [
+    cloud.user?.id,
+    cloud.room?.id,
+    cloud.config?.url,
+    cloud.loading,
+    saveCurrentState,
+  ]);
+
   const notify = useCallback(
-    (text: string, tone: ToastMessage["tone"] = "info") => {
+    (text: string, tone: ToastMessage["tone"] = "info", sound?: SoundCue) => {
+      if (sound) playSound(sound);
+      else if (tone === "danger") playSound("error");
+      else if (tone === "success") playSound("success");
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
       setToast({ id: createId("toast"), text, tone });
       toastTimerRef.current = window.setTimeout(() => {
@@ -189,74 +291,124 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const runSync = useCallback(
     async (explicitConfig?: SyncConfig, showToast = false) => {
       const cfg = explicitConfig ?? configRef.current;
-      if (!isSyncConfigured(cfg)) {
-        setSyncStatus("local");
-        return;
-      }
-
-      setSyncStatus("syncing");
-      setSyncError(null);
-      try {
-        const result = await syncNow(stateRef.current, cfg);
-        setState(result.mergedState);
-        saveStoredState(result.mergedState);
-        setLastSyncedAt(result.syncedAt);
-        setSyncStatus("synced");
-        if (showToast) {
-          notify("Veriler başarıyla eşitlendi!", "success");
+      const expectedScope = scopeGeneration.current;
+      const expectedRoom = cloudRef.current.room?.id ?? null;
+      const expectedUser = cloudRef.current.user?.id ?? null;
+      await syncQueueRef.current!(async () => {
+        const account = cloudRef.current;
+        if (
+          expectedScope !== scopeGeneration.current ||
+          expectedRoom !== (account.room?.id ?? null) ||
+          expectedUser !== (account.user?.id ?? null)
+        )
+          return;
+        const authenticatedCloud = !!account.user && !!account.room;
+        if (
+          !authenticatedCloud &&
+          (account.configured || !isSyncConfigured(cfg))
+        ) {
+          setSyncStatus("local");
+          return;
         }
-      } catch (err) {
-        const message =
-          err instanceof Error ? err.message : "Eşitleme sırasında hata oluştu";
-        setSyncStatus("error");
-        setSyncError(message);
-        if (showToast) {
-          notify(message, "danger");
+        if (!authenticatedCloud && cfg !== configRef.current) return;
+        setSyncStatus("syncing");
+        setSyncError(null);
+        try {
+          const result = authenticatedCloud
+            ? {
+                mergedState: await syncCloudState(
+                  stateRef.current,
+                  () => stateRef.current,
+                ),
+                syncedAt: Date.now(),
+              }
+            : await syncNow(stateRef.current, cfg, () => stateRef.current);
+          if (
+            expectedScope !== scopeGeneration.current ||
+            expectedRoom !== (cloudRef.current.room?.id ?? null) ||
+            expectedUser !== (cloudRef.current.user?.id ?? null) ||
+            (!authenticatedCloud && cfg !== configRef.current)
+          )
+            return;
+          const mergedState = mergeAppState(
+            stateRef.current,
+            result.mergedState,
+          );
+          stateRef.current = mergedState;
+          setState(mergedState);
+          saveCurrentState(mergedState);
+          setLastSyncedAt(result.syncedAt);
+          setSyncStatus("synced");
+          if (showToast) notify("Planlarımız güncellendi.", "success");
+        } catch (err) {
+          if (
+            expectedScope !== scopeGeneration.current ||
+            expectedRoom !== (cloudRef.current.room?.id ?? null) ||
+            expectedUser !== (cloudRef.current.user?.id ?? null)
+          )
+            return;
+          const message =
+            err instanceof Error
+              ? err.message
+              : "Planlar şu an güncellenemedi.";
+          setSyncStatus("error");
+          setSyncError(message);
+          if (showToast) notify(message, "danger");
         }
-      }
+      });
     },
-    [notify],
+    [notify, saveCurrentState],
   );
 
   const mutateState = useCallback(
     (updater: (prev: CoupleAppState) => CoupleAppState) => {
-      setState((prev) => {
-        const now = Date.now();
-        const next = updater(prev);
-        const stamped: CoupleAppState = {
-          ...next,
-          version: APP_STATE_VERSION,
-          lastModifiedAt: Math.max(now, prev.lastModifiedAt + 1),
-        };
-        saveStoredState(stamped);
+      const prev = stateRef.current;
+      const next = updater(prev);
+      const stamped: CoupleAppState = {
+        ...next,
+        version: APP_STATE_VERSION,
+        lastModifiedAt: Math.max(Date.now(), prev.lastModifiedAt + 1),
+      };
+      stateRef.current = stamped;
+      setState(stamped);
+      saveCurrentState(stamped);
 
-        if (isSyncConfigured(configRef.current)) {
-          if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
-          syncTimerRef.current = window.setTimeout(() => {
-            void runSync();
-          }, 800);
-        }
-        return stamped;
-      });
+      if (
+        (cloudRef.current.user && cloudRef.current.room) ||
+        (!cloudRef.current.configured && isSyncConfigured(configRef.current))
+      ) {
+        if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = window.setTimeout(() => void runSync(), 800);
+      }
     },
-    [runSync],
+    [runSync, saveCurrentState],
   );
 
   // URL hash ile gelen ortak oda davetini otomatik uygula
   useEffect(() => {
+    if (cloudRef.current.configured) return;
     const invite = decodeInvitePayload(window.location.hash);
     if (!invite) return;
     const nextConfig: SyncConfig = { ...loadSyncConfig(), ...invite };
+    configRef.current = nextConfig;
     setSyncConfig(nextConfig);
     saveSyncConfig(nextConfig);
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + window.location.search,
+    );
     notify("Ortak eşleşme bağlantısı yüklendi!", "success");
-    void runSync(nextConfig, false);
   }, [notify, runSync]);
 
   // Periyodik ve odak değişimi senkronizasyonu
   useEffect(() => {
-    if (!isSyncConfigured(syncConfig)) return;
+    if (cloud.loading) return;
+    if (
+      !(cloud.user && cloud.room) &&
+      (cloud.configured || !isSyncConfigured(syncConfig))
+    )
+      return;
     void runSync(syncConfig, false);
 
     const intervalId = window.setInterval(() => {
@@ -276,19 +428,55 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [syncConfig, runSync]);
+  }, [
+    syncConfig,
+    runSync,
+    cloud.user?.id,
+    cloud.room?.id,
+    cloud.loading,
+    cloud.configured,
+  ]);
+
+  useEffect(() => {
+    if (cloud.remoteChange && cloud.user && cloud.room && !cloud.loading)
+      void runSync();
+  }, [
+    cloud.remoteChange,
+    cloud.user?.id,
+    cloud.room?.id,
+    cloud.loading,
+    runSync,
+  ]);
+
+  useEffect(() => {
+    if (!cloud.room) return;
+    setActivePartnerState(cloud.room.partner);
+    saveStoredPartner(cloud.room.partner);
+  }, [cloud.room?.id, cloud.room?.partner]);
 
   const setActivePartner = useCallback((partner: PartnerId) => {
-    setActivePartnerState(partner);
-    saveStoredPartner(partner);
+    const selected = cloudRef.current.room?.partner ?? partner;
+    setActivePartnerState(selected);
+    saveStoredPartner(selected);
+    playSound("welcome");
   }, []);
 
-  const currentPartner: PartnerId = activePartner ?? "adil";
+  const currentPartner: PartnerId =
+    cloud.room?.partner ?? activePartner ?? "adil";
 
   const updateRelationshipStartDate = useCallback(
     (isoDate: string) => {
-      mutateState((prev) => ({ ...prev, relationshipStartDate: isoDate }));
-      notify("Başlangıç tarihi güncellendi.", "success");
+      try {
+        mutateState((prev) => updateRelationshipDate(prev, isoDate));
+        notify("Başlangıç tarihi güncellendi.", "success");
+      } catch (error) {
+        notify(
+          error instanceof Error
+            ? error.message
+            : "Geçerli bir başlangıç tarihi seç.",
+          "danger",
+        );
+      }
     },
     [mutateState, notify],
   );
@@ -307,7 +495,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           },
         },
       }));
-      notify("Ruh halin güncellendi!", "success");
+      notify("Ruh halin güncellendi!", "success", "heart");
     },
     [currentPartner, mutateState, notify],
   );
@@ -326,7 +514,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         },
       },
     }));
-    notify(`${otherName}'ye özlem sinyali gönderildi!`, "success");
+    notify(
+      cloudRef.current.room ||
+        (!cloudRef.current.configured && isSyncConfigured(configRef.current))
+        ? "Özlemin ortak alana ekleniyor. 💗"
+        : "Özlemin bu telefona kaydedildi. 💗",
+      "success",
+      "heart",
+    );
   }, [currentPartner, mutateState, notify]);
 
   const addMovie = useCallback(
@@ -420,14 +615,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       note: string;
       goalId?: string;
     }) => {
-      if (!Number.isFinite(input.amount) || input.amount <= 0) return;
+      if (!Number.isFinite(input.amount) || input.amount < 0.01) return;
       const now = Date.now();
       mutateState((prev) => ({
         ...prev,
         savingEntries: [
           {
             id: createId("sav"),
-            amount: Math.round(input.amount),
+            amount: Math.round(input.amount * 100) / 100,
             monthKey: input.monthKey,
             addedBy: currentPartner,
             note: input.note.trim() || "Ortak birikim",
@@ -438,7 +633,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ...prev.savingEntries,
         ],
       }));
-      notify("Kumbaraya eklendi!", "success");
+      notify("Kumbaraya eklendi!", "success", "saving");
     },
     [currentPartner, mutateState, notify],
   );
@@ -459,7 +654,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const setMonthlyTarget = useCallback(
     (monthKey: string, amount: number) => {
-      if (!Number.isFinite(amount) || amount <= 0) return;
+      if (!Number.isFinite(amount) || amount < 0.01) return;
       const now = Date.now();
       mutateState((prev) => ({
         ...prev,
@@ -467,7 +662,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ...prev.monthlyTargets,
           [monthKey]: {
             monthKey,
-            amount: Math.round(amount),
+            amount: Math.round(amount * 100) / 100,
             updatedAt: now,
           },
         },
@@ -492,7 +687,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           {
             id: createId("goal"),
             title: input.title.trim(),
-            targetAmount: Math.max(100, Math.round(input.targetAmount)),
+            targetAmount: Math.max(
+              100,
+              Math.round(input.targetAmount * 100) / 100,
+            ),
             icon: input.icon,
             accent: input.accent,
             updatedAt: now,
@@ -600,7 +798,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             [currentPartner]: (prev.bonusPoints[currentPartner] ?? 0) + 3,
           },
         }));
-        notify(`Yeni kişisel rekor: ${ms} ms! (+3 puan)`, "success");
+        notify(
+          `Yeni kişisel rekor: ${ms} ms! (+3 puan)`,
+          "success",
+          "celebrate",
+        );
       }
       return isNewRecord;
     },
@@ -669,8 +871,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }));
 
       notify(
-        isCorrect ? "Doğru bildin! +5 puan kazandın!" : "Bu sefer tutmadı, sürpriz cevap açıldı!",
+        isCorrect
+          ? "Doğru bildin! +5 puan kazandın!"
+          : "Bu sefer tutmadı, sürpriz cevap açıldı!",
         isCorrect ? "success" : "info",
+        isCorrect ? "celebrate" : "turn",
       );
       return isCorrect;
     },
@@ -926,7 +1131,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           ...prev.loveNotes,
         ],
       }));
-      notify("Not bırakıldı! 💗", "success");
+      notify("Not bırakıldı! 💗", "success", "note");
     },
     [currentPartner, mutateState, notify],
   );
@@ -946,8 +1151,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const updateSyncConfig = useCallback(
     async (next: SyncConfig) => {
+      configRef.current = next;
       setSyncConfig(next);
       saveSyncConfig(next);
+      setLastSyncedAt(null);
       if (isSyncConfigured(next)) {
         await runSync(next, true);
       } else {
@@ -970,10 +1177,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           githubToken: token.trim(),
           githubGistId: gistId,
         };
+        configRef.current = next;
         setSyncConfig(next);
         saveSyncConfig(next);
-        setSyncStatus("synced");
-        setLastSyncedAt(Date.now());
+        setLastSyncedAt(null);
+        await runSync(next);
         notify("Gizli ortak GitHub Gist odası oluşturuldu!", "success");
         return gistId;
       } catch (err) {
@@ -985,7 +1193,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         return null;
       }
     },
-    [notify],
+    [notify, runSync],
   );
 
   const triggerSync = useCallback(
@@ -998,16 +1206,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const importStateJson = useCallback(
     (jsonText: string): boolean => {
       try {
-        const parsed = JSON.parse(jsonText) as CoupleAppState;
-        if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.movies)) {
-          notify("Geçersiz yedek formatı.", "danger");
-          return false;
-        }
+        const parsed = parseAppStateBackup(jsonText);
         mutateState((prev) => mergeAppState(prev, parsed));
         notify("Yedek veriler mevcut verilerle birleştirildi!", "success");
         return true;
-      } catch {
-        notify("JSON okunamadı.", "danger");
+      } catch (error) {
+        notify(
+          error instanceof Error ? error.message : "Yedek okunamadı.",
+          "danger",
+        );
         return false;
       }
     },
@@ -1021,7 +1228,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AppContextValue>(
     () => ({
       state,
-      activePartner,
+      activePartner: cloud.room?.partner ?? activePartner,
       activeTab,
       syncConfig,
       syncStatus,
@@ -1076,6 +1283,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [
       state,
       activePartner,
+      cloud.room?.partner,
       activeTab,
       syncConfig,
       syncStatus,

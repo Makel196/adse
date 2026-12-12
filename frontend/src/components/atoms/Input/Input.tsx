@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Squircle } from "@/components/atoms/Squircle";
 import { colors, radii } from "@/constants/theme";
 import type { InputProps } from "./Input.types";
@@ -23,6 +23,7 @@ export function Input({
   autoFocus,
 }: InputProps) {
   const [focused, setFocused] = useState(false);
+  const fieldId = useId();
 
   const borderColor = error
     ? colors.danger
@@ -34,6 +35,7 @@ export function Input({
     <div style={{ display: "flex", flexDirection: "column", gap: 6, width: "100%" }}>
       {label && (
         <label
+          htmlFor={fieldId}
           style={{
             fontSize: 13,
             fontWeight: 700,
@@ -65,6 +67,8 @@ export function Input({
 
         {multiline ? (
           <textarea
+            id={fieldId}
+            aria-invalid={!!error}
             value={value}
             rows={rows}
             maxLength={maxLength}
@@ -79,7 +83,7 @@ export function Input({
               outline: "none",
               background: "transparent",
               color: colors.ink,
-              fontSize: 14,
+              fontSize: 16,
               fontWeight: 500,
               lineHeight: 1.5,
               resize: "none",
@@ -87,6 +91,8 @@ export function Input({
           />
         ) : (
           <input
+            id={fieldId}
+            aria-invalid={!!error}
             type={variant}
             value={value}
             maxLength={maxLength}
@@ -103,7 +109,7 @@ export function Input({
               outline: "none",
               background: "transparent",
               color: colors.ink,
-              fontSize: 14,
+              fontSize: 16,
               fontWeight: 500,
               colorScheme: "light",
             }}

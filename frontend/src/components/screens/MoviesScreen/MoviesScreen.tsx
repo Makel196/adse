@@ -15,24 +15,24 @@ import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 
 type MovieFilter = MovieStatus | "all";
-
 const MEDIA_LABELS: Record<MovieMediaType, string> = {
   film: "Film",
   dizi: "Dizi",
   anime: "Anime",
   belgesel: "Belgesel",
 };
-
 const STATUS_LABELS: Record<MovieStatus, string> = {
   watchlist: "İzlenecek",
   watching: "İzleniyor",
   watched: "İzlendi",
 };
+const COVER_COLORS = [
+  colors.lavenderSoft,
+  colors.coralSoft,
+  colors.mintSoft,
+  colors.goldSoft,
+];
 
-/**
- * İzlenecek filmler/diziler ekranı: ekleme, rastgele seçme, durum geçişi ve çift puanlaması.
- * Path: src/components/screens/MoviesScreen/MoviesScreen.tsx
- */
 export function MoviesScreen() {
   const {
     state,
@@ -43,35 +43,35 @@ export function MoviesScreen() {
     deleteMovie,
     notify,
   } = useAppStore();
-
   const me = activePartner ?? "adil";
   const [filter, setFilter] = useState<MovieFilter>("watchlist");
+  const [search, setSearch] = useState("");
   const [addOpen, setAddOpen] = useState(false);
   const [pickedMovie, setPickedMovie] = useState<MovieItem | null>(null);
-
   const [title, setTitle] = useState("");
   const [mediaType, setMediaType] = useState<MovieMediaType>("film");
   const [genre, setGenre] = useState("");
   const [note, setNote] = useState("");
-
   const activeMovies = useMemo(
     () => state.movies.filter((m) => !m.deleted),
     [state.movies],
   );
-
-  const filtered = useMemo(() => {
-    if (filter === "all") return activeMovies;
-    return activeMovies.filter((m) => m.status === filter);
-  }, [activeMovies, filter]);
+  const filtered = activeMovies.filter(
+    (m) =>
+      (filter === "all" || m.status === filter) &&
+      `${m.title} ${m.genre}`
+        .toLocaleLowerCase("tr-TR")
+        .includes(search.trim().toLocaleLowerCase("tr-TR")),
+  );
 
   function handleRandomPick() {
     const pool = activeMovies.filter((m) => m.status !== "watched");
-    if (pool.length === 0) {
-      notify("İzlenecek film kalmadı, yeni film ekleyin!");
+    if (!pool.length) {
+      notify("Önce izlemek istediğiniz bir film ekleyin.");
+      setAddOpen(true);
       return;
     }
-    const chosen = pool[Math.floor(Math.random() * pool.length)];
-    setPickedMovie(chosen);
+    setPickedMovie(pool[Math.floor(Math.random() * pool.length)]);
   }
 
   function handleCreate() {
@@ -84,190 +84,335 @@ export function MoviesScreen() {
     setGenre("");
     setNote("");
     setMediaType("film");
+    setFilter("watchlist");
+    setSearch("");
     setAddOpen(false);
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       <ScreenHeading
-        eyebrow="SİNEMA GECESİ"
-        title="İzleyeceklerimiz"
-        subtitle="Ortak film listenizi oluşturun, rastgele seçin ve birlikte puanlayın."
+        eyebrow="AYNI FİLM, İKİ EKRAN"
+        title="Bizim sinemamız"
+        subtitle="Bir sonraki film gecemiz burada başlıyor."
         icon="film"
-        iconBg={colors.primarySoft}
+        iconBg={colors.lavenderSoft}
       />
 
-      <div style={{ display: "flex", gap: 8 }}>
+      <Surface background={colors.lavenderSoft} padding={22}>
+        <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 800,
+                color: colors.textSecondary,
+              }}
+            >
+              İKİ KİŞİLİK BİLETİMİZ
+            </span>
+            <h2
+              style={{
+                margin: "8px 0",
+                fontSize: 24,
+                lineHeight: 1.2,
+                letterSpacing: "-.8px",
+              }}
+            >
+              Sen, ben ve
+              <br />
+              güzel bir film.
+            </h2>
+            <p
+              style={{
+                margin: "0 0 14px",
+                fontSize: 13,
+                lineHeight: 1.5,
+                color: colors.textSecondary,
+              }}
+            >
+              {activeMovies.filter((m) => m.status === "watched").length} yapım
+              birlikte izlendi.
+            </p>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon="dice"
+              onClick={handleRandomPick}
+              style={{ background: colors.surface }}
+            >
+              Bu akşam ne izlesek?
+            </Button>
+          </div>
+          <div
+            aria-hidden="true"
+            style={{
+              transform: "rotate(10deg)",
+              width: 76,
+              height: 96,
+              flexShrink: 0,
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 10,
+              borderRadius: 24,
+              background: colors.surface,
+            }}
+          >
+            <Icon name="film" size={44} />
+            <Icon name="heart" size={19} />
+          </div>
+        </div>
+      </Surface>
+
+      <div
+        style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: "center",
+          gap: 12,
+        }}
+      >
+        <h2 style={{ margin: 0, fontSize: 19, letterSpacing: "-.5px" }}>
+          Film rafımız{" "}
+          <span style={{ fontSize: 13, color: colors.textSecondary }}>
+            ({activeMovies.length})
+          </span>
+        </h2>
         <Button
           variant="primary"
-          size="md"
+          size="sm"
           icon="plus"
-          fullWidth
           onClick={() => setAddOpen(true)}
         >
-          Film / Dizi Ekle
-        </Button>
-        <Button
-          variant="secondary"
-          size="md"
-          icon="dice"
-          onClick={handleRandomPick}
-        >
-          Seç
+          Yeni ekle
         </Button>
       </div>
-
-      <div style={{ display: "flex", gap: 8, overflowX: "auto" }} className="no-scrollbar">
-        <Pill
-          label={`İzlenecek (${activeMovies.filter((m) => m.status === "watchlist").length})`}
-          selected={filter === "watchlist"}
-          onClick={() => setFilter("watchlist")}
+      {activeMovies.length > 3 && (
+        <Input
+          variant="search"
+          label="Film rafında ara"
+          placeholder="Film adı veya türü..."
+          value={search}
+          onChange={setSearch}
         />
-        <Pill
-          label={`İzleniyor (${activeMovies.filter((m) => m.status === "watching").length})`}
-          selected={filter === "watching"}
-          onClick={() => setFilter("watching")}
-        />
-        <Pill
-          label={`İzlendi (${activeMovies.filter((m) => m.status === "watched").length})`}
-          selected={filter === "watched"}
-          onClick={() => setFilter("watched")}
-        />
-        <Pill
-          label="Tümü"
-          selected={filter === "all"}
-          onClick={() => setFilter("all")}
-        />
+      )}
+      <div
+        style={{ display: "flex", gap: 8, overflowX: "auto" }}
+        className="no-scrollbar"
+      >
+        {(["watchlist", "watching", "watched", "all"] as const).map(
+          (status) => (
+            <Pill
+              key={status}
+              label={
+                status === "all"
+                  ? "Tümü"
+                  : `${STATUS_LABELS[status]} · ${activeMovies.filter((m) => m.status === status).length}`
+              }
+              selected={filter === status}
+              onClick={() => setFilter(status)}
+            />
+          ),
+        )}
       </div>
 
       {filtered.length === 0 ? (
         <EmptyState
           icon="film"
-          title="Bu listede henüz kayıt yok"
-          description="Bir sonraki film gecesi için aklınıza gelen ilk filmi ekleyin."
-          actionLabel="Film Ekle"
-          onAction={() => setAddOpen(true)}
+          title={
+            search
+              ? "Bu isimde bir film bulamadık"
+              : "Bu rafta ilk filmi sen seç"
+          }
+          description={
+            search
+              ? "Başka bir isimle aramayı deneyin."
+              : "Aklınızdaki filmi ekleyin; sonra birlikte izleyip kendi yıldızlarınızı verin."
+          }
+          actionLabel={search ? "Aramayı temizle" : "İlk filmimizi ekle"}
+          onAction={search ? () => setSearch("") : () => setAddOpen(true)}
         />
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          {filtered.map((movie) => {
-            const adilRate = movie.ratings.adil ?? 0;
-            const sevgiRate = movie.ratings.sevgi ?? 0;
-            const myRate = movie.ratings[me] ?? 0;
-
-            return (
-              <Surface key={movie.id} radius={radii.card} padding={16}>
-                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 10 }}>
-                    <div style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1 }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-                        <Badge
-                          label={MEDIA_LABELS[movie.mediaType]}
-                          background={colors.primarySoft}
-                          color={colors.primary}
-                        />
-                        <Badge partner={movie.addedBy} />
-                        <Badge
-                          label={STATUS_LABELS[movie.status]}
-                          background={
-                            movie.status === "watched"
-                              ? colors.mintSoft
-                              : movie.status === "watching"
-                                ? colors.goldSoft
-                                : colors.surfaceAlt
-                          }
-                          color={colors.ink}
-                        />
-                      </div>
-
-                      <h3 style={{ margin: "4px 0 0", fontSize: 17, fontWeight: 800, color: colors.ink }}>
-                        {movie.title}
-                      </h3>
-                      <span style={{ fontSize: 12, fontWeight: 600, color: colors.textSecondary }}>
-                        {movie.genre}
-                      </span>
-                    </div>
-
-                    <button
-                      type="button"
-                      aria-label="Filmi sil"
-                      onClick={() => deleteMovie(movie.id)}
-                      style={{ padding: 6 }}
-                    >
-                      <Icon name="trash" size={18} />
-                    </button>
-                  </div>
-
-                  {movie.note && (
-                    <p style={{ margin: 0, fontSize: 12, lineHeight: 1.45, color: colors.textSecondary }}>
-                      {movie.note}
-                    </p>
-                  )}
-
-                  {/* İkili Puanlama */}
-                  <Squircle radius={radii.md} background={colors.surfaceAlt} style={{ padding: "10px 12px" }}>
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
-                        <span style={{ fontSize: 11, fontWeight: 700, color: colors.ink, marginRight: 4 }}>
-                          {PARTNERS[me].name} puanın:
-                        </span>
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <button
-                            key={star}
-                            type="button"
-                            onClick={() => rateMovie(movie.id, star)}
-                            aria-label={`${star} yıldız ver`}
-                            style={{ padding: 2 }}
-                          >
-                            <Icon name="star" size={18} muted={star > myRate} />
-                          </button>
-                        ))}
-                      </div>
-
-                      <span style={{ fontSize: 11, fontWeight: 700, color: colors.textSecondary }}>
-                        Adil: {adilRate || "-"} ★ · Sevgi: {sevgiRate || "-"} ★
-                      </span>
-                    </div>
+        filtered.map((movie, index) => {
+          const myRate = movie.ratings[me] ?? 0;
+          return (
+            <Surface key={movie.id} padding={18}>
+              <div
+                style={{ display: "flex", flexDirection: "column", gap: 16 }}
+              >
+                <div
+                  style={{ display: "flex", alignItems: "flex-start", gap: 12 }}
+                >
+                  <Squircle
+                    radius={20}
+                    background={COVER_COLORS[index % COVER_COLORS.length]}
+                    style={{
+                      width: 58,
+                      height: 74,
+                      flexShrink: 0,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Icon
+                      name={movie.status === "watched" ? "ticket" : "film"}
+                      size={31}
+                    />
                   </Squircle>
-
-                  {/* Durum geçiş butonları */}
-                  <div style={{ display: "flex", gap: 6 }}>
-                    {(["watchlist", "watching", "watched"] as const).map((st) => {
-                      const active = movie.status === st;
-                      return (
-                        <Squircle
-                          key={st}
-                          as="button"
-                          onClick={() => setMovieStatus(movie.id, st)}
-                          radius={radii.sm}
-                          background={active ? colors.ink : colors.surface}
-                          borderColor={active ? colors.ink : colors.border}
-                          borderWidth={1}
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        color: colors.textSecondary,
+                        fontWeight: 700,
+                      }}
+                    >
+                      {MEDIA_LABELS[movie.mediaType]}
+                      {movie.genre ? ` · ${movie.genre}` : ""}
+                    </span>
+                    <h3
+                      style={{
+                        margin: "5px 0 8px",
+                        fontSize: 18,
+                        lineHeight: 1.35,
+                        fontWeight: 800,
+                        overflowWrap: "anywhere",
+                      }}
+                    >
+                      {movie.title}
+                    </h3>
+                    <span style={{ fontSize: 12, color: colors.textSecondary }}>
+                      {PARTNERS[movie.addedBy].name} ekledi
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`${movie.title} filmini sil`}
+                    onClick={() => deleteMovie(movie.id)}
+                    style={{
+                      width: 44,
+                      height: 44,
+                      flexShrink: 0,
+                      display: "grid",
+                      placeItems: "center",
+                      borderRadius: 16,
+                      background: colors.background,
+                    }}
+                  >
+                    <Icon name="trash" size={18} />
+                  </button>
+                </div>
+                {movie.note && (
+                  <p
+                    style={{
+                      margin: 0,
+                      fontSize: 13,
+                      lineHeight: 1.6,
+                      color: colors.textSecondary,
+                      overflowWrap: "anywhere",
+                    }}
+                  >
+                    {movie.note}
+                  </p>
+                )}
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                    gap: 5,
+                    padding: 4,
+                    borderRadius: 20,
+                    background: colors.background,
+                  }}
+                >
+                  {(["watchlist", "watching", "watched"] as const).map(
+                    (status) => (
+                      <Squircle
+                        key={status}
+                        as="button"
+                        aria-pressed={movie.status === status}
+                        onClick={() => setMovieStatus(movie.id, status)}
+                        radius={16}
+                        background={
+                          movie.status === status
+                            ? colors.primarySoft
+                            : "transparent"
+                        }
+                        style={{
+                          minHeight: 44,
+                          fontSize: 12,
+                          fontWeight: 800,
+                          color:
+                            movie.status === status
+                              ? colors.primary
+                              : colors.textSecondary,
+                        }}
+                      >
+                        {STATUS_LABELS[status]}
+                      </Squircle>
+                    ),
+                  )}
+                </div>
+                <div
+                  style={{ display: "flex", flexDirection: "column", gap: 4 }}
+                >
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: 6,
+                      flexWrap: "wrap",
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: colors.textSecondary,
+                      }}
+                    >
+                      {PARTNERS[me].name}, senin puanın
+                    </span>
+                    <div style={{ display: "flex" }}>
+                      {[1, 2, 3, 4, 5].map((star) => (
+                        <button
+                          key={star}
+                          type="button"
+                          onClick={() => rateMovie(movie.id, star)}
+                          aria-label={`${movie.title}: ${star} yıldız ver`}
+                          aria-pressed={myRate === star}
                           style={{
-                            flex: 1,
-                            padding: "8px 6px",
-                            fontSize: 11,
-                            fontWeight: 700,
-                            color: active ? colors.white : colors.textSecondary,
-                            textAlign: "center",
+                            width: 44,
+                            height: 44,
+                            padding: 0,
+                            display: "grid",
+                            placeItems: "center",
                           }}
                         >
-                          {STATUS_LABELS[st]}
-                        </Squircle>
-                      );
-                    })}
+                          <Icon name="star" size={23} muted={star > myRate} />
+                        </button>
+                      ))}
+                    </div>
                   </div>
+                  <span style={{ fontSize: 12, color: colors.textSecondary }}>
+                    Adil {movie.ratings.adil || "—"} ★{" "}
+                    <span style={{ margin: "0 6px", opacity: 0.4 }}>/</span>{" "}
+                    Sevgi {movie.ratings.sevgi || "—"} ★
+                  </span>
                 </div>
-              </Surface>
-            );
-          })}
-        </div>
+              </div>
+            </Surface>
+          );
+        })
       )}
 
-      {/* Film Ekle Sheet */}
       <BottomSheet
         open={addOpen}
-        title="İzlenecek Yeni İçerik"
+        title="Film rafımıza ekle"
         onClose={() => setAddOpen(false)}
       >
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -280,82 +425,108 @@ export function MoviesScreen() {
             />
           ))}
         </div>
-
         <Input
-          label="Başlık"
+          label="Ne izleyelim?"
           placeholder="Örn: La La Land"
           value={title}
           onChange={setTitle}
+          maxLength={160}
         />
         <Input
-          label="Tür"
-          placeholder="Örn: Romantik / Komedi"
+          label="Türü (isteğe bağlı)"
+          placeholder="Romantik, komedi, bilim kurgu..."
           value={genre}
           onChange={setGenre}
+          maxLength={80}
         />
         <Input
           multiline
           rows={2}
-          label="Neden İzleyelim?"
-          placeholder="Kısa notun..."
+          label="Bir not bırak (isteğe bağlı)"
+          placeholder="Bunu seninle izlemeliyim, çünkü..."
           value={note}
           onChange={setNote}
+          maxLength={1000}
         />
-
-        <Button variant="primary" fullWidth icon="check" onClick={handleCreate}>
-          Listeye Ekle
+        <Button variant="primary" fullWidth icon="plus" onClick={handleCreate}>
+          Rafımıza ekle
         </Button>
       </BottomSheet>
-
-      {/* Rastgele Seçim Sheet */}
       <BottomSheet
         open={Boolean(pickedMovie)}
-        title="Bu Akşamın Şanslı Seçimi!"
+        title="Bu akşamın filmi belli!"
         onClose={() => setPickedMovie(null)}
       >
         {pickedMovie && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 14, alignItems: "center", textAlign: "center" }}>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 18,
+              alignItems: "center",
+              textAlign: "center",
+            }}
+          >
             <Squircle
               radius={radii.card}
-              background={colors.mint}
+              background={colors.lavenderSoft}
               style={{
-                width: 72,
-                height: 72,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
+                width: 88,
+                height: 88,
+                display: "grid",
+                placeItems: "center",
               }}
             >
-              <Icon name="ticket" size={34} />
+              <Icon name="ticket" size={46} />
             </Squircle>
-            <h3 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: colors.ink }}>
+            <h3
+              style={{
+                margin: 0,
+                fontSize: 26,
+                fontWeight: 800,
+                overflowWrap: "anywhere",
+              }}
+            >
               {pickedMovie.title}
             </h3>
-            <span style={{ fontSize: 13, fontWeight: 600, color: colors.textSecondary }}>
-              {MEDIA_LABELS[pickedMovie.mediaType]} · {pickedMovie.genre}
-            </span>
+            <Badge
+              label={`${MEDIA_LABELS[pickedMovie.mediaType]}${pickedMovie.genre ? ` · ${pickedMovie.genre}` : ""}`}
+              background={colors.lavenderSoft}
+              color={colors.ink}
+            />
             {pickedMovie.note && (
-              <p style={{ margin: 0, fontSize: 13, color: colors.ink }}>
-                &ldquo;{pickedMovie.note}&rdquo;
-              </p>
-            )}
-            <div style={{ display: "flex", gap: 8, width: "100%" }}>
-              <Button variant="ghost" fullWidth icon="shuffle" onClick={handleRandomPick}>
-                Başka Çek
-              </Button>
-              <Button
-                variant="primary"
-                fullWidth
-                icon="check"
-                onClick={() => {
-                  setMovieStatus(pickedMovie.id, "watching");
-                  setPickedMovie(null);
-                  notify("İyi seyirler! Durum İzleniyor olarak güncellendi.", "success");
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: 14,
+                  lineHeight: 1.5,
+                  color: colors.textSecondary,
                 }}
               >
-                Başlıyoruz!
-              </Button>
-            </div>
+                {pickedMovie.note}
+              </p>
+            )}
+            <Button
+              variant="primary"
+              fullWidth
+              icon="film"
+              onClick={() => {
+                setMovieStatus(pickedMovie.id, "watching");
+                setFilter("watching");
+                setPickedMovie(null);
+                notify("İyi seyirler, Adil & Sevgi!", "success");
+              }}
+            >
+              Başlıyoruz!
+            </Button>
+            <Button
+              variant="ghost"
+              fullWidth
+              icon="shuffle"
+              onClick={handleRandomPick}
+            >
+              Başka bir film seç
+            </Button>
           </div>
         )}
       </BottomSheet>

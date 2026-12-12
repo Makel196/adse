@@ -26,7 +26,7 @@ export function SectionTitle({
           style={{
             margin: 0,
             fontSize: 17,
-            fontWeight: 700,
+              fontWeight: 800,
             letterSpacing: "-0.4px",
             color: colors.ink,
           }}
@@ -52,6 +52,7 @@ export function SectionTitle({
             fontWeight: 700,
             color: colors.primary,
             padding: "6px 8px",
+            minHeight: 44,
             flexShrink: 0,
           }}
         >

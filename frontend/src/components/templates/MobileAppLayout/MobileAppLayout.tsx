@@ -1,11 +1,7 @@
 import { Icon } from "@/components/atoms/Icon";
 import { Squircle } from "@/components/atoms/Squircle";
-import { ToastBanner } from "@/components/molecules/ToastBanner";
 import { AppHeader } from "@/components/organisms/AppHeader";
 import { BottomTabBar } from "@/components/organisms/BottomTabBar";
-import { SyncSettingsSheet } from "@/components/organisms/SyncSettingsSheet";
-import { TransitionSplash } from "@/components/organisms/TransitionSplash";
-import { UpdateDialog } from "@/components/organisms/UpdateDialog";
 import { APP_TABS } from "@/constants/navigation";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
@@ -16,11 +12,10 @@ import type { MobileAppLayoutProps } from "./MobileAppLayout.types";
  * Path: src/components/templates/MobileAppLayout/MobileAppLayout.tsx
  */
 export function MobileAppLayout({ children }: MobileAppLayoutProps) {
-  const { activeTab, setActiveTab, toast, updates } = useAppStore();
+  const { activeTab, setActiveTab, updates } = useAppStore();
 
   return (
-    <div className="app-phone-shell">
-      <ToastBanner toast={toast} />
+    <div className="app-layout">
       <AppHeader />
 
       {updates.hasUpdate && (
@@ -52,7 +47,7 @@ export function MobileAppLayout({ children }: MobileAppLayoutProps) {
         </div>
       )}
 
-      <main className="app-scroll-area no-scrollbar">
+      <main key={activeTab} className="app-scroll-area no-scrollbar">
         <div key={activeTab} className="anim-screen-enter">
           {children}
         </div>
@@ -64,12 +59,6 @@ export function MobileAppLayout({ children }: MobileAppLayoutProps) {
         onSelect={setActiveTab}
       />
 
-      <SyncSettingsSheet />
-      <UpdateDialog />
-      <TransitionSplash
-        visible={updates.applying}
-        variant="updating"
-      />
     </div>
   );
 }

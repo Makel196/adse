@@ -1,70 +1,57 @@
-# ADSE — Adil & Sevgi Ortak Mobil Uygulaması
+# ADSE — Adil & Sevgi
 
-Adil & Sevgi için domain gerektirmeden GitHub Pages üzerinde ücretsiz çalışabilen, **Mobile-First PWA** çift uygulaması. Tasarım dili `D:\Kestrim` ile birebir uyumlu `figma-squircle` sürekli köşe radyusları, Manrope tipografisi, çentikli alt menü ve yumuşak kontursuz renk dolu özel vektör ikonlarla hazırlanmıştır.
+ADSE 1.3.0; ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defteri için telefona odaklanan bir uygulama. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
 
-## Özellikler
+## Şu anki durum
 
-- **Biz (Ana Sayfa)**: Birlikte geçen gün sayacı, yaklaşan özel güne geri sayım, canlı ruh hali güncelleme, "Seni Özledim" sinyali, 2x2 özet istatistik kartları, "Bugün Ne Yapsak?" sürpriz seçicisi ve hızlı aşk notu.
-- **İzle (Film / Dizi / Anime)**: Ortak izleme listesi, durum takibi (`İzlenecek` / `İzleniyor` / `İzlendi`), rastgele film çekme ve Adil & Sevgi için ayrı 1-5 yıldızlı puanlama.
-- **Kumbara (Aylık Birikim)**: Ay seçici ile "Bu ay şu kadar biriktirebildik" özeti, aylık hedef barı, Adil vs Sevgi katkı oranı, tek tıkla `+100₺ / +250₺ / +500₺ / +1000₺` ekleme, son 6 ay grafiği ve ortak hayal hedefleri.
-- **Yarış (Tatlı Yarışmalar)**: Canlı Adil vs Sevgi liderlik tablosu, özel mini yarışmalar, **Refleks Düellosu**, asenkron **Çift Quizi** (16 hazır şıklı soru) ve 18 görevlik **Görev Çarkı**.
-- **Keşfet (Aktiviteler, Yerler, Yemekler)**: 28+ yaratıcı sevgili aktivitesi, gezilecek yerler (+ harita bağlantısı), yenilecek yemekler ("Ne Yesek?" rastgele seçici + puanlama), özel gün sayaçları ve aşk notları panosu.
-- **Domain Olmadan Online Eşitleme**:
-  1. **GitHub Secret Gist Sync**: Yalnızca `gist` yetkili bir GitHub PAT ile tek tıkla gizli oda oluşturup sevgiliye tek-tık kurulum linki (`#sync=...`) gönderme.
-  2. **Supabase Sync**: İsteğe bağlı `supabase/schema.sql` ile ücretsiz bulut oda senkronizasyonu.
-  3. **Offline-First + JSON Yedek**: Kurulumsuz da yerel hafızada çalışır, öğe bazlı zaman damgalı (`mergeAppState`) birleştirme yapar.
+[GitHub deposu](https://github.com/Makel196/adse), Pages iş akışı ve iki public Supabase yayın ayarı hazırdır. Canlı Pages yayını henüz doğrulanmamıştır; hedef adres [makel196.github.io/adse](https://makel196.github.io/adse/) olacaktır.
 
-## Klasör Yapısı
+ADSE'nin ayrı Supabase projesi `kyohigqvchetmnijjpuh` hazırlanmış, özel oda şeması ve cihaz bazlı çevrimiçi güncellemesi uygulanmıştır. Proje, **Kestrim adlı organizasyonun içinde ayrı bir veritabanıdır**; Kestrim uygulamasının tabloları veya kayıtları kullanılmaz.
 
-```text
-/AD-SE
-├── /.github/workflows/deploy.yml   ← Ücretsiz GitHub Pages otomatik yayını
-├── /supabase/schema.sql            ← Opsiyonel Supabase tablo ve RLS şeması
-├── /shared
-│   ├── /types                      ← Ortak domain TypeScript tipleri
-│   └── /constants                  ← Partnerler, ruh halleri ve 28 sevgili aktivitesi
-└── /frontend
-    ├── /public                     ← PWA manifest, sw.js, Manrope fontları, ADSE ikonları
-    ├── /scripts                    ← esbuild derleme ve yerel geliştirme sunucusu
-    └── /src
-        ├── /components
-        │   ├── /atoms              ← Squircle, Icon (soft kontursuz), BrandLogo, Button, Input, Pill, Badge, ProgressBar, Surface
-        │   ├── /molecules          ← ScreenHeading, SectionTitle, EmptyState, BottomSheet, PartnerSwitch, StatCard, ToastBanner, SyncStatusChip
-        │   ├── /organisms          ← AppHeader, BottomTabBar, SyncSettingsSheet, MonthlySavingsChart, ReflexDuelGame, CoupleQuizGame, SpinDecisionWheel
-        │   ├── /templates          ← MobileAppLayout
-        │   └── /screens            ← OnboardingScreen, HomeScreen, MoviesScreen, SavingsScreen, GamesScreen, ExploreScreen
-        ├── /services               ← localStorage, GitHub Gist Sync, Supabase Sync, SyncManager
-        ├── /store                  ← AppContext (global state + otomatik sync)
-        ├── /hooks                  ← useAppStore, useSquircle
-        ├── /constants              ← Tema tokenları, navigasyon, quiz/çark soruları
-        ├── /utils                  ← squircleGeometry, mergeState, format, id + testler
-        └── /styles                 ← tokens.css, global.css
-```
+İkinizin doğrudan hesap açabilmesi için kullanıcı tercihiyle **e-posta doğrulaması kapatılmıştır**. E-posta/şifre girişi açık, anonim giriş kapalıdır. Kayıt olmak için doğrulama e-postası veya SMTP kurulumu gerekmez; ortak alana katılım özel davetle yapılır. [Yayın ve hesap kılavuzu](docs/YAYIN.md).
 
-- **Parçalı Animasyonlu Soft İkon Paketi & Splash Ekranları**:
-  - Tüm 40 ikon soft, kontursuz, renk dolu ve her anlamlı parçası ayrı animasyonlu katmanlardan oluşur.
-  - Açılışta Kestrim estetiğinde `IntroBackdrop` + `SplashScreen`, profil seçiminde hoş geldin ara geçiş ekranı ve güncelleme uygulanırken ara splash ekranı yer alır.
-- **Sürekli Otomatik Güncellenen Uygulama (PWA)**:
-  - Her build'de `version.json` ve dinamik önbellek kimliği (`adse-cache-<buildId>`) üretilir.
-  - Telefona kurulduktan sonra uygulama açılışta ve arka plandan dönüldüğünde yeni sürümü otomatik algılar; üstte tek-tık güncelleme bandı ve `UpdateDialog` penceresi sunar.
-  - Yeni güncellemeleri tek tıkla göndermek için [ADSE-Guncelle-Yayinla.cmd](ADSE-Guncelle-Yayinla.cmd) dosyasını kullanabilirsiniz.
+## Uygulamada neler var?
 
-## Ücretsiz GitHub Pages Yayını
+| Alan        | Kullanım                                                                                              |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
+| Biz         | Birlikte geçen gün, hikâyenizin tarihleri, karşılıklı çevrimiçi/son görülme, ruh hali ve küçük notlar |
+| İzle        | Film/dizi/anime listesi, izleme durumu ve iki kişiye ayrı yıldız puanı                                |
+| Kumbara     | Aylık birikim, kişi katkıları, geçmiş aylar ve ortak hayaller                                         |
+| Yarış       | Meydan okumalar, refleks oyunu, çift quizi ve görev çarkı                                             |
+| Keşfet      | Aktiviteler, gezilecek yerler, yemekler, özel günler ve notlar                                        |
+| Şiir köşesi | Başlık, dizeler ve isteğe bağlı şair adıyla ortak şiir defteri                                        |
+| Sesler      | Minik Kalpler ve Ay Işığı temaları; ses açma/kapatma, seviye ve dinleme örnekleri                     |
 
-1. GitHub'da yeni bir repo oluşturun (ör. `adse`) ve bu projeyi `main` dalına push edin:
-   ```bash
-   git remote add origin https://github.com/<KULLANICI_ADIN>/<REPO_ADIN>.git
-   git push -u origin main
-   ```
-2. GitHub Repo → **Settings → Pages → Source** bölümünden **GitHub Actions** seçin.
-3. Workflow tamamlandığında `https://<KULLANICI_ADIN>.github.io/<REPO_ADIN>/` adresinden hem senin telefonundan hem Sevgi'nin telefonundan açıp **Ana Ekrana Ekle (Add to Home Screen)** diyerek uygulama gibi kullanabilirsiniz.
+İlk görme **11.10.2025**, ilk konuşma **14.10.2025**, sevgili olma **25.10.2025** olarak kayıtlıdır. Doğum günleri Adil için **21 Şubat**, Sevgi için **28 Kasım**; doğum yılı gösterilmez. Tarih düzeltmesi eski kurulumlara bir kez uygulanır, diğer kayıtlar korunur.
 
-## Yerel Geliştirme ve Doğrulama
+## İki telefondan birlikte kullanım
 
-```bash
+Yayın yapılandırılmış uygulama kendi e-posta/şifre hesabınızla giriş ister. İlk kişi Adil veya Sevgi profilini seçip ortak alanı oluşturur. Diğer kişi kendi hesabıyla **bir kez kullanılabilen davet bağlantısını** kabul eder; diğer profil sunucu tarafından atanır. Bağlandıktan sonra hesaplar birbirinin profiline geçemez. Bağlantı seçenekleri **Ayarlar → Ortak alanımız** içindedir; GitHub token veya eski anonim oda kurulumu gerekmez.
+
+Ortak kayıtlar üyelikle korunan Supabase alanında tutulur. Yazım sırasında belge sürümü kontrol edilir; başka cihaz önce yazdıysa yeniden okunup birleştirilir. Aynı kayıttaki eşzamanlı alan değişiklikleri hâlâ zaman damgasıyla çözülür; alan bazında tam birleştirme garantisi verilmez.
+
+Çevrimiçi bilgisi uygulamadaki görünür etkinliği gösterir. Her cihaz ayrı yaşam sinyali verir; bir cihazın kapanması diğer açık cihazın durumunu kapatmaz. Bağlantı aniden kesilirse durumun geçersiz olması en fazla 45 saniye sürer. Bağlantı doğrulanmadan çevrimiçi gösterilmez.
+
+## Telefona kurma ve güncelleme
+
+Canlı HTTPS yayını hazır olduğunda Android'de Chrome menüsünden **Yükle / Ana ekrana ekle**, iPhone'da Safari **Paylaş → Ana Ekrana Ekle** kullanılır. APK veya mağaza paketi gerekmez; proje PWA olarak hazırlanmıştır.
+
+Sonraki değişiklikler için [ADSE-Guncelle-Yayinla.cmd](ADSE-Guncelle-Yayinla.cmd) dosyasını çalıştırın. Kontrollerden sonra GitHub'a gönderilir ve Pages dağıtımı başlar. Telefon uygulaması yeni sürümü algıladığında güncelleme bildirimi gösterir; yeniden kurulum gerekmez. Güncelleme yalnızca ADSE önbelleğini temizler; Kestrim ve diğer uygulamaların önbellekleri korunur. [Adım adım yayın ve güncelleme](docs/YAYIN.md).
+
+## Bilgisayarda önizleme
+
+[ADSE-Baslat.cmd](ADSE-Baslat.cmd) ilk kurulumda paketleri ve masaüstündeki **ADSE - Adil ve Sevgi** kısayolunu hazırlar. Önizleme dört telefon ölçüsünü pencereye sığdırır. **Telefonumda aç** aynı Wi-Fi ağı için yerel deneme adresini gösterir; bu adres bilgisayar açıkken çalışır. [Önizleme kılavuzu](docs/ONIZLEME.md).
+
+```powershell
 cd frontend
+npm ci
 npm run typecheck
 npm test
+node --test scripts/build.test.mjs
 npm run build
 npm run dev
 ```
+
+Kaynaklar `frontend/src` ve `shared` içindedir. Yayın çıktısı `frontend/dist`, önizleme çıktısı ayrı cache klasöründedir. Yalnızca public Supabase URL/anahtarı tarayıcı derlemesine girer; özel anahtarlar girmez.
+
+[Doğrulama kaydı](docs/DOGRULAMA.md): birim/derleme testleri ve geri alınan canlı SQL izin kontrolleri geçti. Fiziksel iPhone/Android ve iki gerçek uygulama hesabıyla WebSocket uçtan uca testi henüz yapılmadı.

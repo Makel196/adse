@@ -1,52 +1,75 @@
-name: GitHub Pages Yayinla
+name: ADSE yayinla
 
 on:
   push:
-    branches: ["main"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: read
+    env:
+      ADSE_SUPABASE_URL: ${{ vars.ADSE_SUPABASE_URL }}
+      ADSE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.ADSE_SUPABASE_PUBLISHABLE_KEY }}
+      ADSE_REQUIRE_CLOUD: "true"
     steps:
-      - name: Depoyu cek
-        uses: actions/checkout@v4
+      - name: Depoyu al
+        uses: actions/checkout@v7
 
-      - name: Node.js kur
-        uses: actions/setup-node@v4
+      - name: Node.js hazirla
+        uses: actions/setup-node@v7
         with:
-          node-version: "22"
-          cache: "npm"
+          node-version: "24"
+          cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Bagimliliklari yukle
+      - name: Pages ayarlarini oku
+        uses: actions/configure-pages@v5
+
+      - name: Bagimliliklari kur
         working-directory: frontend
-        run: npm ci
+        run: npm ci --no-audit --no-fund
+
+      - name: Turleri kontrol et
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: Testleri calistir
+        working-directory: frontend
+        run: |
+          npm test
+          node --test scripts/build.test.mjs
 
       - name: Uygulamayi derle
         working-directory: frontend
         run: npm run build
 
-      - name: Pages artifact yukle
-        uses: actions/upload-pages-artifact@v3
+      - name: Pages paketini hazirla
+        uses: actions/upload-pages-artifact@v4
         with:
           path: frontend/dist
 
   deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
     steps:
       - name: GitHub Pages yayinla
         id: deployment

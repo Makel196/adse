@@ -277,7 +277,7 @@ export function renderSoftIcon(name: IconName, tint?: string): React.ReactNode {
       return (
         <>
           <g className="ip ip-check-ring">
-            <circle cx="12" cy="12" r="9.5" fill={c("#C7EFDF")} />
+            <circle cx="12" cy="12" r="9.5" fill="#C7EFDF" />
           </g>
           <g className="ip ip-check-mark">
             <path
@@ -291,7 +291,7 @@ export function renderSoftIcon(name: IconName, tint?: string): React.ReactNode {
     case "plus":
       return (
         <>
-          <circle cx="12" cy="12" r="9.2" fill={c("#E9EDFF")} />
+          <circle cx="12" cy="12" r="9.2" fill="#E9EDFF" />
           <g className="ip ip-plus-arms">
             <rect x="10.8" y="6.8" width="2.4" height="10.4" rx="1.2" fill={c("#315EF5")} />
             <rect x="6.8" y="10.8" width="10.4" height="2.4" rx="1.2" fill={c("#315EF5")} />

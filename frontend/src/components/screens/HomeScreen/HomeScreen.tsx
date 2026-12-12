@@ -1,28 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
 import { MOOD_OPTIONS, PARTNERS } from "@shared/constants";
 import type { MoodType } from "@shared/types";
-import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
-import { Icon } from "@/components/atoms/Icon";
+import { CoupleArt } from "@/components/atoms/CoupleArt";
+import { Icon, type IconName } from "@/components/atoms/Icon";
 import { Input } from "@/components/atoms/Input";
-import { Squircle } from "@/components/atoms/Squircle";
 import { Surface } from "@/components/atoms/Surface";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { SectionTitle } from "@/components/molecules/SectionTitle";
-import { StatCard } from "@/components/molecules/StatCard";
-import { colors, radii } from "@/constants/theme";
+import { PresenceBadge } from "@/components/molecules/PresenceBadge";
+import { PoetryCorner } from "@/components/organisms/PoetryCorner";
+import { isPoemText } from "@/utils/poetry";
+import type { TabId } from "@/constants/navigation";
 import { useAppStore } from "@/hooks/useAppStore";
 import {
   daysBetween,
   daysUntilNextOccurrence,
   formatCurrencyTRY,
+  formatShortDate,
   getCurrentMonthKey,
 } from "@/utils/format";
 
-/**
- * Ana ekran ("Biz"): gün sayacı, canlı ruh halleri, özet kartlar ve hızlı sürpriz öneri.
- * Path: src/components/screens/HomeScreen/HomeScreen.tsx
- */
 export function HomeScreen() {
   const {
     state,
@@ -31,431 +29,458 @@ export function HomeScreen() {
     updateMood,
     sendMissYouPing,
     addLoveNote,
+    setSyncSheetOpen,
   } = useAppStore();
-
   const me = activePartner ?? "adil";
   const myStatus = state.partnerStatuses[me];
-  const [moodSheetOpen, setMoodSheetOpen] = useState(false);
+  const [moodOpen, setMoodOpen] = useState(false);
+  const [storyOpen, setStoryOpen] = useState(false);
   const [moodDraft, setMoodDraft] = useState<MoodType>(myStatus.mood);
   const [messageDraft, setMessageDraft] = useState(myStatus.message);
-
+  const [noteInput, setNoteInput] = useState("");
+  const [surprise, setSurprise] = useState<string | null>(null);
   useEffect(() => {
     setMoodDraft(myStatus.mood);
     setMessageDraft(myStatus.message);
   }, [me, myStatus.mood, myStatus.message]);
-  const [noteInput, setNoteInput] = useState("");
-  const [surprisePick, setSurprisePick] = useState<string | null>(null);
-
-  const togetherDays = daysBetween(state.relationshipStartDate);
-  const monthKey = getCurrentMonthKey();
-
-  const monthlySavingsTotal = useMemo(
+  const month = getCurrentMonthKey();
+  const hasStartDate =
+    !!state.relationshipStartDate &&
+    Number.isFinite(Date.parse(state.relationshipStartDate));
+  const saved = state.savingEntries
+    .filter((e) => !e.deleted && e.monthKey === month)
+    .reduce((sum, e) => sum + e.amount, 0);
+  const movieCount = state.movies.filter(
+    (m) => !m.deleted && m.status !== "watched",
+  ).length;
+  const placeCount = state.places.filter(
+    (p) => !p.deleted && !p.visited,
+  ).length;
+  const nearestEvent = useMemo(
     () =>
-      state.savingEntries
-        .filter((e) => !e.deleted && e.monthKey === monthKey)
-        .reduce((sum, e) => sum + e.amount, 0),
-    [state.savingEntries, monthKey],
+      state.specialDates
+        .filter((d) => !d.deleted)
+        .map((d) => ({
+          ...d,
+          remaining: daysUntilNextOccurrence(d.date, d.repeatYearly),
+        }))
+        .filter((d) => d.remaining >= 0)
+        .sort((a, b) => a.remaining - b.remaining)[0],
+    [state.specialDates],
   );
-
-  const pendingMoviesCount = useMemo(
-    () =>
-      state.movies.filter((m) => !m.deleted && m.status !== "watched").length,
-    [state.movies],
-  );
-
-  const activeActivities = useMemo(
-    () => state.activities.filter((a) => !a.deleted),
-    [state.activities],
-  );
-  const doneActivitiesCount = activeActivities.filter((a) => a.completed).length;
-
-  const scores = useMemo(() => {
-    let adil = state.bonusPoints.adil ?? 0;
-    let sevgi = state.bonusPoints.sevgi ?? 0;
-    for (const ch of state.challenges) {
-      if (ch.deleted) continue;
-      adil += ch.scores.adil;
-      sevgi += ch.scores.sevgi;
-    }
-    return { adil, sevgi };
-  }, [state.bonusPoints, state.challenges]);
-
-  const nearestEvent = useMemo(() => {
-    const activeDates = state.specialDates.filter((d) => !d.deleted);
-    if (activeDates.length === 0) return null;
-    const mapped = activeDates
-      .map((d) => ({
-        ...d,
-        remaining: daysUntilNextOccurrence(d.date, d.repeatYearly),
-      }))
-      .filter((d) => d.remaining >= 0)
-      .sort((a, b) => a.remaining - b.remaining);
-    return mapped[0] ?? null;
-  }, [state.specialDates]);
-
-  const latestNote = useMemo(
-    () => state.loveNotes.find((n) => !n.deleted) ?? null,
-    [state.loveNotes],
-  );
-
-  function pickTodaySurprise() {
-    const pool: string[] = [];
-    for (const m of state.movies) {
-      if (!m.deleted && m.status === "watchlist") {
-        pool.push(`Film gecesi: "${m.title}" izleyelim!`);
-      }
-    }
-    for (const a of state.activities) {
-      if (!a.deleted && !a.completed) {
-        pool.push(`Aktivite: ${a.title}`);
-      }
-    }
-    for (const f of state.foods) {
-      if (!f.deleted && !f.tried) {
-        pool.push(`Lezzet: ${f.name} (${f.placeName})`);
-      }
-    }
-    if (pool.length === 0) {
-      setSurprisePick("Birbirinize tatlı bir sesli not bırakıp günün özetini konuşun!");
-      return;
-    }
-    setSurprisePick(pool[Math.floor(Math.random() * pool.length)]);
+  const storyIds = [
+    "milestone-first-seen",
+    "milestone-first-talk",
+    "milestone-relationship",
+    "birthday-adil",
+    "birthday-sevgi",
+  ];
+  const storyDates = storyIds
+    .map((id) => state.specialDates.find((d) => d.id === id && !d.deleted))
+    .filter((d) => d !== undefined);
+  const latestNote = [...state.loveNotes]
+    .filter((n) => !n.deleted && !isPoemText(n.text))
+    .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+  const shortcuts: {
+    tab: TabId;
+    icon: IconName;
+    title: string;
+    text: string;
+    color: string;
+    detail: string;
+  }[] = [
+    {
+      tab: "movies",
+      icon: "film",
+      title: "Birlikte izleyelim",
+      text: `${movieCount} güzel hikâye sırada`,
+      color: "#EDE8FB",
+      detail: "Film & dizi listemiz",
+    },
+    {
+      tab: "savings",
+      icon: "piggy",
+      title: "Hayal kumbarası",
+      text: `${formatCurrencyTRY(saved)} bu ay birikti`,
+      color: "#E4F1E7",
+      detail: "Az az, birlikte",
+    },
+    {
+      tab: "games",
+      icon: "trophy",
+      title: "Tatlı bir rekabet",
+      text: "Kaybeden kahve ısmarlar?",
+      color: "#FFF0D5",
+      detail: "Küçük oyunlarımız",
+    },
+    {
+      tab: "explore",
+      icon: "compass",
+      title: "Birlikte keşfedelim",
+      text: `${placeCount} yer bizi bekliyor`,
+      color: "#FBE5E6",
+      detail: "Yerler, tatlar & anılar",
+    },
+  ];
+  function pickSurprise() {
+    const pool = [
+      ...state.activities
+        .filter((a) => !a.deleted && !a.completed)
+        .map((a) => a.title),
+      ...state.movies
+        .filter((m) => !m.deleted && m.status === "watchlist")
+        .map((m) => `Bu akşam ${m.title} izleyelim.`),
+      ...state.foods
+        .filter((f) => !f.deleted && !f.tried)
+        .map((f) => `${f.name} deneyelim.`),
+    ];
+    setSurprise(
+      pool.length
+        ? pool[Math.floor(Math.random() * pool.length)]
+        : "Aynı şarkıyı açıp birbirimize günümüzü anlatalım.",
+    );
   }
-
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      {/* Hero Birliktelik Kartı */}
-      <Squircle
-        radius={radii.card}
-        background={colors.ink}
-        style={{
-          padding: 20,
-          color: colors.white,
-          overflow: "hidden",
-          position: "relative",
-        }}
+    <div className="home-page">
+      <div className="home-greeting">
+        <div>
+          <span className="eyebrow">BUGÜN DE BİRLİKTE</span>
+          <h1>
+            Merhaba, {PARTNERS[me].name}
+            <span className="greeting-heart"> ♡</span>
+          </h1>
+        </div>
+        <span className="today-label">
+          {new Date().toLocaleDateString("tr-TR", {
+            day: "numeric",
+            month: "short",
+          })}
+        </span>
+      </div>
+      <Surface
+        background="#FBE4DF"
+        padding={22}
+        style={{ position: "relative", overflow: "hidden", minHeight: 214 }}
       >
-        <div
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            right: -24,
-            top: -24,
-            width: 120,
-            height: 120,
-            borderRadius: "999px",
-            background: "rgba(199, 239, 223, 0.14)",
-            pointerEvents: "none",
-          }}
-        />
-        <div
-          aria-hidden="true"
-          style={{
-            position: "absolute",
-            left: -20,
-            bottom: -36,
-            width: 110,
-            height: 110,
-            borderRadius: "999px",
-            background: "rgba(255, 118, 92, 0.16)",
-            pointerEvents: "none",
-          }}
-        />
-
-        <div style={{ position: "relative", display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <Squircle
-              radius={radii.xs}
-              background="rgba(255,255,255,0.12)"
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                padding: "4px 10px",
-              }}
-            >
-              <Icon name="heart" size={14} />
-              <span style={{ fontSize: 11, fontWeight: 700, color: colors.mint }}>
-                ADİL &amp; SEVGİ
-              </span>
-            </Squircle>
-
-            {nearestEvent && (
-              <span style={{ fontSize: 11, fontWeight: 700, color: colors.onDarkMuted }}>
-                {nearestEvent.title}:{" "}
-                {nearestEvent.remaining === 0 ? "Bugün!" : `${nearestEvent.remaining} gün`}
-              </span>
+        <div className="together-copy">
+          <span className="together-pill">
+            <Icon name="heart" size={14} /> ADİL & SEVGİ
+          </span>
+          <div
+            className={`together-number ${hasStartDate ? "" : "together-new"}`}
+          >
+            {hasStartDate ? (
+              <>
+                {daysBetween(state.relationshipStartDate)}
+                <span>gündür</span>
+              </>
+            ) : (
+              <>
+                Sen <span>&</span> ben
+              </>
             )}
           </div>
-
-          <div style={{ display: "flex", alignItems: "baseline", gap: 10 }}>
-            <span
-              style={{
-                fontSize: 38,
-                fontWeight: 800,
-                letterSpacing: "-1.5px",
-                lineHeight: 1,
-              }}
-            >
-              {togetherDays}
-            </span>
-            <span style={{ fontSize: 16, fontWeight: 700, color: colors.mint }}>
-              Gündür Birlikte
-            </span>
-          </div>
-
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="heart"
-              onClick={sendMissYouPing}
-            >
-              Seni Özledim
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon="smile"
-              onClick={() => {
-                setMoodDraft(myStatus.mood);
-                setMessageDraft(myStatus.message);
-                setMoodSheetOpen(true);
-              }}
-              style={{
-                background: "rgba(255,255,255,0.12)",
-                color: colors.white,
-                borderColor: "rgba(255,255,255,0.22)",
-              }}
-            >
-              Modunu Güncelle
-            </Button>
-          </div>
+          <h2>
+            En sevdiğim yer,
+            <br />
+            senin yanın.
+          </h2>
+          <button className="text-link" onClick={() => setStoryOpen(true)}>
+            {hasStartDate ? "Bizim hikâyemiz" : "İlk günümüzü ekle"}{" "}
+            <Icon name="chevron-right" size={13} />
+          </button>
         </div>
-      </Squircle>
-
-      {/* İkimizin Anlık Ruh Hali */}
-      <SectionTitle
-        title="Şu An Nasıl Hissediyoruz?"
-        subtitle="Modunu değiştir, sevgilin anında görsün"
-      />
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-        {(["adil", "sevgi"] as const).map((id) => {
-          const status = state.partnerStatuses[id];
-          const moodObj =
-            MOOD_OPTIONS.find((m) => m.id === status.mood) ?? MOOD_OPTIONS[0];
-          const isMe = id === me;
-          return (
-            <Surface
-              key={id}
-              onClick={
-                isMe
-                  ? () => {
-                      setMoodDraft(status.mood);
-                      setMessageDraft(status.message);
-                      setMoodSheetOpen(true);
-                    }
-                  : undefined
-              }
-              radius={radii.lg}
-              padding={14}
-            >
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                  <Badge partner={id} />
-                  <Squircle
-                    radius={radii.xs}
-                    background={moodObj.soft}
-                    style={{
-                      width: 30,
-                      height: 30,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Icon name={moodObj.icon} size={18} />
-                  </Squircle>
-                </div>
-                <span style={{ fontSize: 13, fontWeight: 800, color: colors.ink }}>
-                  {moodObj.label}
-                </span>
-                <span
-                  style={{
-                    fontSize: 11,
-                    lineHeight: 1.4,
-                    color: colors.textSecondary,
-                    minHeight: 30,
-                  }}
-                >
-                  {status.message || "Henüz not eklenmedi"}
-                </span>
-              </div>
-            </Surface>
-          );
-        })}
-      </div>
-
-      {/* 2x2 Hızlı Özet Grid */}
-      <SectionTitle title="Ortak Özetimiz" />
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-        <StatCard
-          icon="piggy"
-          iconBg={colors.coralSoft}
-          value={formatCurrencyTRY(monthlySavingsTotal)}
-          label="Bu Ay Birikim"
-          hint="Kumbaraya git"
-          onClick={() => setActiveTab("savings")}
-        />
-        <StatCard
-          icon="film"
-          iconBg={colors.primarySoft}
-          value={`${pendingMoviesCount} içerik`}
-          label="İzleme Listesi"
-          hint="Sıradakini seç"
-          onClick={() => setActiveTab("movies")}
-        />
-        <StatCard
-          icon="trophy"
-          iconBg={colors.goldSoft}
-          value={`${scores.adil} - ${scores.sevgi}`}
-          label="Adil vs Sevgi"
-          hint="Yarışa katıl"
-          onClick={() => setActiveTab("games")}
-        />
-        <StatCard
-          icon="compass"
-          iconBg={colors.mintSoft}
-          value={`${doneActivitiesCount} / ${activeActivities.length}`}
-          label="Sevgili Aktiviteleri"
-          hint="Keşfet & planla"
-          onClick={() => setActiveTab("explore")}
-        />
-      </div>
-
-      {/* Bugün Ne Yapsak? */}
-      <Surface background={colors.coralSoft} radius={radii.card} padding={18}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
-              <span style={{ fontSize: 16, fontWeight: 800, color: colors.ink }}>
-                Bugün Ne Yapsak?
-              </span>
-              <span style={{ fontSize: 12, color: colors.textSecondary }}>
-                Listelerinizden tek dokunuşla ortak fikir çek
-              </span>
-            </div>
-            <Icon name="spark" size={24} />
-          </div>
-
-          {surprisePick && (
-            <Squircle radius={radii.md} background={colors.surface} style={{ padding: 12 }}>
-              <span style={{ fontSize: 13, fontWeight: 800, color: colors.ink }}>
-                {surprisePick}
-              </span>
-            </Squircle>
-          )}
-
-          <Button variant="primary" size="md" icon="shuffle" fullWidth onClick={pickTodaySurprise}>
-            Sürpriz Fikir Çek
-          </Button>
+        <div className="together-art">
+          <CoupleArt size={194} />
         </div>
       </Surface>
-
-      {/* Son Aşk Notu & Hızlı Not Bırak */}
-      <Surface radius={radii.card} padding={18}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <SectionTitle
-            title="Son Aşk Notumuz"
-            actionLabel="Tümü"
-            onAction={() => setActiveTab("explore")}
-          />
-
-          {latestNote && (
-            <Squircle radius={radii.md} background={colors.roseSoft} style={{ padding: 14 }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <Badge partner={latestNote.author} />
-                <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.5, color: colors.ink }}>
-                  &ldquo;{latestNote.text}&rdquo;
-                </span>
-              </div>
-            </Squircle>
-          )}
-
-          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-            <Input
-              placeholder={`${PARTNERS[me].name} olarak tatlı bir not yaz...`}
-              value={noteInput}
-              onChange={setNoteInput}
-            />
-            <Button
-              variant="secondary"
-              size="md"
-              icon="heart"
-              onClick={() => {
-                if (!noteInput.trim()) return;
-                addLoveNote(noteInput);
-                setNoteInput("");
-              }}
-            >
-              Gönder
-            </Button>
-          </div>
-        </div>
-      </Surface>
-
-      {/* Ruh Hali Güncelleme Sheet */}
-      <BottomSheet
-        open={moodSheetOpen}
-        title={`${PARTNERS[me].name} — Ruh Halin`}
-        onClose={() => setMoodSheetOpen(false)}
-      >
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          {MOOD_OPTIONS.map((m) => {
-            const active = moodDraft === m.id;
+      <div className="miss-you-row">
+        <span>
+          <Icon name="heart" size={19} /> Mesafeler var, biz varız.
+        </span>
+        <button onClick={sendMissYouPing}>
+          Seni özledim <span aria-hidden="true">♡</span>
+        </button>
+      </div>
+      <div className="home-section">
+        <SectionTitle title="Bugün kalbin nasıl?" />
+        <div className="moods-row">
+          {(["adil", "sevgi"] as const).map((id) => {
+            const status = state.partnerStatuses[id];
+            const mood =
+              MOOD_OPTIONS.find((m) => m.id === status.mood) ?? MOOD_OPTIONS[0];
             return (
-              <Squircle
-                key={m.id}
-                as="button"
-                onClick={() => setMoodDraft(m.id)}
-                radius={radii.md}
-                background={active ? m.soft : colors.surfaceAlt}
-                borderColor={active ? m.color : colors.border}
-                borderWidth={active ? 2 : 1}
+              <Surface
+                key={id}
+                padding={14}
+                onClick={id === me ? () => setMoodOpen(true) : undefined}
                 style={{
                   display: "flex",
-                  alignItems: "center",
-                  gap: 8,
-                  padding: "10px 12px",
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: colors.ink,
+                  flexDirection: "column",
+                  justifyContent: "flex-start",
+                  gap: 10,
                 }}
               >
-                <Icon name={m.icon} size={20} />
-                <span>{m.label}</span>
-              </Squircle>
+                <span
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 9,
+                    width: "100%",
+                  }}
+                >
+                  <span className="mood-face" style={{ background: mood.soft }}>
+                    <Icon name={mood.icon} size={26} />
+                  </span>
+                  <span className="mood-copy">
+                    <strong>
+                      {PARTNERS[id].name}
+                      {id === me ? (
+                        <span className="you-label"> · sen</span>
+                      ) : (
+                        ""
+                      )}
+                    </strong>
+                    <span>{mood.label}</span>
+                  </span>
+                  {id === me && <Icon name="edit" size={14} muted />}
+                </span>
+                <PresenceBadge partner={id} />
+                {status.message && (
+                  <span className="mood-message">{status.message}</span>
+                )}
+              </Surface>
             );
           })}
         </div>
-
-        <Input
-          label="Kısa Mesajın"
-          placeholder="Örn: Akşam seni bekliyorum!"
-          value={messageDraft}
-          onChange={setMessageDraft}
+      </div>
+      <div className="home-section">
+        <SectionTitle title="Biriktirdiğimiz güzellikler" />
+        <div className="shortcut-grid">
+          {shortcuts.map((s) => (
+            <Surface
+              key={s.tab}
+              background={s.color}
+              padding={17}
+              onClick={() => setActiveTab(s.tab)}
+              style={{
+                minHeight: 156,
+                display: "flex",
+                flexDirection: "column",
+                alignItems: "flex-start",
+                gap: 7,
+              }}
+            >
+              <div className="shortcut-top">
+                <Icon name={s.icon} size={34} />
+                <Icon name="chevron-right" size={15} muted />
+              </div>
+              <strong className="shortcut-title">{s.title}</strong>
+              <span className="shortcut-text">{s.text}</span>
+              <span className="shortcut-detail">{s.detail}</span>
+            </Surface>
+          ))}
+        </div>
+      </div>
+      <Surface background="#EEE7FB" padding={20}>
+        <div className="suggestion-heading">
+          <span className="suggestion-icon">
+            <Icon name="dice" size={29} />
+          </span>
+          <div>
+            <span className="eyebrow">BİZE BİR FİKİR LAZIM</span>
+            <h2>Bugün ne yapsak?</h2>
+          </div>
+        </div>
+        <p className="suggestion-text" aria-live="polite">
+          {surprise ??
+            "Biraz sohbet, biraz eğlence, bolca biz. Bugünün küçük planını şansa bırakalım."}
+        </p>
+        <Button variant="ghost" fullWidth icon="shuffle" onClick={pickSurprise}>
+          {surprise ? "Bir fikir daha" : "Bizim için bir şey seç"}
+        </Button>
+      </Surface>
+      {nearestEvent && (
+        <Surface
+          padding={17}
+          background="#FFF0D5"
+          onClick={() => setActiveTab("explore")}
+        >
+          <div className="event-row">
+            <span className="event-icon">
+              <Icon name="calendar" size={27} />
+            </span>
+            <span>
+              <span className="eyebrow">TAKVİMİMİZDE</span>
+              <strong>{nearestEvent.title}</strong>
+            </span>
+            <span className="event-count">
+              {nearestEvent.remaining === 0 ? (
+                "Bugün!"
+              ) : (
+                <>
+                  {nearestEvent.remaining}
+                  <small>gün kaldı</small>
+                </>
+              )}
+            </span>
+          </div>
+        </Surface>
+      )}
+      <div className="home-section">
+        <SectionTitle
+          title="Kalbimden sana"
+          actionLabel="Tüm notlar"
+          onAction={() => setActiveTab("explore")}
         />
-
-        <Button
-          variant="primary"
-          fullWidth
-          icon="check"
-          onClick={() => {
-            updateMood(moodDraft, messageDraft);
-            setMoodSheetOpen(false);
+        <Surface background="#FFF0EC" padding={20}>
+          {latestNote && (
+            <div className="love-note">
+              <Icon name="note" size={24} />
+              <p>“{latestNote.text}”</p>
+              <span>Sevgiyle, {PARTNERS[latestNote.author].name}</span>
+            </div>
+          )}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (noteInput.trim()) {
+                addLoveNote(noteInput);
+                setNoteInput("");
+              }
+            }}
+            style={{ display: "flex", flexDirection: "column", gap: 10 }}
+          >
+            <Input
+              label="Küçük bir not bırak"
+              placeholder="Bugün sana söylemek istediğim…"
+              value={noteInput}
+              onChange={setNoteInput}
+              maxLength={500}
+              multiline
+              rows={2}
+            />
+            <Button
+              type="submit"
+              fullWidth
+              icon="heart"
+              disabled={!noteInput.trim()}
+            >
+              Kalbini bırak
+            </Button>
+          </form>
+        </Surface>
+      </div>
+      <PoetryCorner />
+      <p className="home-footer">
+        Seninle, en sıradan gün bile güzel. <Icon name="heart" size={13} />
+      </p>
+      <BottomSheet
+        open={storyOpen}
+        title="Bizim hikâyemiz"
+        onClose={() => setStoryOpen(false)}
+      >
+        <div style={{ display: "flex", justifyContent: "center" }}>
+          <CoupleArt size={190} />
+        </div>
+        <p
+          style={{
+            fontSize: 13,
+            lineHeight: 1.8,
+            textAlign: "center",
+            color: "#967885",
+            margin: "0 0 8px",
           }}
         >
-          Kaydet ve Paylaş
+          Bazı günler takvimde kalmaz,
+          <br />
+          kalbimizde kalır.
+        </p>
+        <div className="story-timeline">
+          {storyDates.map((date, index) => (
+            <div className="story-event" key={date.id}>
+              <span className={`story-event-icon story-event-${index}`}>
+                <Icon
+                  name={
+                    date.icon === "gift"
+                      ? "gift"
+                      : date.icon === "note"
+                        ? "note"
+                        : "heart"
+                  }
+                  size={24}
+                />
+              </span>
+              <span>
+                <span className="eyebrow">
+                  {date.omitYear
+                    ? "HER YIL İYİ Kİ"
+                    : index === 2
+                      ? "VE BİZ OLDUK"
+                      : "HİKÂYEMİZİN İLKLERİ"}
+                </span>
+                <strong>{date.title}</strong>
+                <small>
+                  {date.omitYear
+                    ? new Date(`${date.date}T12:00:00`).toLocaleDateString(
+                        "tr-TR",
+                        { day: "numeric", month: "long" },
+                      )
+                    : formatShortDate(date.date)}
+                </small>
+              </span>
+            </div>
+          ))}
+        </div>
+        <Button
+          fullWidth
+          variant="secondary"
+          icon="calendar"
+          onClick={() => {
+            setStoryOpen(false);
+            setSyncSheetOpen(true);
+          }}
+        >
+          Başlangıç tarihini düzenle
+        </Button>
+      </BottomSheet>
+      <BottomSheet
+        open={moodOpen}
+        title="Bugün kalbin nasıl?"
+        onClose={() => setMoodOpen(false)}
+      >
+        <div className="mood-options">
+          {MOOD_OPTIONS.map((m) => (
+            <button
+              key={m.id}
+              aria-pressed={moodDraft === m.id}
+              className={`mood-option ${moodDraft === m.id ? "selected" : ""}`}
+              style={{ background: m.soft }}
+              onClick={() => setMoodDraft(m.id)}
+            >
+              <Icon name={m.icon} size={28} />
+              <span>{m.label}</span>
+            </button>
+          ))}
+        </div>
+        <Input
+          label="Ona bir şey söyle"
+          value={messageDraft}
+          onChange={setMessageDraft}
+          placeholder="Bugün aklımdan geçen…"
+          maxLength={160}
+          multiline
+          rows={2}
+        />
+        <Button
+          icon="heart"
+          fullWidth
+          onClick={() => {
+            updateMood(moodDraft, messageDraft);
+            setMoodOpen(false);
+          }}
+        >
+          Ruh halimi paylaş
         </Button>
       </BottomSheet>
     </div>

@@ -1,5 +1,9 @@
 import { useMemo, useState } from "react";
-import { DEFAULT_MONTHLY_TARGET, PARTNERS, QUICK_SAVING_AMOUNTS } from "@shared/constants";
+import {
+  DEFAULT_MONTHLY_TARGET,
+  PARTNERS,
+  QUICK_SAVING_AMOUNTS,
+} from "@shared/constants";
 import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
@@ -40,7 +44,9 @@ export function SavingsScreen() {
   } = useAppStore();
 
   const me = activePartner ?? "adil";
-  const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthKey());
+  const [selectedMonth, setSelectedMonth] = useState<string>(() =>
+    getCurrentMonthKey(),
+  );
   const [entrySheetOpen, setEntrySheetOpen] = useState(false);
   const [targetSheetOpen, setTargetSheetOpen] = useState(false);
   const [goalSheetOpen, setGoalSheetOpen] = useState(false);
@@ -48,7 +54,9 @@ export function SavingsScreen() {
   const [amountInput, setAmountInput] = useState("");
   const [noteInput, setNoteInput] = useState("");
   const [goalIdInput, setGoalIdInput] = useState("");
-  const [targetInput, setTargetInput] = useState(String(DEFAULT_MONTHLY_TARGET));
+  const [targetInput, setTargetInput] = useState(
+    String(DEFAULT_MONTHLY_TARGET),
+  );
   const [goalTitle, setGoalTitle] = useState("");
   const [goalTarget, setGoalTarget] = useState("");
 
@@ -82,7 +90,8 @@ export function SavingsScreen() {
 
   const monthlyTarget =
     state.monthlyTargets[selectedMonth]?.amount ?? DEFAULT_MONTHLY_TARGET;
-  const pct = monthlyTarget > 0 ? Math.round((monthTotal / monthlyTarget) * 100) : 0;
+  const pct =
+    monthlyTarget > 0 ? Math.round((monthTotal / monthlyTarget) * 100) : 0;
 
   const sixMonthPoints = useMemo(() => {
     const points = [];
@@ -108,7 +117,7 @@ export function SavingsScreen() {
 
   function handleSaveEntry() {
     const val = Number(amountInput.replace(",", "."));
-    if (!Number.isFinite(val) || val <= 0) {
+    if (!Number.isFinite(val) || val < 0.01) {
       notify("Geçerli bir tutar girin.", "danger");
       return;
     }
@@ -126,7 +135,7 @@ export function SavingsScreen() {
 
   function handleSaveTarget() {
     const val = Number(targetInput.replace(",", "."));
-    if (!Number.isFinite(val) || val <= 0) {
+    if (!Number.isFinite(val) || val < 0.01) {
       notify("Geçerli bir hedef tutar girin.", "danger");
       return;
     }
@@ -136,7 +145,7 @@ export function SavingsScreen() {
 
   function handleCreateGoal() {
     const val = Number(goalTarget.replace(",", "."));
-    if (!goalTitle.trim() || !Number.isFinite(val) || val <= 0) {
+    if (!goalTitle.trim() || !Number.isFinite(val) || val < 0.01) {
       notify("Hedef adı ve tutarını doldurun.", "danger");
       return;
     }
@@ -154,32 +163,56 @@ export function SavingsScreen() {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <ScreenHeading
-        eyebrow="AYLIK BİRİKİM"
-        title="Ortak Kumbara"
-        subtitle="Bu ay ne kadar biriktirdiğinizi ve ortak hayallerinize ne kadar kaldığını takip edin."
+        eyebrow="KÜÇÜK KATKILAR, BÜYÜK HAYALLER"
+        title="Hayal kumbaramız"
+        subtitle="Birlikte kurduğumuz yarınlara, biraz daha yakın."
         icon="piggy"
-        iconBg={colors.coralSoft}
+        iconBg={colors.mintSoft}
       />
 
       {/* Ay Seçici */}
       <Surface radius={radii.lg} padding="10px 14px">
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
           <Squircle
             as="button"
             onClick={() => setSelectedMonth((m) => shiftMonthKey(m, -1))}
             aria-label="Önceki ay"
             radius={radii.sm}
             background={colors.surfaceAlt}
-            style={{ width: 38, height: 38, display: "flex", alignItems: "center", justifyContent: "center" }}
+            style={{
+              width: 44,
+              height: 44,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
           >
             <Icon name="chevron-left" size={20} />
           </Squircle>
 
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+            }}
+          >
             <span style={{ fontSize: 16, fontWeight: 800, color: colors.ink }}>
               {formatMonthLabel(selectedMonth)}
             </span>
-            <span style={{ fontSize: 11, fontWeight: 600, color: colors.textSecondary }}>
+            <span
+              style={{
+                fontSize: 12,
+                fontWeight: 600,
+                color: colors.textSecondary,
+              }}
+            >
               Toplam birikim: {formatCurrencyTRY(totalAllTime)}
             </span>
           </div>
@@ -190,7 +223,13 @@ export function SavingsScreen() {
             aria-label="Sonraki ay"
             radius={radii.sm}
             background={colors.surfaceAlt}
-            style={{ width: 38, height: 38, display: "flex", alignItems: "center", justifyContent: "center" }}
+            style={{
+              width: 44,
+              height: 44,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
           >
             <Icon name="chevron-right" size={20} />
           </Squircle>
@@ -200,13 +239,23 @@ export function SavingsScreen() {
       {/* Bu Ay Biriktirdiğimiz Özet Kartı */}
       <Squircle
         radius={radii.card}
-        background={colors.ink}
-        style={{ padding: 20, color: colors.white }}
+        background={colors.mintSoft}
+        style={{ padding: 22, color: colors.ink }}
       >
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: colors.mint }}>
-              {formatMonthLabel(selectedMonth)} Birikimi
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 10,
+              flexWrap: "wrap",
+            }}
+          >
+            <span
+              style={{ fontSize: 13, fontWeight: 700, color: colors.green }}
+            >
+              Bu ay birlikte biriktirdik
             </span>
             <button
               type="button"
@@ -218,24 +267,42 @@ export function SavingsScreen() {
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 5,
-                fontSize: 11,
+                fontSize: 12,
                 fontWeight: 700,
-                color: colors.onDarkMuted,
-                background: "rgba(255,255,255,0.12)",
-                padding: "5px 10px",
-                borderRadius: 12,
+                color: colors.green,
+                background: colors.surface,
+                minHeight: 44,
+                padding: "8px 12px",
+                borderRadius: 16,
               }}
             >
               <span>Hedef: {formatCurrencyTRY(monthlyTarget)}</span>
-              <Icon name="edit" size={13} color="#C7EFDF" />
+              <Icon name="edit" size={15} />
             </button>
           </div>
 
-          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
-            <span style={{ fontSize: 34, fontWeight: 800, letterSpacing: "-1.2px" }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "baseline",
+              justifyContent: "space-between",
+              gap: 10,
+              flexWrap: "wrap",
+            }}
+          >
+            <span
+              style={{
+                fontSize: 36,
+                fontWeight: 800,
+                letterSpacing: "-1.2px",
+                overflowWrap: "anywhere",
+              }}
+            >
               {formatCurrencyTRY(monthTotal)}
             </span>
-            <span style={{ fontSize: 13, fontWeight: 800, color: colors.mint }}>
+            <span
+              style={{ fontSize: 14, fontWeight: 800, color: colors.green }}
+            >
               %{pct}
             </span>
           </div>
@@ -243,16 +310,25 @@ export function SavingsScreen() {
           <ProgressBar
             value={monthTotal}
             max={monthlyTarget}
-            color={colors.mint}
-            trackColor="rgba(255,255,255,0.16)"
+            color={colors.green}
+            trackColor={colors.surface}
             height={11}
           />
 
-          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, fontWeight: 700 }}>
-            <span style={{ color: "#9AB6FF" }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              gap: 10,
+              flexWrap: "wrap",
+              fontSize: 13,
+              fontWeight: 700,
+            }}
+          >
+            <span style={{ color: PARTNERS.adil.badgeText }}>
               Adil: {formatCurrencyTRY(adilMonthTotal)}
             </span>
-            <span style={{ color: "#FFAEC1" }}>
+            <span style={{ color: PARTNERS.sevgi.badgeText }}>
               Sevgi: {formatCurrencyTRY(sevgiMonthTotal)}
             </span>
           </div>
@@ -262,21 +338,38 @@ export function SavingsScreen() {
       {/* Hızlı Kumbara Ekleme */}
       <Surface radius={radii.card} padding={16}>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 8,
+              flexWrap: "wrap",
+            }}
+          >
             <span style={{ fontSize: 14, fontWeight: 800, color: colors.ink }}>
-              {PARTNERS[me].name} olarak hızlı ekle
+              {PARTNERS[me].name}, bugün ne ekleyelim?
             </span>
             <Button
               variant="ghost"
               size="sm"
               icon="plus"
-              onClick={() => setEntrySheetOpen(true)}
+              onClick={() => {
+                setGoalIdInput("");
+                setEntrySheetOpen(true);
+              }}
             >
               Özel Tutar
             </Button>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(4, 1fr)",
+              gap: 8,
+            }}
+          >
             {QUICK_SAVING_AMOUNTS.map((amt) => (
               <Squircle
                 key={amt}
@@ -292,7 +385,8 @@ export function SavingsScreen() {
                 background={colors.mintSoft}
                 style={{
                   padding: "11px 6px",
-                  fontSize: 12,
+                  minHeight: 48,
+                  fontSize: 13,
                   fontWeight: 800,
                   color: colors.green,
                   textAlign: "center",
@@ -310,38 +404,85 @@ export function SavingsScreen() {
 
       {/* Ortak Hedefler */}
       <SectionTitle
-        title="Ortak Hayal Hedefleri"
-        actionLabel="+ Yeni Hedef"
+        title="Birlikte hayal ettiklerimiz"
+        actionLabel="+ Yeni hayal"
         onAction={() => setGoalSheetOpen(true)}
       />
       <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {activeGoals.length === 0 && (
+          <EmptyState
+            icon="gift"
+            title="İlk hayalimizi kuralım"
+            description="Bir tatil, konser veya küçük bir kaçamak… Birlikte bir hedef seçelim."
+            actionLabel="Hayal ekle"
+            onAction={() => setGoalSheetOpen(true)}
+          />
+        )}
         {activeGoals.map((goal) => {
           const collected = activeEntries
             .filter((e) => e.goalId === goal.id)
             .reduce((sum, e) => sum + e.amount, 0);
           return (
             <Surface key={goal.id} radius={radii.lg} padding={16}>
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <div
+                style={{ display: "flex", flexDirection: "column", gap: 10 }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                  }}
+                >
+                  <div
+                    style={{ display: "flex", alignItems: "center", gap: 10 }}
+                  >
                     <Squircle
                       radius={radii.sm}
                       background={colors.primarySoft}
-                      style={{ width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center" }}
+                      style={{
+                        width: 40,
+                        height: 40,
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
                     >
                       <Icon name="gift" size={22} />
                     </Squircle>
-                    <div style={{ display: "flex", flexDirection: "column" }}>
-                      <span style={{ fontSize: 14, fontWeight: 800, color: colors.ink }}>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        minWidth: 0,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: 15,
+                          fontWeight: 800,
+                          color: colors.ink,
+                          overflowWrap: "anywhere",
+                        }}
+                      >
                         {goal.title}
                       </span>
-                      <span style={{ fontSize: 11, fontWeight: 600, color: colors.textSecondary }}>
-                        {formatCurrencyTRY(collected)} / {formatCurrencyTRY(goal.targetAmount)}
+                      <span
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 600,
+                          color: colors.textSecondary,
+                        }}
+                      >
+                        {formatCurrencyTRY(collected)} /{" "}
+                        {formatCurrencyTRY(goal.targetAmount)}
                       </span>
                     </div>
                   </div>
                   <button
                     type="button"
+                    className="icon-button"
                     aria-label="Hedefi sil"
                     onClick={() => deleteSavingGoal(goal.id)}
                   >
@@ -349,7 +490,23 @@ export function SavingsScreen() {
                   </button>
                 </div>
 
-                <ProgressBar value={collected} max={goal.targetAmount} color={goal.accent} />
+                <ProgressBar
+                  value={collected}
+                  max={goal.targetAmount}
+                  color={goal.accent}
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  icon="plus"
+                  fullWidth
+                  onClick={() => {
+                    setGoalIdInput(goal.id);
+                    setEntrySheetOpen(true);
+                  }}
+                >
+                  Bu hayale katkı ekle
+                </Button>
               </div>
             </Surface>
           );
@@ -365,7 +522,7 @@ export function SavingsScreen() {
         <EmptyState
           icon="piggy"
           title="Bu ay henüz birikim girilmemiş"
-          description="Yukarıdaki hızlı butonlarla ilk birikimi ekleyebilirsiniz."
+          description="Her küçük katkı bizi hayallerimize biraz daha yaklaştırır."
           actionLabel="Birikim Ekle"
           onAction={() => setEntrySheetOpen(true)}
         />
@@ -373,25 +530,51 @@ export function SavingsScreen() {
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
           {monthEntries.map((entry) => (
             <Surface key={entry.id} radius={radii.lg} padding="12px 14px">
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+              <div
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 10,
+                }}
+              >
+                <div
+                  style={{ display: "flex", flexDirection: "column", gap: 4 }}
+                >
+                  <div
+                    style={{ display: "flex", alignItems: "center", gap: 6 }}
+                  >
                     <Badge partner={entry.addedBy} />
-                    <span style={{ fontSize: 11, color: colors.muted, fontWeight: 600 }}>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        color: colors.muted,
+                        fontWeight: 600,
+                      }}
+                    >
                       {formatShortDate(entry.createdAt)}
                     </span>
                   </div>
-                  <span style={{ fontSize: 13, fontWeight: 700, color: colors.ink }}>
+                  <span
+                    style={{ fontSize: 13, fontWeight: 700, color: colors.ink }}
+                  >
                     {entry.note}
                   </span>
                 </div>
 
                 <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <span style={{ fontSize: 15, fontWeight: 800, color: colors.green }}>
+                  <span
+                    style={{
+                      fontSize: 15,
+                      fontWeight: 800,
+                      color: colors.green,
+                    }}
+                  >
                     +{formatCurrencyTRY(entry.amount)}
                   </span>
                   <button
                     type="button"
+                    className="icon-button"
                     aria-label="Kaydı sil"
                     onClick={() => deleteSavingEntry(entry.id)}
                   >
@@ -445,7 +628,12 @@ export function SavingsScreen() {
             </div>
           </div>
         )}
-        <Button variant="primary" fullWidth icon="check" onClick={handleSaveEntry}>
+        <Button
+          variant="primary"
+          fullWidth
+          icon="check"
+          onClick={handleSaveEntry}
+        >
           Kumbaraya Ekle
         </Button>
       </BottomSheet>
@@ -463,7 +651,12 @@ export function SavingsScreen() {
           value={targetInput}
           onChange={setTargetInput}
         />
-        <Button variant="primary" fullWidth icon="check" onClick={handleSaveTarget}>
+        <Button
+          variant="primary"
+          fullWidth
+          icon="check"
+          onClick={handleSaveTarget}
+        >
           Hedefi Güncelle
         </Button>
       </BottomSheet>
@@ -487,7 +680,12 @@ export function SavingsScreen() {
           value={goalTarget}
           onChange={setGoalTarget}
         />
-        <Button variant="primary" fullWidth icon="check" onClick={handleCreateGoal}>
+        <Button
+          variant="primary"
+          fullWidth
+          icon="check"
+          onClick={handleCreateGoal}
+        >
           Hedef Oluştur
         </Button>
       </BottomSheet>

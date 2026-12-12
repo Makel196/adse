@@ -21,7 +21,7 @@ export function Surface({
       radius={radius}
       background={background}
       borderColor={colors.border}
-      borderWidth={1}
+      borderWidth={0}
       style={{
         width: "100%",
         padding,

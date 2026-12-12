@@ -4,6 +4,7 @@ import { Icon } from "@/components/atoms/Icon";
 import { Squircle } from "@/components/atoms/Squircle";
 import { Surface } from "@/components/atoms/Surface";
 import { colors, radii } from "@/constants/theme";
+import { playSound } from "@/services/soundService";
 import type { SpinDecisionWheelProps } from "./SpinDecisionWheel.types";
 
 /**
@@ -29,6 +30,7 @@ export function SpinDecisionWheel({
   function spin() {
     if (items.length === 0 || spinning) return;
     setSpinning(true);
+    playSound("turn");
     let ticks = 0;
     const maxTicks = 14;
     if (intervalRef.current) window.clearInterval(intervalRef.current);
@@ -40,6 +42,7 @@ export function SpinDecisionWheel({
       if (ticks >= maxTicks) {
         if (intervalRef.current) window.clearInterval(intervalRef.current);
         setSpinning(false);
+        playSound("success");
       }
     }, 85);
   }
@@ -47,7 +50,13 @@ export function SpinDecisionWheel({
   return (
     <Surface radius={radii.card} padding={18}>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+          }}
+        >
           <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
             <span style={{ fontSize: 16, fontWeight: 800, color: colors.ink }}>
               {title}

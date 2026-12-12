@@ -2,11 +2,8 @@ import { useState } from "react";
 import { Icon } from "@/components/atoms/Icon";
 import { Squircle } from "@/components/atoms/Squircle";
 import { radii } from "@/constants/theme";
-import {
-  BUTTON_PALETTES,
-  BUTTON_RADIUS,
-  BUTTON_SIZES,
-} from "./Button.styles";
+import { playSound, unlockSounds } from "@/services/soundService";
+import { BUTTON_PALETTES, BUTTON_RADIUS, BUTTON_SIZES } from "./Button.styles";
 import type { ButtonProps } from "./Button.types";
 
 /**
@@ -38,8 +35,10 @@ export function Button({
       type={type}
       disabled={isDisabled}
       onClick={(e) => {
+        if (e.isTrusted) unlockSounds();
         setTap((v) => v + 1);
         onClick?.(e as React.MouseEvent<HTMLButtonElement>);
+        if (e.isTrusted) playSound("tap");
       }}
       radius={variant === "link" ? radii.xs : BUTTON_RADIUS}
       background={palette.bg}
@@ -49,7 +48,8 @@ export function Button({
         display: "inline-flex",
         alignItems: "center",
         justifyContent: "center",
-        gap: 10,
+        gap: 8,
+        minWidth: 0,
         width: fullWidth ? "100%" : undefined,
         color: palette.fg,
         fontWeight: 700,
@@ -77,12 +77,7 @@ export function Button({
                 flexShrink: 0,
               }}
             >
-              <Icon
-                name={icon}
-                size={16}
-                color={variant === "primary" ? "#C7EFDF" : undefined}
-                trigger={tap}
-              />
+              <Icon name={icon} size={16} trigger={tap} />
             </span>
           )}
         </>

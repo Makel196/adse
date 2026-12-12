@@ -1,12 +1,7 @@
 export type PartnerId = "adil" | "sevgi";
 
 export type MoodType =
-  | "mutlu"
-  | "ozledim"
-  | "romantik"
-  | "enerjik"
-  | "sakin"
-  | "yorgun";
+  "mutlu" | "ozledim" | "romantik" | "enerjik" | "sakin" | "yorgun";
 
 export type MovieStatus = "watchlist" | "watching" | "watched";
 export type MovieMediaType = "film" | "dizi" | "anime" | "belgesel";
@@ -130,6 +125,7 @@ export interface SpecialDateItem {
   id: string;
   title: string;
   date: string;
+  omitYear?: boolean;
   repeatYearly: boolean;
   icon: string;
   updatedAt: number;
@@ -153,6 +149,7 @@ export interface PartnerStatus {
 
 export interface CoupleAppState {
   version: number;
+  personalDatesVersion?: number;
   relationshipStartDate: string;
   partnerStatuses: Record<PartnerId, PartnerStatus>;
   movies: MovieItem[];
