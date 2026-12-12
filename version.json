@@ -1,11 +1,14 @@
 {
-  "version": "2.3.2",
-  "buildId": "2.3.2-20261212181126858",
-  "builtAt": "2026-12-12T18:11:26.858Z",
+  "version": "2.7.0",
+  "buildId": "2.7.0-20261212203623128",
+  "builtAt": "2026-12-12T20:36:23.128Z",
   "android": {
-    "runtimeVersion": "2.3",
-    "version": "2.3.0",
-    "versionCode": 5
+    "runtimeVersion": "2.7",
+    "version": "2.7.0",
+    "versionCode": 8,
+    "sha256": "29f0b8d87aa9369e9430c6568753db70271eee88389519379f501e2bb04003be",
+    "size": 2986501,
+    "url": "https://github.com/Makel196/adse/releases/download/v2.7.0/ADSE.apk"
   },
-  "notes": "Tarih alanlarına ADSE’ye özel, temaya uyumlu bir takvim eklendi. Ay ve yıl seçimiyle önemli günlerinizi daha rahat seçebilirsiniz."
+  "notes": "YouTube ve video oynatıcılarında kişiye özel tam ekran eklendi. Güncel Android'de desteklenen site oynatıcısını birlikte izlemeyi deneyebilirsiniz. Yeni Android sürümü uygulama içinden indirilir; son kurulumu siz onaylarsınız."
 }
