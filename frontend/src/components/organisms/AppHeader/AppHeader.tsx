@@ -15,7 +15,7 @@ export function AppHeader() {
     <>
       <header className="app-header">
         <div className="header-brand">
-          <BrandLogo size={42} />
+          <BrandLogo size={42} interactive />
           <div>
             <span className="brand-word">
               adse<span className="brand-dot">.</span>

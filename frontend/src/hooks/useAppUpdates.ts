@@ -42,6 +42,7 @@ export function useAppUpdates() {
   }, []);
 
   const installUpdateNow = useCallback(async () => {
+    setDialogOpen(false);
     setApplying(true);
     await new Promise((r) => window.setTimeout(r, 950));
     await applyUpdate();

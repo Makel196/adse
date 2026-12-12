@@ -110,7 +110,7 @@ export function SyncSettingsSheet() {
               paddingBottom: 6,
             }}
           >
-            <BrandLogo size={58} />
+            <BrandLogo size={58} interactive />
             <div>
               <strong style={{ fontSize: 19 }}>Adil & Sevgi</strong>
               <p

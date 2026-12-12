@@ -373,7 +373,7 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
     >
       {!embedded && (
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          <BrandLogo size={42} />
+          <BrandLogo size={42} interactive />
           <span
             style={{ fontSize: 25, fontWeight: 800, letterSpacing: "-1px" }}
           >

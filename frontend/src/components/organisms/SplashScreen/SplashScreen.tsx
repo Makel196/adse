@@ -3,7 +3,7 @@ import { BrandLogo } from "@/components/atoms/BrandLogo";
 import { IntroBackdrop } from "./IntroBackdrop";
 import type { SplashScreenProps } from "./SplashScreen.types";
 
-export const ADSE_INTRO_DURATION_MS = 1850;
+export const ADSE_INTRO_DURATION_MS = 2300;
 export const ADSE_INTRO_EXIT_MS = 260;
 
 function prefersSimpleEntrance() {

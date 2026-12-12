@@ -1,23 +1,45 @@
+import { useEffect, useState } from "react";
 import "@/styles/entrance-motion.css";
+import "@/styles/brand-reactions.css";
 import type { BrandLogoProps } from "./BrandLogo.types";
 
 export function BrandLogo({
   size = 40,
   animated = false,
   mode,
+  interactive = false,
   className,
   style,
 }: BrandLogoProps) {
-  const motion = mode ?? (animated ? "intro" : "static");
+  const [replay, setReplay] = useState(0);
+  const [visible, setVisible] = useState(() =>
+    typeof document === "undefined" || document.visibilityState !== "hidden",
+  );
+  const motion = interactive && replay > 0
+    ? "affection"
+    : mode ?? (animated ? "intro" : interactive ? "affection" : "static");
+  const looping = motion === "updating" || motion === "syncing";
 
-  return (
+  useEffect(() => {
+    if (!looping) return;
+    const updateVisibility = () => setVisible(document.visibilityState !== "hidden");
+    updateVisibility();
+    document.addEventListener("visibilitychange", updateVisibility);
+    return () => document.removeEventListener("visibilitychange", updateVisibility);
+  }, [looping]);
+
+  const logo = (
     <svg
+      key={`${motion}:${replay}`}
       width={size}
       height={size}
       viewBox="0 0 512 512"
       fill="none"
-      role="img"
-      aria-label="Birbirine sarılan Adil ve Sevgi"
+      role={interactive ? undefined : "img"}
+      aria-label={interactive ? undefined : "Birbirine sarılan Adil ve Sevgi"}
+      aria-hidden={interactive || undefined}
+      focusable="false"
+      data-brand-active={!looping || visible}
       className={`brand-motion brand-motion--${motion}${className ? ` ${className}` : ""}`}
       style={{ display: "block", flexShrink: 0, ...style }}
     >
@@ -60,5 +82,19 @@ export function BrandLogo({
         <path d="M387 169C389 181 391 184 403 186C391 188 389 191 387 203C385 191 382 188 371 186C382 184 385 181 387 169Z" fill="#FFF8F5" />
       </g>
     </svg>
+  );
+
+  if (!interactive) return logo;
+
+  return (
+    <button
+      type="button"
+      className="brand-reaction-button"
+      aria-label="ADSE simgesini canlandır"
+      title="ADSE simgesini canlandır"
+      onClick={() => setReplay((value) => value + 1)}
+    >
+      {logo}
+    </button>
   );
 }

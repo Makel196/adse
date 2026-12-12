@@ -1,0 +1,89 @@
+/* Each scene moves the couple's own layers, leaving the filled icon intact. */
+.brand-reaction-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.brand-reaction-button:focus-visible { outline: 3px solid var(--primary); outline-offset: 4px; }
+.brand-motion .brand-eyes-adil { transform-box: view-box; transform-origin: 226px 258px; }
+.brand-motion .brand-eyes-sevgi { transform-box: view-box; transform-origin: 275px 258px; }
+
+/* A short snuggle, sleepy blink and two heartbeats on entry or a tap. */
+.brand-motion--affection .brand-character-adil { animation: brand-affection-left 1600ms cubic-bezier(.22,.7,.2,1); }
+.brand-motion--affection .brand-character-sevgi { animation: brand-affection-right 1600ms cubic-bezier(.22,.7,.2,1); }
+.brand-motion--affection .brand-hug-adil { animation: brand-affection-arm-left 1600ms ease-in-out; }
+.brand-motion--affection .brand-hug-sevgi { animation: brand-affection-arm-right 1600ms ease-in-out; }
+.brand-motion--affection .brand-eyes-adil,
+.brand-motion--affection .brand-eyes-sevgi { animation: brand-affection-blink 1600ms ease-in-out; }
+.brand-motion--affection .brand-heart { animation: brand-affection-heart 1600ms ease-in-out; }
+.brand-motion--affection .brand-spark-left { animation: brand-affection-glint 1600ms ease-in-out; }
+.brand-motion--affection .brand-spark-right { animation: brand-affection-glint 1600ms 120ms ease-in-out; }
+
+/* Welcome: a closer embrace and a little heart sent up between them. */
+.brand-motion--welcome .brand-character-adil { animation: brand-welcome-left 1150ms cubic-bezier(.2,.8,.2,1); }
+.brand-motion--welcome .brand-character-sevgi { animation: brand-welcome-right 1150ms cubic-bezier(.2,.8,.2,1); }
+.brand-motion--welcome .brand-hug-adil { animation: brand-welcome-arm-left 1150ms ease-in-out; }
+.brand-motion--welcome .brand-hug-sevgi { animation: brand-welcome-arm-right 1150ms ease-in-out; }
+.brand-motion--welcome .brand-eyes-adil,
+.brand-motion--welcome .brand-eyes-sevgi { animation: brand-welcome-blink 1150ms ease-in-out; }
+.brand-motion--welcome .brand-heart { animation: brand-welcome-heart 1150ms ease-out; }
+.brand-motion--welcome .brand-spark-left,
+.brand-motion--welcome .brand-spark-right { animation: brand-welcome-glint 1150ms ease-out; }
+
+/* Updating starts at once, so even a fast reload shows the choreography. */
+.brand-motion--updating .brand-character-adil { animation: brand-update-nod 900ms ease-in-out infinite; }
+.brand-motion--updating .brand-character-sevgi { animation: brand-update-nod 900ms -450ms ease-in-out infinite; }
+.brand-motion--updating .brand-heart { animation: brand-update-heart 900ms ease-in-out infinite; }
+.brand-motion--updating .brand-spark-left { animation: brand-update-step 900ms steps(3, end) infinite; }
+.brand-motion--updating .brand-spark-right { animation: brand-update-step 900ms -300ms steps(3, end) infinite; }
+.brand-motion--updating .brand-moon { animation: brand-update-moon 900ms -150ms ease-in-out infinite; }
+
+/* Syncing: mirrored movement and a heart travelling from one side to the other. */
+.brand-motion--syncing .brand-character-adil { animation: brand-sync-left 1500ms ease-in-out infinite; }
+.brand-motion--syncing .brand-character-sevgi { animation: brand-sync-right 1500ms ease-in-out infinite; }
+.brand-motion--syncing .brand-hug-adil { animation: brand-sync-arm-left 1500ms ease-in-out infinite; }
+.brand-motion--syncing .brand-hug-sevgi { animation: brand-sync-arm-right 1500ms ease-in-out infinite; }
+.brand-motion--syncing .brand-heart { animation: brand-sync-heart 1500ms ease-in-out infinite; }
+.brand-motion--syncing .brand-spark-left { animation: brand-sync-signal 1500ms ease-in-out infinite; }
+.brand-motion--syncing .brand-spark-right { animation: brand-sync-signal 1500ms -750ms ease-in-out infinite; }
+.brand-motion[data-brand-active="false"] * { animation-play-state: paused !important; }
+
+@keyframes brand-affection-left { 0%,100% { transform: translateX(0) rotate(0); } 28%,65% { transform: translateX(12px) rotate(4deg); } 79% { transform: translateX(-2px) rotate(-1deg); } }
+@keyframes brand-affection-right { 0%,100% { transform: translateX(0) rotate(0); } 28%,65% { transform: translateX(-12px) rotate(-4deg); } 79% { transform: translateX(2px) rotate(1deg); } }
+@keyframes brand-affection-arm-left { 0%,100% { transform: rotate(0); } 32%,66% { transform: translate(4px,-3px) rotate(7deg); } }
+@keyframes brand-affection-arm-right { 0%,100% { transform: rotate(0); } 32%,66% { transform: translate(-4px,-3px) rotate(-7deg); } }
+@keyframes brand-affection-blink { 0%,25%,41%,100% { transform: scaleY(1); } 32%,34% { transform: scaleY(.12); } }
+@keyframes brand-affection-heart { 0%,23%,100% { transform: scale(1); } 35% { transform: translateY(-5px) scale(1.24); } 45% { transform: scale(.96); } 56% { transform: translateY(-5px) scale(1.17); } 73% { transform: scale(1); } }
+@keyframes brand-affection-glint { 0%,100% { transform: scale(1); opacity: 1; } 25% { transform: scale(.65); opacity: .45; } 55% { transform: scale(1.28); opacity: 1; } }
+@keyframes brand-welcome-left { 0%,100% { transform: translateX(0) rotate(0); } 32%,67% { transform: translateX(17px) rotate(6deg); } 82% { transform: translateX(7px) rotate(2deg); } }
+@keyframes brand-welcome-right { 0%,100% { transform: translateX(0) rotate(0); } 32%,67% { transform: translateX(-17px) rotate(-6deg); } 82% { transform: translateX(-7px) rotate(-2deg); } }
+@keyframes brand-welcome-arm-left { 0%,100% { transform: rotate(0); } 37%,70% { transform: translate(8px,-5px) rotate(10deg); } }
+@keyframes brand-welcome-arm-right { 0%,100% { transform: rotate(0); } 37%,70% { transform: translate(-8px,-5px) rotate(-10deg); } }
+@keyframes brand-welcome-blink { 0%,32%,60%,100% { transform: scaleY(1); } 42%,47% { transform: scaleY(.12); } }
+@keyframes brand-welcome-heart { 0% { transform: translateY(8px) scale(.75); } 26% { transform: translateY(-13px) scale(1.3); } 50% { transform: translateY(-21px) scale(1.12); } 75% { transform: translateY(-4px) scale(1.22); } 100% { transform: translateY(0) scale(1); } }
+@keyframes brand-welcome-glint { 0% { transform: scale(.4); opacity: .3; } 40% { transform: scale(1.5); opacity: 1; } 70% { transform: scale(.85); } 100% { transform: scale(1); opacity: 1; } }
+@keyframes brand-update-nod { 0%,100% { transform: translateY(0) rotate(0); } 35% { transform: translateY(-11px) rotate(-3deg); } 65% { transform: translateY(2px) rotate(2deg); } }
+@keyframes brand-update-heart { 0%,100% { transform: scale(1); } 35% { transform: translateY(-7px) scale(1.17); } 70% { transform: scale(.94); } }
+@keyframes brand-update-step { 0%,100% { transform: scale(.7); opacity: .4; } 35% { transform: scale(1.1); opacity: .75; } 70% { transform: scale(1.4); opacity: 1; } }
+@keyframes brand-update-moon { 0%,100% { transform: scale(1); } 45% { transform: scale(1.16); } }
+@keyframes brand-sync-left { 0%,100% { transform: translateX(-5px) rotate(-2deg); } 50% { transform: translateX(9px) rotate(3deg); } }
+@keyframes brand-sync-right { 0%,100% { transform: translateX(5px) rotate(2deg); } 50% { transform: translateX(-9px) rotate(-3deg); } }
+@keyframes brand-sync-arm-left { 0%,100% { transform: rotate(-3deg); } 50% { transform: translate(3px,-2px) rotate(5deg); } }
+@keyframes brand-sync-arm-right { 0%,100% { transform: rotate(3deg); } 50% { transform: translate(-3px,-2px) rotate(-5deg); } }
+@keyframes brand-sync-heart { 0%,100% { transform: translateX(-15px) scale(.95); } 25%,75% { transform: translateY(-7px) scale(1.13); } 50% { transform: translateX(15px) scale(.95); } }
+@keyframes brand-sync-signal { 0%,100% { transform: scale(.8); opacity: .45; } 50% { transform: scale(1.25); opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-motion--affection *, .brand-motion--welcome *, .brand-motion--updating *, .brand-motion--syncing * { animation: none !important; }
+}

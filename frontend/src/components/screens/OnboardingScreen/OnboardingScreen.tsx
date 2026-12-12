@@ -11,7 +11,7 @@ export function OnboardingScreen() {
   return (
     <main className="onboarding no-scrollbar">
       <div className="onboarding-brand">
-        <BrandLogo size={40} />
+        <BrandLogo size={40} interactive />
         <span>
           adse<span className="brand-dot">.</span>
         </span>
