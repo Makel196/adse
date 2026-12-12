@@ -1,6 +1,6 @@
 {
-  "version": "1.4.1",
-  "buildId": "1.4.1-20261212123727352",
-  "builtAt": "2026-12-12T12:37:27.352Z",
-  "notes": "Temiz başlangıç: boş listeler, sıfır birikim ve puan; örnek kayıtlar kaldırıldı."
+  "version": "1.4.2",
+  "buildId": "1.4.2-20261212124559508",
+  "builtAt": "2026-12-12T12:45:59.508Z",
+  "notes": "Tüm pencerelerde daha büyük ve belirgin kapatma düğmeleri."
 }
