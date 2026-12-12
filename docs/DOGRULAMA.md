@@ -333,3 +333,6 @@ Tür kontrolü, **259 frontend**, **11 ses**, gerçek PGlite dahil **23 push**, 
 
 
 2.8.0/code9 direct APK aynı sertifikayla imzalandı: **2.986.701 bayt**, SHA-256 `06978e82004340b7cf96b125f37e44e25d46e04501fd4831ea8d46b3fd299b34`. Gerçek APK bilgileriyle manifest doldurulduktan sonra **9 yayın/Git** kontrolü, üretim build ve Pages dry-run geçti. Android 2.7 üzerinde yeni web açılırsa reddedilmiş izin için henüz bulunmayan native ayar açma işlevi vaat edilmez; elle izin adımları ve paket güncellemesi gösterilir. Bu uyum metninden sonra 24 bildirim kontrolü ve tür kontrolü tekrar geçti.
+
+
+2.8.0 yayımlandı: kaynak `341d0e1`, GitHub latest `v2.8.0`, Pages `2.8.0-20261212222704909`. Herkese açık sabit sürüm APK’sı anonim indirilip boyut/özet eşleştirildi. Canlı ana sayfa, `version.json` ve service worker aynı build ile doğrulandı; Android code9 ve SHA-256 yerel paketle eşleşti. Sürüm bildirimi scripti, özel sunucu kurulumu eksik olduğundan başarısız döndü; yeni web/APK yayını çalışır durumda kaldı. Kapalı uygulamaya bildirim gönderildi veya telefonda filmin oynadığı doğrulandı diye sayılmaz.
