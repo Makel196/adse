@@ -17,7 +17,11 @@ export function MobileAppLayout({ children }: MobileAppLayoutProps) {
     <div className="app-phone-shell">
       <ToastBanner toast={toast} />
       <AppHeader />
-      <main className="app-scroll-area no-scrollbar">{children}</main>
+      <main className="app-scroll-area no-scrollbar">
+        <div key={activeTab} className="anim-screen-enter">
+          {children}
+        </div>
+      </main>
       <BottomTabBar
         tabs={APP_TABS}
         activeTab={activeTab}
