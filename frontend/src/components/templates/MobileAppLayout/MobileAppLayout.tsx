@@ -7,6 +7,7 @@ import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
 import type { MobileAppLayoutProps } from "./MobileAppLayout.types";
+import { getNativeUpdate } from "@/utils/nativeUpdate";
 
 /**
  * Sabit başlık, güncelleme bildirim şeridi, animasyonlu ekran alanı ve çentikli alt menü kabuğu.
@@ -15,6 +16,10 @@ import type { MobileAppLayoutProps } from "./MobileAppLayout.types";
 export function MobileAppLayout({ children }: MobileAppLayoutProps) {
   const { activeTab, setActiveTab, updates } = useAppStore();
   const cloud = useCloudAccount();
+  const nativeUpdate = getNativeUpdate(
+    typeof navigator !== "undefined" ? navigator.userAgent : "",
+    updates.remoteInfo?.android,
+  );
 
   return (
     <div className="app-layout">
@@ -27,10 +32,11 @@ export function MobileAppLayout({ children }: MobileAppLayoutProps) {
         </Squircle>
       )}
 
-      {updates.hasUpdate && (
+      {(updates.hasUpdate || nativeUpdate.hasUpdate) && (
         <div style={{ padding: "0 14px 4px", flexShrink: 0 }}>
           <Squircle
             as="button"
+            type="button"
             onClick={() => updates.setDialogOpen(true)}
             radius={radii.md}
             background={colors.primarySoft}
@@ -38,6 +44,7 @@ export function MobileAppLayout({ children }: MobileAppLayoutProps) {
             borderWidth={1}
             style={{
               width: "100%",
+              minHeight: 44,
               padding: "8px 12px",
               display: "flex",
               alignItems: "center",
@@ -48,7 +55,7 @@ export function MobileAppLayout({ children }: MobileAppLayoutProps) {
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <Icon name="spark" size={16} animate="loop" />
               <span style={{ fontSize: 12, fontWeight: 800, color: colors.primary }}>
-                Yeni sürüm hazır (v{updates.remoteInfo?.version}) · Dokun ve güncelle
+                {updates.hasUpdate ? `Yeni sürüm hazır (v${updates.remoteInfo?.version})` : `Android v${nativeUpdate.latestVersion} hazır`} · Güncelle
               </span>
             </div>
             <Icon name="chevron-right" size={15} color={colors.primary} />

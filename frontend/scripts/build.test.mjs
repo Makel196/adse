@@ -18,6 +18,16 @@ after(() => {
   fs.rmdirSync(scratch);
 });
 
+test("published Android metadata matches the native runtime and APK build defaults", () => {
+  const release = JSON.parse(fs.readFileSync(new URL("../android-release.json", import.meta.url), "utf8"));
+  const activity = fs.readFileSync(new URL("../../android-app/app/src/main/java/app/adse/couple/MainActivity.java", import.meta.url), "utf8");
+  const androidBuild = fs.readFileSync(new URL("../../scripts/Build-Android.ps1", import.meta.url), "utf8");
+  assert.equal(release.runtimeVersion, activity.match(/ADSEAndroid\/(\d+(?:\.\d+)*)/)?.[1]);
+  assert.equal(release.version, androidBuild.match(/\$VersionName\s*=\s*'([^']+)'/)?.[1]);
+  assert.equal(release.versionCode, Number(androidBuild.match(/\$VersionCode\s*=\s*(\d+)/)?.[1]));
+  assert.ok(release.version.startsWith(`${release.runtimeVersion}.`));
+});
+
 test("empty local preview configuration is allowed but online release requires both values", () => {
   assert.deepEqual(readPublicCloudConfig({ env: {}, envFile: missingFile }), {
     url: "",

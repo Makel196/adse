@@ -49,7 +49,7 @@ describe("ADSE cache isolation", () => {
     assert.equal(claimed, true);
   });
 
-  it("manual app update preserves other applications' origin caches", async () => {
+  it("manual app update preserves the working offline copy and other applications' caches", async () => {
     const removed: string[] = [];
     const oldWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
     const oldNavigator = Object.getOwnPropertyDescriptor(
@@ -57,8 +57,8 @@ describe("ADSE cache isolation", () => {
       "navigator",
     );
     let reloaded = false;
-    let checked = false;
-    let waitingMessage: unknown = null;
+    const oldFetch = globalThis.fetch;
+    globalThis.fetch = async () => Response.json({ version: "2.1.1", buildId: "2.1.1-test", builtAt: "2026-12-12T12:00:00Z" });
     Object.defineProperty(globalThis, "window", {
       configurable: true,
       value: {
@@ -75,7 +75,8 @@ describe("ADSE cache isolation", () => {
           },
         },
         location: {
-          reload: () => {
+          href: "https://makel196.github.io/adse/",
+          replace: () => {
             reloaded = true;
           },
         },
@@ -83,28 +84,14 @@ describe("ADSE cache isolation", () => {
     });
     Object.defineProperty(globalThis, "navigator", {
       configurable: true,
-      value: {
-        serviceWorker: {
-          getRegistration: async () => ({
-            update: async () => {
-              checked = true;
-            },
-            waiting: {
-              postMessage: (message: unknown) => {
-                waitingMessage = message;
-              },
-            },
-          }),
-        },
-      },
+      value: {},
     });
     try {
       await applyUpdate();
-      assert.deepEqual(removed, ["adse-cache-old", "adse-cache-live"]);
-      assert.equal(checked, true);
-      assert.deepEqual(waitingMessage, { type: "SKIP_WAITING" });
+      assert.deepEqual(removed, []);
       assert.equal(reloaded, true);
     } finally {
+      globalThis.fetch = oldFetch;
       if (oldWindow) Object.defineProperty(globalThis, "window", oldWindow);
       else Reflect.deleteProperty(globalThis, "window");
       if (oldNavigator)

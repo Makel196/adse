@@ -7,6 +7,9 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
 const distDir = path.join(rootDir, "dist");
 const publicDir = path.join(rootDir, "public");
+const androidRelease = JSON.parse(
+  fs.readFileSync(path.join(rootDir, "android-release.json"), "utf8"),
+);
 
 const PUBLIC_CLOUD_ENV = ["ADSE_SUPABASE_URL", "ADSE_SUPABASE_PUBLISHABLE_KEY"];
 
@@ -149,8 +152,9 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         version: meta.version,
         buildId: meta.buildId,
         builtAt: meta.builtAt,
+        android: androidRelease,
         notes:
-          "İzle bölümünde ortak YouTube/video oynatımı ve sesli sohbet odası. Android kullanıcıları yeni APK ile mikrofon desteğini alabilir.",
+          "Uygulama güncellemeleri açılışta ve uygulamaya dönünce kontrol edilir. Android kurulum sürümü ayrıca denetlenir; yeni sürümde kurulum bağlantısı gösterilir.",
       },
       null,
       2,

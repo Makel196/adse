@@ -3,6 +3,7 @@ import {
   applyUpdate,
   checkForUpdate,
   getCurrentBuildInfo,
+  UpdateApplyError,
   type RemoteVersionInfo,
 } from "@/services/updateService";
 
@@ -18,6 +19,8 @@ export function useAppUpdates() {
   const [hasUpdate, setHasUpdate] = useState(false);
   const [remoteInfo, setRemoteInfo] = useState<RemoteVersionInfo | null>(null);
   const [checkedAt, setCheckedAt] = useState<number | null>(null);
+  const [checkError, setCheckError] = useState<string | null>(null);
+  const [applyError, setApplyError] = useState<string | null>(null);
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -34,9 +37,12 @@ export function useAppUpdates() {
   const checkNow = useCallback(async () => {
     setChecking(true);
     const result = await checkForUpdate();
-    setHasUpdate(result.hasUpdate);
-    setRemoteInfo(result.remote);
-    setCheckedAt(Date.now());
+    setCheckError(result.error);
+    if (result.status === "success") {
+      setHasUpdate(result.hasUpdate);
+      setRemoteInfo(result.remote);
+      setCheckedAt(Date.now());
+    }
     setChecking(false);
     return result;
   }, []);
@@ -44,8 +50,17 @@ export function useAppUpdates() {
   const installUpdateNow = useCallback(async () => {
     setDialogOpen(false);
     setApplying(true);
-    await new Promise((r) => window.setTimeout(r, 950));
-    await applyUpdate();
+    setApplyError(null);
+    try {
+      await new Promise((r) => window.setTimeout(r, 950));
+      await applyUpdate();
+      return true;
+    } catch (error) {
+      setApplyError(error instanceof UpdateApplyError ? error.message : "Güncelleme tamamlanamadı. İnternet bağlantını kontrol edip yeniden dene.");
+      setApplying(false);
+      setDialogOpen(true);
+      return false;
+    }
   }, []);
 
   const triggerPwaInstall = useCallback(async () => {
@@ -80,10 +95,16 @@ export function useAppUpdates() {
     };
 
     document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("online", onVisibility);
+    window.addEventListener("focus", onVisibility);
+    window.addEventListener("pageshow", onVisibility);
     window.addEventListener("beforeinstallprompt", onBeforeInstall);
     return () => {
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("online", onVisibility);
+      window.removeEventListener("focus", onVisibility);
+      window.removeEventListener("pageshow", onVisibility);
       window.removeEventListener("beforeinstallprompt", onBeforeInstall);
     };
   }, [checkNow]);
@@ -96,6 +117,8 @@ export function useAppUpdates() {
     hasUpdate,
     remoteInfo,
     checkedAt,
+    checkError,
+    applyError,
     dialogOpen,
     setDialogOpen,
     checkNow,
