@@ -1,6 +1,6 @@
 {
-  "version": "1.3.0",
-  "buildId": "1.3.0-20261212115040640",
-  "builtAt": "2026-12-12T11:50:40.640Z",
-  "notes": "Ortak alan, karşılıklı çevrimiçi durumu ve yumuşak ses temaları."
+  "version": "1.4.0",
+  "buildId": "1.4.0-20261212122423298",
+  "builtAt": "2026-12-12T12:24:23.298Z",
+  "notes": "İsmini seçerek giriş, özel davetle eşleşme ve Android kurulumu."
 }
