@@ -1,6 +1,6 @@
 {
-  "version": "1.8.0",
-  "buildId": "1.8.0-20261212144336384",
-  "builtAt": "2026-12-12T14:43:36.384Z",
-  "notes": "Kayıtlı dünyaya doğrudan açılış, çevrimdışı kullanım ve düğmesiz splash."
+  "version": "1.9.0",
+  "buildId": "1.9.0-20261212151044643",
+  "builtAt": "2026-12-12T15:10:44.643Z",
+  "notes": "Uygulama genelinde ortak squircle köşeler ve tutarlı yüzeyler."
 }
