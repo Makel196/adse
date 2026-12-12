@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { getNativeUpdate, type AndroidReleaseInfo } from "./nativeUpdate";
+import publishedAndroid from "../../android-release.json";
+import { getNativeUpdate, parseNativeAndroidRelease, supportsNativePackageUpdates, type AndroidReleaseInfo } from "./nativeUpdate";
 
 describe("Android host updates", () => {
   it("does not offer an APK to a browser or a similarly named user agent", () => {
@@ -9,7 +10,7 @@ describe("Android host updates", () => {
         isNative: false,
         installedRuntime: null,
         hasUpdate: false,
-        latestVersion: "2.5.0",
+        latestVersion: publishedAndroid.version,
       });
     }
   });
@@ -20,13 +21,13 @@ describe("Android host updates", () => {
         isNative: true,
         installedRuntime: "2.0",
         hasUpdate: true,
-        latestVersion: "2.5.0",
+        latestVersion: publishedAndroid.version,
       });
     }
   });
 
   it("keeps the current or a newer Android host instead of suggesting a downgrade", () => {
-    for (const runtime of ["2.5", "2.5.0", "2.6", "3.0"]) {
+    for (const runtime of [publishedAndroid.runtimeVersion, `${publishedAndroid.runtimeVersion}.0`, "3.0"]) {
       const result = getNativeUpdate(`Mozilla/5.0 ADSEAndroid/${runtime}`);
       assert.equal(result.installedRuntime, runtime);
       assert.equal(result.hasUpdate, false);
@@ -45,10 +46,10 @@ describe("Android host updates", () => {
     const remote = { runtimeVersion: "2.0", version: "2.0.0", versionCode: 3 };
     const result = getNativeUpdate("ADSEAndroid/2.0", remote);
     assert.equal(result.hasUpdate, true);
-    assert.equal(result.latestVersion, "2.5.0");
+    assert.equal(result.latestVersion, publishedAndroid.version);
     assert.equal(getNativeUpdate("ADSEAndroid/2.1", remote).hasUpdate, true);
     assert.equal(getNativeUpdate("ADSEAndroid/2.3", remote).hasUpdate, true);
-    assert.equal(getNativeUpdate("ADSEAndroid/2.5", remote).hasUpdate, false);
+    assert.equal(getNativeUpdate(`ADSEAndroid/${publishedAndroid.runtimeVersion}`, remote).hasUpdate, false);
   });
 
   it("offers the published APK when the native marker has an unknown runtime", () => {
@@ -70,9 +71,33 @@ describe("Android host updates", () => {
       { runtimeVersion: "2.2", version: "2.2.0", versionCode: -1 },
       { runtimeVersion: "2.2", version: "2.2.0", versionCode: 4.5 },
     ]) {
-      const result = getNativeUpdate("ADSEAndroid/2.5", remote as AndroidReleaseInfo);
+      const result = getNativeUpdate(`ADSEAndroid/${publishedAndroid.runtimeVersion}`, remote as AndroidReleaseInfo);
       assert.equal(result.hasUpdate, false);
-      assert.equal(result.latestVersion, "2.5.0");
+      assert.equal(result.latestVersion, publishedAndroid.version);
     }
+  });
+
+  it("offers the internal installer only on numeric direct runtimes 2.6 or newer", () => {
+    for (const userAgent of ["ADSEAndroid/2.6", "Android ADSEAndroid/2.6.0", "ADSEAndroid/2.10", "ADSEAndroid/3.0"]) {
+      assert.equal(supportsNativePackageUpdates(userAgent), true);
+    }
+    for (const userAgent of ["Browser", "ADSEAndroid/2.5", "ADSEAndroid/2.5 ADSEDistribution/Play", "ADSEAndroid/2.6 ADSEDistribution/Play", "ADSEAndroid/2.6-beta", "ADSEAndroidish/2.6"]) {
+      assert.equal(supportsNativePackageUpdates(userAgent), false);
+    }
+    assert.equal(getNativeUpdate("ADSEAndroid/2.5 ADSEDistribution/Play", { runtimeVersion: "3.0", version: "3.0.0", versionCode: 20 }).hasUpdate, false);
+  });
+
+  it("retains only complete valid APK integrity metadata while keeping legacy version information", () => {
+    const legacy = { runtimeVersion: "2.6", version: "2.6.0", versionCode: 7 };
+    const full = { ...legacy, sha256: "a".repeat(64), size: 1024, url: "https://github.com/Makel196/adse/releases/download/v2.6.0/ADSE.apk" };
+    assert.deepEqual(parseNativeAndroidRelease(legacy), legacy);
+    assert.deepEqual(parseNativeAndroidRelease(full), full);
+    for (const altered of [
+      { ...full, sha256: "A".repeat(64) }, { ...full, size: 80 * 1024 * 1024 + 1 },
+      { ...full, size: 0 }, { ...full, size: 1.5 }, { ...full, url: "https://evil.example/ADSE.apk" },
+      { ...full, url: "https://github.com/Makel196/adse/releases/latest/download/ADSE.apk" },
+      { ...full, url: "https://github.com/Makel196/adse/releases/download/v2.7.0/ADSE.apk" },
+      { ...legacy, sha256: full.sha256 },
+    ]) assert.deepEqual(parseNativeAndroidRelease(altered), legacy);
   });
 });

@@ -1,5 +1,8 @@
 {
-  "runtimeVersion": "2.5",
-  "version": "2.5.0",
-  "versionCode": 6
+  "runtimeVersion": "2.6",
+  "version": "2.6.0",
+  "versionCode": 7,
+  "sha256": "2eb26c6e25c0799c96b81a431f536de4c2dc9fbbe75f4e1f0a904682f6adca71",
+  "size": 2902128,
+  "url": "https://github.com/Makel196/adse/releases/download/v2.6.0/ADSE.apk"
 }

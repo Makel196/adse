@@ -79,6 +79,18 @@ describe("app version delivery", () => {
     assert.deepEqual(result.remote?.android, manifest.android);
   });
 
+  it("retains complete immutable APK integrity metadata without weakening legacy web checks", async () => {
+    const android = { runtimeVersion: "2.6", version: "2.6.0", versionCode: 7,
+      sha256: "a".repeat(64), size: 1024, url: "https://github.com/Makel196/adse/releases/download/v2.6.0/ADSE.apk" };
+    setGlobal("fetch", async () => Response.json({ ...manifest, android }));
+    assert.deepEqual((await checkForUpdate()).remote?.android, android);
+    setGlobal("fetch", async () => Response.json({ ...manifest, android: { ...android, url: "https://example.com/app.apk" } }));
+    const malformed = await checkForUpdate();
+    assert.equal(malformed.status, "success");
+    assert.equal(malformed.hasUpdate, true);
+    assert.deepEqual(malformed.remote?.android, { runtimeVersion: "2.6", version: "2.6.0", versionCode: 7 });
+  });
+
   it("distinguishes a current build from a failed check", async () => {
     setGlobal("__ADSE_BUILD_ID__", manifest.buildId);
     const result = await checkForUpdate();

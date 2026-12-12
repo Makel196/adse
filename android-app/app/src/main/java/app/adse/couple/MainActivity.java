@@ -71,6 +71,7 @@ public final class MainActivity extends Activity {
     private boolean notificationPromptOpen;
     private boolean tokenRequestInFlight;
     private SharedPreferences pushPreferences;
+    private NativeUpdateManager updater;
     private final SharedPreferences.OnSharedPreferenceChangeListener pushPreferenceListener = (preferences, key) -> {
         if (PushNotifications.TOKEN_KEY.equals(key)) publishPushToken(pageGeneration);
     };
@@ -79,6 +80,10 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         setTheme(isSystemDark() ? R.style.AppThemeDark : R.style.AppTheme);
         super.onCreate(state);
+        updater = new NativeUpdateManager(this, new NativeUpdateManager.Listener() {
+            @Override public boolean canContinue(int generation, String nonce) { return canContinueNativeUpdate(generation, nonce); }
+            @Override public void status(JSONObject detail, int generation) { publishPushEvent("adse-update-status", detail.toString(), generation, null); }
+        });
         pushPreferences = PushNotifications.preferences(this);
         pushPreferences.registerOnSharedPreferenceChangeListener(pushPreferenceListener);
         if (state != null && state.getBoolean("pending_notification_open", false))
@@ -109,7 +114,7 @@ public final class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.5");
+        settings.setUserAgentString(settings.getUserAgentString() + (BuildConfig.SELF_UPDATE_ENABLED ? " ADSEAndroid/2.6" : " ADSEAndroid/2.5 ADSEDistribution/Play"));
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
@@ -140,6 +145,12 @@ public final class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
+                if ("adse".equalsIgnoreCase(request.getUrl().getScheme()) && "update".equalsIgnoreCase(request.getUrl().getHost())) {
+                    String action = UpdatePolicy.action(url, view.getUrl(), request.isForMainFrame(), request.getMethod(), request.isRedirect(),
+                        foreground && !failedNavigation && !rendererGone && !isFinishing() && !isDestroyed(), request.hasGesture(), introSession.currentToken(pageGeneration));
+                    if (action != null) updater.handle(action, pageGeneration, introSession.currentToken(pageGeneration));
+                    return true;
+                }
                 if ("adse".equalsIgnoreCase(request.getUrl().getScheme()) && "notifications".equalsIgnoreCase(request.getUrl().getHost())) {
                     PushBridgePolicy.Request push = PushBridgePolicy.parse(url, view.getUrl(), request.isForMainFrame(),
                         request.getMethod(), request.isRedirect(), foreground && !failedNavigation && !rendererGone && !isFinishing() && !isDestroyed(),
@@ -169,7 +180,7 @@ public final class MainActivity extends Activity {
                 }
                 if (isTrusted(url)) return false;
                 if (TrustedNavigation.isAllowedVideoFrame(url, view.getUrl(), request.isForMainFrame())) return false;
-                if (request.isForMainFrame()) { introSound.stop(); introSession.invalidate(); }
+                if (request.isForMainFrame()) { introSound.stop(); introSession.invalidate(); updater.contextLost(); }
                 String invitation = invitationTarget(request.getUrl());
                 if (request.isForMainFrame() && invitation != null) { view.loadUrl(invitation); return true; }
                 if (request.isForMainFrame() && request.hasGesture()) openExternal(request.getUrl());
@@ -177,6 +188,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 pageGeneration++;
+                updater.contextLost();
                 pushReadyGeneration = -1;
                 notificationTapInFlight = 0;
                 introSound.stop();
@@ -336,6 +348,7 @@ public final class MainActivity extends Activity {
         root.addView(message, new FrameLayout.LayoutParams(-1, -1));
     }
     private void showError(String text) {
+        if (updater != null) updater.contextLost();
         introSound.stop();
         introSession.invalidate();
         pushReadyGeneration = -1;
@@ -402,6 +415,11 @@ public final class MainActivity extends Activity {
         String token = committed ? introSession.committedToken(pageGeneration) : introSession.currentToken(pageGeneration);
         if (token == null) return;
         view.evaluateJavascript("(function(){if(window.top!==window||location.origin!=='https://makel196.github.io'||location.href.split('#')[0]!==" + JSONObject.quote(expected) + "||!(location.pathname==='/adse'||location.pathname.startsWith('/adse/')))return;document.documentElement.dataset.introToken='" + token + "';window.dispatchEvent(new Event('adse-intro-ready'));})()", null);
+    }
+    private boolean canContinueNativeUpdate(int expectedGeneration, String nonce) {
+        return BuildConfig.SELF_UPDATE_ENABLED && foreground && webView != null && !rendererGone && !failedNavigation &&
+            !isFinishing() && !isDestroyed() && expectedGeneration == pageGeneration && isTrusted(webView.getUrl()) &&
+            nonce != null && nonce.equals(introSession.currentToken(pageGeneration));
     }
     private void handlePushRequest(PushBridgePolicy.Request request) {
         if ("unbind".equals(request.action)) { PushNotifications.setBinding(this, null); return; }
@@ -509,6 +527,7 @@ public final class MainActivity extends Activity {
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { handleBack(); }
     @Override protected void onPause() {
         foreground = false;
+        if (updater != null) updater.onPause();
         introSound.stop();
         if (!microphonePromptOpen && !notificationPromptOpen) { denyPendingMicrophone(); notifyAppHidden(); }
         if (webView != null) webView.onPause();
@@ -526,6 +545,7 @@ public final class MainActivity extends Activity {
         resolvePendingMicrophone();
         refreshSystemTheme();
         if (webView != null) publishIntroToken(webView, webView.getUrl(), false);
+        if (updater != null) updater.onResume();
         deliverNotificationTap();
     }
     @Override protected void onSaveInstanceState(Bundle state) {
@@ -536,6 +556,7 @@ public final class MainActivity extends Activity {
     }
     @Override public void onConfigurationChanged(Configuration configuration) { super.onConfigurationChanged(configuration); refreshSystemTheme(); }
     @Override protected void onDestroy() {
+        if (updater != null) updater.destroy();
         introSound.stop(); introSession.invalidate(); denyPendingMicrophone();
         if (pushPreferences != null) pushPreferences.unregisterOnSharedPreferenceChangeListener(pushPreferenceListener);
         if (webView != null) { webView.stopLoading(); webView.destroy(); webView = null; }

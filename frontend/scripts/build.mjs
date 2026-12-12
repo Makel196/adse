@@ -7,9 +7,33 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
 const distDir = path.join(rootDir, "dist");
 const publicDir = path.join(rootDir, "public");
-const androidRelease = JSON.parse(
+const androidRelease = validateAndroidRelease(JSON.parse(
   fs.readFileSync(path.join(rootDir, "android-release.json"), "utf8"),
-);
+));
+
+/** Keep APK integrity metadata tied to one immutable ADSE release. */
+export function validateAndroidRelease(value) {
+  const failure = () => { throw new Error("Android yayın bilgisi geçersiz; sürüm, dosya boyutu, SHA-256 ve sabit sürüm bağlantısını kontrol edin."); };
+  if (!value || typeof value !== "object" || Array.isArray(value)) return failure();
+  const allowed = new Set(["runtimeVersion", "version", "versionCode", "sha256", "size", "url"]);
+  if (Object.keys(value).some((key) => !allowed.has(key)) ||
+    typeof value.runtimeVersion !== "string" || !/^\d+(?:\.\d+)+$/.test(value.runtimeVersion) || value.runtimeVersion.length > 32 ||
+    typeof value.version !== "string" || !/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(value.version) || value.version.length > 32 ||
+    !value.version.startsWith(value.runtimeVersion + ".") ||
+    !Number.isSafeInteger(value.versionCode) || value.versionCode < 1 || value.versionCode > 2100000000) return failure();
+  const parts = value.runtimeVersion.split(".").map(Number);
+  const requiresIntegrity = parts[0] > 2 || parts[0] === 2 && parts[1] >= 6;
+  const hasIntegrity = ["sha256", "size", "url"].some((key) => value[key] !== undefined);
+  if (requiresIntegrity || hasIntegrity) {
+    if (typeof value.sha256 !== "string" || !/^[a-f0-9]{64}$/.test(value.sha256) ||
+      !Number.isSafeInteger(value.size) || value.size < 1 || value.size > 80 * 1024 * 1024 ||
+      value.url !== `https://github.com/Makel196/adse/releases/download/v${value.version}/ADSE.apk`) return failure();
+  }
+  return {
+    runtimeVersion: value.runtimeVersion, version: value.version, versionCode: value.versionCode,
+    ...(hasIntegrity ? { sha256: value.sha256, size: value.size, url: value.url } : {}),
+  };
+}
 
 const PUBLIC_CLOUD_ENV = ["ADSE_SUPABASE_URL", "ADSE_SUPABASE_PUBLISHABLE_KEY"];
 
@@ -154,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Dünyamızdan haberler eklendi. Ortak kayıtlarınız ve yeni ADSE sürümleri için iki tarafa da bildirim gelir. Telefon bildirimlerini güncel Android kurulumundan açabilirsiniz.",
+          "Güncellemeyi Kontrol Et ile yeni Android sürümünü ADSE indirir ve kurulum onayını açar. Ortak kayıtlar ve yeni sürüm haberleri bildirimlerde; eski kayıtlar da geçmişinizde.",
       },
       null,
       2,

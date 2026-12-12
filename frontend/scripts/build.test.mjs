@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { createBuildOptions, readPublicCloudConfig } from "./build.mjs";
+import { createBuildOptions, readPublicCloudConfig, validateAndroidRelease } from "./build.mjs";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "adse-build-check-"));
 const envFile = path.join(scratch, "public.env");
@@ -26,6 +26,22 @@ test("published Android metadata matches the native runtime and APK build defaul
   assert.equal(release.version, androidBuild.match(/\$VersionName\s*=\s*'([^']+)'/)?.[1]);
   assert.equal(release.versionCode, Number(androidBuild.match(/\$VersionCode\s*=\s*(\d+)/)?.[1]));
   assert.ok(release.version.startsWith(`${release.runtimeVersion}.`));
+  assert.deepEqual(validateAndroidRelease(release), release);
+});
+
+test("installer releases require a bounded hash, size and immutable matching APK URL", () => {
+  const release = { runtimeVersion: "2.6", version: "2.6.0", versionCode: 7, sha256: "a".repeat(64), size: 3000000, url: "https://github.com/Makel196/adse/releases/download/v2.6.0/ADSE.apk" };
+  assert.deepEqual(validateAndroidRelease(release), release);
+  assert.deepEqual(validateAndroidRelease({ runtimeVersion: "2.5", version: "2.5.0", versionCode: 6 }), { runtimeVersion: "2.5", version: "2.5.0", versionCode: 6 });
+  for (const invalid of [
+    { ...release, sha256: undefined }, { ...release, sha256: "a".repeat(63) }, { ...release, sha256: "A".repeat(64) },
+    { ...release, size: 0 }, { ...release, size: 80 * 1024 * 1024 + 1 }, { ...release, versionCode: 0 },
+    { ...release, url: "https://github.com/Makel196/adse/releases/latest/download/ADSE.apk" },
+    { ...release, url: "https://github.com/Makel196/adse/releases/download/v2.5.0/ADSE.apk" },
+    { ...release, url: release.url.replace("github.com", "github.com.evil.example") },
+    { ...release, url: release.url.replace("https:", "http:") },
+    { ...release, credentials: "must-never-enter-the-web-manifest" },
+  ]) assert.throws(() => validateAndroidRelease(invalid), /Android/);
 });
 
 test("empty local preview configuration is allowed but online release requires both values", () => {

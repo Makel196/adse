@@ -1,13 +1,11 @@
+import { parseNativeAndroidRelease, type NativeAndroidRelease } from "../utils/nativeUpdate";
+
 export interface RemoteVersionInfo {
   version: string;
   buildId: string;
   builtAt: string;
   notes?: string;
-  android?: {
-    runtimeVersion: string;
-    version: string;
-    versionCode: number;
-  };
+  android?: NativeAndroidRelease;
 }
 
 export interface UpdateCheckResult {
@@ -50,20 +48,8 @@ function parseRemoteVersion(value: unknown): RemoteVersionInfo {
     builtAt: remote.builtAt,
   };
   if (typeof remote.notes === "string") result.notes = remote.notes;
-  if (remote.android && typeof remote.android === "object") {
-    const android = remote.android as Record<string, unknown>;
-    if (
-      typeof android.runtimeVersion === "string" && /^\d+(?:\.\d+)+$/.test(android.runtimeVersion) &&
-      typeof android.version === "string" && android.version.trim() &&
-      typeof android.versionCode === "number" && Number.isInteger(android.versionCode) && android.versionCode > 0
-    ) {
-      result.android = {
-        runtimeVersion: android.runtimeVersion,
-        version: android.version,
-        versionCode: android.versionCode,
-      };
-    }
-  }
+  const android = parseNativeAndroidRelease(remote.android);
+  if (android) result.android = android;
   return result;
 }
 

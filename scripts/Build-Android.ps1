@@ -1,7 +1,8 @@
 ﻿[CmdletBinding()]
 param(
-    [string]$VersionName = '2.5.0',
-    [ValidateRange(1, 2100000000)][int]$VersionCode = 6,
+    [string]$VersionName = '2.6.0',
+    [ValidateRange(1, 2100000000)][int]$VersionCode = 7,
+    [ValidateSet('direct', 'play')][string]$Distribution = 'direct',
     [string]$JdkPath = 'C:\Program Files\Android\Android Studio\jbr',
     [string]$SdkPath = (Join-Path $env:LOCALAPPDATA 'Android\Sdk'),
     [switch]$Online,
@@ -66,10 +67,11 @@ try {
     [IO.File]::WriteAllText((Join-Path $androidDir 'local.properties'), ('sdk.dir=' + $SdkPath.Replace('\', '/').Replace(':', '\:') + "`n"), [Text.UTF8Encoding]::new($false))
     $classes = Join-Path $androidDir 'build\navigation-checks'
     New-Item -ItemType Directory -Force -Path $classes | Out-Null
-    Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\TrustedNavigation.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundSession.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundPcm.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\PushBridgePolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\NotificationTapQueue.java'), (Join-Path $androidDir 'tests\NavigationChecks.java'), (Join-Path $androidDir 'tests\IntroSoundChecks.java'), (Join-Path $androidDir 'tests\PushNotificationChecks.java'))
+    Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\TrustedNavigation.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundSession.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundPcm.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\PushBridgePolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\NotificationTapQueue.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\UpdatePolicy.java'), (Join-Path $androidDir 'tests\NavigationChecks.java'), (Join-Path $androidDir 'tests\IntroSoundChecks.java'), (Join-Path $androidDir 'tests\PushNotificationChecks.java'), (Join-Path $androidDir 'tests\UpdatePolicyChecks.java'))
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.NavigationChecks')
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.IntroSoundChecks')
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.PushNotificationChecks')
+    Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.UpdatePolicyChecks')
     $javaHomeArgument = '-Dorg.gradle.java.home=' + $JdkPath
     $wrapperJar = Join-Path $androidDir 'gradle\wrapper\gradle-wrapper.jar'
     if (Test-Path -LiteralPath $wrapperJar -PathType Leaf) {
@@ -84,23 +86,27 @@ try {
     $versionNameArgument = '-PappVersionName=' + $VersionName
     $versionCodeArgument = '-PappVersionCode=' + $VersionCode
     $arguments += @($versionNameArgument, $versionCodeArgument)
-    if ($AllowUnconfiguredPush) { $arguments += @('-PunconfiguredPushChecks=true', ':app:compileDebugJavaWithJavac', ':app:lintDebug') }
-    else { $arguments += @(':app:assembleRelease', ':app:lintRelease') }
+    $variant = if ($Distribution -eq 'direct') { 'Direct' } else { 'Play' }
+    if ($AllowUnconfiguredPush) { $arguments += @('-PunconfiguredPushChecks=true', (':app:compile' + $variant + 'DebugJavaWithJavac'), (':app:lint' + $variant + 'Debug')) }
+    else { $arguments += @((':app:assemble' + $variant + 'Release'), (':app:lint' + $variant + 'Release')) }
     Invoke-AndroidTool $javaExe $arguments
     if ($AllowUnconfiguredPush) { Write-Output 'Push derleme/lint kontrolu tamamlandi; release APK ve artifacts degistirilmedi.'; return }
-    $apk = Join-Path $androidDir 'app\build\outputs\apk\release\app-release.apk'
+    $apk = Join-Path $androidDir ('app\build\outputs\apk\' + $Distribution + '\release\app-' + $Distribution + '-release.apk')
     if (-not (Test-Path -LiteralPath $apk)) { throw 'Imzali APK olusmadi.' }
     $outDir = Join-Path $androidDir 'artifacts'
     New-Item -ItemType Directory -Force -Path $outDir | Out-Null
-    $versioned = Join-Path $outDir ('ADSE-' + $VersionName + '.apk')
+    $artifactPrefix = if ($Distribution -eq 'direct') { 'ADSE-' } else { 'ADSE-Play-' }
+    $versioned = Join-Path $outDir ($artifactPrefix + $VersionName + '.apk')
     Copy-Item -LiteralPath $apk -Destination $versioned -Force
-    Copy-Item -LiteralPath $apk -Destination (Join-Path $outDir 'ADSE.apk') -Force
+    if ($Distribution -eq 'direct') { Copy-Item -LiteralPath $apk -Destination (Join-Path $outDir 'ADSE.apk') -Force }
     Invoke-AndroidTool (Join-Path $buildTools 'apksigner.bat') @('verify', '--verbose', '--print-certs', $versioned)
     Invoke-AndroidTool (Join-Path $buildTools 'zipalign.exe') @('-c', '4', $versioned)
     Invoke-AndroidTool (Join-Path $buildTools 'aapt.exe') @('dump', 'badging', $versioned)
     $digest = (Get-FileHash -LiteralPath $versioned -Algorithm SHA256).Hash.ToLowerInvariant()
-    $record = @{ applicationId='app.adse.couple'; versionName=$VersionName; versionCode=$VersionCode; sha256=$digest; url='https://makel196.github.io/adse/'; builtAt=[DateTime]::UtcNow.ToString('o') }
-    [IO.File]::WriteAllText((Join-Path $outDir 'build-info.json'), ($record | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
+    $downloadUrl = if ($Distribution -eq 'direct') { 'https://github.com/Makel196/adse/releases/download/v' + $VersionName + '/ADSE.apk' } else { $null }
+    $record = @{ applicationId='app.adse.couple'; versionName=$VersionName; versionCode=$VersionCode; distribution=$Distribution; sha256=$digest; size=(Get-Item -LiteralPath $versioned).Length; url=$downloadUrl; builtAt=[DateTime]::UtcNow.ToString('o') }
+    $infoName = if ($Distribution -eq 'direct') { 'build-info.json' } else { 'build-info-play.json' }
+    [IO.File]::WriteAllText((Join-Path $outDir $infoName), ($record | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
     Write-Output ('APK hazir: ' + $versioned)
     Write-Output ('SHA256: ' + $digest)
 } catch {

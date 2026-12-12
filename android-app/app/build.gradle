@@ -16,8 +16,20 @@ android {
         applicationId 'app.adse.couple'
         minSdk 26
         targetSdk 36
-        versionCode = (project.findProperty('appVersionCode') ?: '6').toString().toInteger()
-        versionName = (project.findProperty('appVersionName') ?: '2.5.0').toString()
+        versionCode = (project.findProperty('appVersionCode') ?: '7').toString().toInteger()
+        versionName = (project.findProperty('appVersionName') ?: '2.6.0').toString()
+    }
+    buildFeatures { buildConfig true }
+    flavorDimensions += 'distribution'
+    productFlavors {
+        direct {
+            dimension 'distribution'
+            buildConfigField 'boolean', 'SELF_UPDATE_ENABLED', 'true'
+        }
+        play {
+            dimension 'distribution'
+            buildConfigField 'boolean', 'SELF_UPDATE_ENABLED', 'false'
+        }
     }
     signingConfigs {
         release {
