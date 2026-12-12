@@ -1,4 +1,3 @@
-import React from "react";
 import { Icon } from "@/components/atoms/Icon";
 import { Squircle } from "@/components/atoms/Squircle";
 import { radii } from "@/constants/theme";

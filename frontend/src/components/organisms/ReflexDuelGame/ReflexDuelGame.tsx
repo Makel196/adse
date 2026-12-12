@@ -80,7 +80,7 @@ export function ReflexDuelGame() {
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-          <Squircle radius={radii.md} background={colors.primarySoft} padding={undefined} style={{ padding: 12 }}>
+          <Squircle radius={radii.md} background={colors.primarySoft} style={{ padding: 12 }}>
             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
               <Badge partner="adil" />
               <span style={{ fontSize: 18, fontWeight: 800, color: colors.ink }}>
