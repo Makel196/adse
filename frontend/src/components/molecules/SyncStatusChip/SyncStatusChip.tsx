@@ -38,8 +38,8 @@ export function SyncStatusChip({ status, onClick }: SyncStatusChipProps) {
       style={{
         display: "inline-flex",
         alignItems: "center",
-        gap: 6,
-        padding: "6px 10px",
+        gap: 5,
+        padding: "5px 8px",
         fontSize: 11,
         fontWeight: 700,
         color: colors.ink,

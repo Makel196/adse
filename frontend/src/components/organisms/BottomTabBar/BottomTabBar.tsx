@@ -108,7 +108,8 @@ export function BottomTabBar({ tabs, activeTab, onSelect }: BottomTabBarProps) {
                 style={{
                   position: "absolute",
                   left: -(NOTCH_WIDTH - INDICATOR_SIZE) / 2,
-                  top: 20,
+                  top: 19,
+                  zIndex: 1,
                   pointerEvents: "none",
                 }}
               >
@@ -126,6 +127,8 @@ export function BottomTabBar({ tabs, activeTab, onSelect }: BottomTabBarProps) {
 
               <div
                 style={{
+                  position: "relative",
+                  zIndex: 2,
                   width: INDICATOR_SIZE,
                   height: INDICATOR_SIZE,
                   borderRadius: "999px",

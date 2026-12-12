@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import http from "node:http";
 import net from "node:net";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
@@ -24,11 +25,27 @@ const MIME_TYPES = {
   ".map": "application/json; charset=utf-8",
 };
 
+function getLanIp() {
+  const nets = os.networkInterfaces();
+  const candidates = [];
+  for (const [iface, list] of Object.entries(nets)) {
+    if (!list) continue;
+    for (const item of list) {
+      if (item.family !== "IPv4" || item.internal) continue;
+      if (item.address.startsWith("169.254.")) continue;
+      const isWifiOrEth = /wi-?fi|wlan|ethernet/i.test(iface);
+      candidates.push({ address: item.address, priority: isWifiOrEth ? 0 : 1 });
+    }
+  }
+  candidates.sort((a, b) => a.priority - b.priority);
+  return candidates[0]?.address ?? null;
+}
+
 function isPortAvailable(port) {
   return new Promise((resolve) => {
     const probe = net.createServer();
     probe.once("error", () => resolve(false));
-    probe.listen(port, "127.0.0.1", () => probe.close(() => resolve(true)));
+    probe.listen(port, "0.0.0.0", () => probe.close(() => resolve(true)));
   });
 }
 
@@ -57,7 +74,7 @@ function openBrowser(url) {
   child.unref();
 }
 
-function buildPreviewHtml() {
+function buildPreviewHtml(phoneUrl) {
   return `<!doctype html>
 <html lang="tr">
   <head>
@@ -257,6 +274,14 @@ function buildPreviewHtml() {
         <button class="btn" id="btn-reload" type="button">Yenile</button>
         <a class="btn primary" href="./" target="_blank" rel="noreferrer">Tam Ekran Aç</a>
       </div>
+      ${
+        phoneUrl
+          ? `<div style="width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px;border-top:1px solid #E0E4DB;font-size:12px;">
+              <span><strong>Telefondan Aç (Aynı Wi-Fi):</strong> <code>${phoneUrl}</code></span>
+              <button class="btn" id="btn-copy-lan" type="button" data-url="${phoneUrl}">Linki Kopyala</button>
+            </div>`
+          : ""
+      }
     </div>
 
     <div class="phone-bezel" id="bezel" style="width: 414px; height: 820px;">
@@ -301,6 +326,17 @@ function buildPreviewHtml() {
       btnReload.addEventListener("click", () => {
         frame.contentWindow.location.reload();
       });
+      const copyLanBtn = document.getElementById("btn-copy-lan");
+      if (copyLanBtn) {
+        copyLanBtn.addEventListener("click", async () => {
+          const url = copyLanBtn.getAttribute("data-url") || "";
+          try {
+            await navigator.clipboard.writeText(url);
+            copyLanBtn.textContent = "Kopyalandı ✓";
+            setTimeout(() => (copyLanBtn.textContent = "Linki Kopyala"), 1800);
+          } catch {}
+        });
+      }
     </script>
   </body>
 </html>`;
@@ -310,7 +346,9 @@ const buildMeta = prepareDist();
 await esbuild.build(createBuildOptions(true, buildMeta));
 
 const port = await findFreePort(5174, 5184);
-const previewHtml = buildPreviewHtml();
+const lanIp = getLanIp();
+const phoneUrl = lanIp ? `http://${lanIp}:${port}/` : null;
+const previewHtml = buildPreviewHtml(phoneUrl);
 
 const server = http.createServer((req, res) => {
   const reqUrl = new URL(req.url ?? "/", `http://127.0.0.1:${port}`);
@@ -341,9 +379,12 @@ const server = http.createServer((req, res) => {
   fs.createReadStream(safePath).pipe(res);
 });
 
-server.listen(port, "127.0.0.1", () => {
+server.listen(port, "0.0.0.0", () => {
   const previewUrl = `http://127.0.0.1:${port}/preview`;
   console.log(`ADSE Telefon Prototip Önizleme: ${previewUrl}`);
   console.log(`Doğrudan Mobil Görünüm: http://127.0.0.1:${port}/`);
+  if (phoneUrl) {
+    console.log(`Telefondan Aç (Aynı Wi-Fi): ${phoneUrl}`);
+  }
   openBrowser(previewUrl);
 });

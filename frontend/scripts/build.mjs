@@ -64,10 +64,12 @@ export function prepareDist(meta = readAppMeta()) {
   );
 
   const rawHtml = fs.readFileSync(path.join(rootDir, "index.html"), "utf8");
-  const builtHtml = rawHtml.replace(
-    '<script type="module" src="/src/main.tsx"></script>',
-    '<link rel="stylesheet" href="./assets/app.css" />\n    <script type="module" src="./assets/app.js"></script>',
-  );
+  const builtHtml = rawHtml
+    .replace(
+      '<script type="module" src="/src/main.tsx"></script>',
+      `<link rel="stylesheet" href="./assets/app.css?v=${meta.buildId}" />\n    <script type="module" src="./assets/app.js?v=${meta.buildId}"></script>`,
+    )
+    .replace("./sw.js", `./sw.js?v=${meta.buildId}`);
   fs.writeFileSync(path.join(distDir, "index.html"), builtHtml, "utf8");
   return meta;
 }

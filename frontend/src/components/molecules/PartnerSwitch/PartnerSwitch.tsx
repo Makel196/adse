@@ -37,9 +37,9 @@ export function PartnerSwitch({ activePartner, onSelect }: PartnerSwitchProps) {
             style={{
               display: "inline-flex",
               alignItems: "center",
-              gap: 5,
-              padding: "5px 10px",
-              fontSize: 12,
+              gap: 4,
+              padding: "4px 9px",
+              fontSize: 11,
               fontWeight: 700,
               color: selected ? colors.white : colors.textSecondary,
               transition: "all 160ms ease",
