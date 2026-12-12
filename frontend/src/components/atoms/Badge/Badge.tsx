@@ -9,8 +9,8 @@ import type { BadgeProps } from "./Badge.types";
  */
 export function Badge({ label, partner, background, color }: BadgeProps) {
   const partnerInfo = partner ? PARTNERS[partner] : null;
-  const bg = background ?? partnerInfo?.soft ?? colors.mintSoft;
-  const fg = color ?? partnerInfo?.badgeText ?? colors.secondary;
+  const bg = background ?? (partner === "adil" ? colors.lavenderSoft : partner === "sevgi" ? colors.roseSoft : colors.mintSoft);
+  const fg = color ?? (partner === "adil" ? colors.blue : partner === "sevgi" ? colors.primary : colors.secondary);
   const text = label ?? partnerInfo?.name ?? "";
 
   return (
@@ -35,7 +35,7 @@ export function Badge({ label, partner, background, color }: BadgeProps) {
             width: 6,
             height: 6,
             borderRadius: "999px",
-            background: partnerInfo.accent,
+            background: partner === "adil" ? colors.blue : colors.primary,
           }}
         />
       )}

@@ -521,7 +521,7 @@ export function ExploreScreen() {
                         <Badge
                           label={PLACE_CAT_LABELS[place.category]}
                           background={colors.coralSoft}
-                          color={colors.coral}
+                          color={colors.primary}
                         />
                         <Badge partner={place.addedBy} />
                       </div>
@@ -892,7 +892,7 @@ export function ExploreScreen() {
                             ? `${left} gün`
                             : "Geçti"
                       }
-                      background={left === 0 ? colors.mint : colors.primarySoft}
+                      background={left === 0 ? colors.mintSoft : colors.primarySoft}
                       color={left === 0 ? colors.green : colors.primary}
                     />
                     <button

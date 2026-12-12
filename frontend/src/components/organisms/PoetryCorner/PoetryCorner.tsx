@@ -56,7 +56,7 @@ export function PoetryCorner() {
 
   return (
     <>
-      <Surface background="#FBECE8" padding={22}>
+      <Surface background={colors.cardPoetry} padding={22}>
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 11 }}>
             <span
@@ -67,7 +67,7 @@ export function PoetryCorner() {
                 alignItems: "center",
                 justifyContent: "center",
                 borderRadius: 16,
-                background: "#FFF8F5",
+                background: colors.surfaceRaised,
                 flexShrink: 0,
               }}
             >
@@ -76,7 +76,7 @@ export function PoetryCorner() {
             <div style={{ flex: 1 }}>
               <span
                 className="eyebrow"
-                style={{ fontSize: 8, color: "#B38191" }}
+                style={{ fontSize: 8, color: colors.textSecondary }}
               >
                 KELİMELER DE SARILIR
               </span>
@@ -96,7 +96,7 @@ export function PoetryCorner() {
               style={{
                 fontFamily: "Georgia, serif",
                 fontSize: 51,
-                color: "#EABFC9",
+                color: colors.rose,
                 lineHeight: 1,
               }}
             >
@@ -121,7 +121,7 @@ export function PoetryCorner() {
                 fontSize: 13,
                 lineHeight: 2,
                 margin: 0,
-                color: "#916977",
+                color: colors.textSecondary,
                 display: "-webkit-box",
                 WebkitLineClamp: 6,
                 WebkitBoxOrient: "vertical",
@@ -134,7 +134,7 @@ export function PoetryCorner() {
               style={{
                 display: "block",
                 fontSize: 10,
-                color: "#B18A98",
+                color: colors.textSecondary,
                 lineHeight: 1.7,
                 marginTop: 13,
               }}
@@ -262,7 +262,7 @@ export function PoetryCorner() {
                   className="icon-button"
                   aria-label="Şiiri sil"
                   onClick={() => deleteLoveNote(note.id)}
-                  style={{ flexShrink: 0, background: "#FFFFFF88" }}
+                  style={{ flexShrink: 0, background: colors.surfaceRaised }}
                 >
                   <Icon name="trash" size={18} />
                 </button>

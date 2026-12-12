@@ -111,7 +111,7 @@ export function Input({
               color: colors.ink,
               fontSize: 16,
               fontWeight: 500,
-              colorScheme: "light",
+              colorScheme: "inherit",
             }}
           />
         )}

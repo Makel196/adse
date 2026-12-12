@@ -39,15 +39,18 @@
 }
 
 :root {
+  color-scheme: light;
   --bg: #FFF8F5;
   --surface: #FFFFFF;
   --surface-alt: #F7EEEB;
   --surface-raised: #FFFFFF;
   --ink: #493340;
   --brand-ink: #493340;
-  --muted: #9A858D;
-  --text-secondary: #806C77;
-  --primary: #D65B79;
+  --muted: #806C77;
+  --text-secondary: #74616D;
+  --primary: #B83F60;
+  --on-primary: #FFFFFF;
+  --blue: #2D56D7;
   --primary-soft: #FBE5ED;
   --coral: #FF765C;
   --coral-soft: #FCEBE2;
@@ -55,16 +58,29 @@
   --mint: #C7EFDF;
   --mint-soft: #E9F4EC;
   --green: #286B51;
-  --secondary: #597967;
+  --secondary: #526E5E;
+  --dock: #493340;
+  --dock-muted: #ABBFB5;
+  --on-dark-muted: #B4C6BD;
+  --on-dark-soft: rgba(255,255,255,0.12);
+  --on-dark-border: rgba(255,255,255,0.24);
+  --translucent-surface: rgba(255,248,245,0.96);
+  --navy: #493340;
   --border: #EFDFE3;
-  --danger: #BA4652;
+  --danger: #B2404C;
   --danger-soft: #FBE9E5;
-  --gold: #B78735;
+  --gold: #8C641F;
   --gold-soft: #FDF2D6;
   --rose: #F46B8A;
   --rose-soft: #FDEAF0;
   --lavender: #9681D8;
   --lavender-soft: #EEE7FB;
+  --card-peach: #FBE4DF;
+  --card-lavender: #EDE8FB;
+  --card-rose: #FBE5E6;
+  --card-mint: #E4F1E7;
+  --card-gold: #FFF0D5;
+  --card-poetry: #FBECE8;
   --overlay: rgba(65, 40, 53, 0.32);
   --shadow-card: 0px 4px 20px rgba(32, 57, 42, 0.04);
   --shadow-float: 0px 8px 32px rgba(16, 42, 35, 0.14);
@@ -72,6 +88,54 @@
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1B151E;
+  --surface: #261E2A;
+  --surface-alt: #302632;
+  --surface-raised: #322736;
+  --ink: #F5EAF0;
+  --brand-ink: #F5EAF0;
+  --muted: #B49DAD;
+  --text-secondary: #C6B1C0;
+  --primary: #F198B1;
+  --on-primary: #351923;
+  --blue: #A8B7FF;
+  --primary-soft: #412936;
+  --coral: #E8AA96;
+  --coral-soft: #3D2D2D;
+  --peach: #60483F;
+  --mint: #4A7666;
+  --mint-soft: #263C34;
+  --green: #9DCCB5;
+  --secondary: #AFC6B8;
+  --dock: #251C2B;
+  --dock-muted: #C3B4C0;
+  --on-dark-muted: #CDBECC;
+  --on-dark-soft: rgba(255,255,255,0.10);
+  --on-dark-border: rgba(255,255,255,0.20);
+  --translucent-surface: rgba(38,30,42,0.96);
+  --navy: #2B2330;
+  --border: #4B3A48;
+  --danger: #F1A3AD;
+  --danger-soft: #432831;
+  --gold: #D9BB85;
+  --gold-soft: #403525;
+  --rose: #F2A7BF;
+  --rose-soft: #442C3A;
+  --lavender: #B8A5F5;
+  --lavender-soft: #342C46;
+  --card-peach: #3B2A30;
+  --card-lavender: #302B42;
+  --card-rose: #402A37;
+  --card-mint: #243B34;
+  --card-gold: #403525;
+  --card-poetry: #382C33;
+  --overlay: rgba(7,3,10,0.64);
+  --shadow-card: 0px 4px 24px rgba(0,0,0,0.16);
+  --shadow-float: 0px 12px 40px rgba(0,0,0,0.32);
 }
 
 /* The Android host already keeps its WebView inside system bars and cutouts. */

@@ -8,8 +8,15 @@ import { Surface } from "@/components/atoms/Surface";
 import { Input } from "@/components/atoms/Input";
 import { useAppStore } from "@/hooks/useAppStore";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
+import { ThemeSettings } from "@/components/organisms/ThemeSettings";
 import { colors } from "@/constants/theme";
 import { getCloudUser } from "@/services/cloudService";
+import {
+  APK_DOWNLOAD_URL,
+  INSTALL_PAGE_URL,
+  buildAndroidOpenLink,
+  buildAndroidSchemeLink,
+} from "@/utils/installLinks";
 
 const PENDING_KEY = "adse_pending_invite_v1";
 const CREATED_KEY = "adse_created_invite_v1";
@@ -166,10 +173,12 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
   const disabled = busy || cloud.loading;
   const error = localError ?? cloud.error;
   const invitedName = cloud.room?.partner === "sevgi" ? "Adil" : "Sevgi";
+  const nativeAndroid =
+    typeof navigator !== "undefined" &&
+    /ADSEAndroid\//i.test(navigator.userAgent);
   const androidBrowser =
     typeof navigator !== "undefined" &&
-    /Android/i.test(navigator.userAgent) &&
-    !/ADSEAndroid\//i.test(navigator.userAgent);
+    /Android/i.test(navigator.userAgent) && !nativeAndroid;
 
   useEffect(() => {
     mounted.current = true;
@@ -463,10 +472,11 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
                           textAlign: "center",
                         }}
                       >
-                        ADSE’yi kurduysan uygulamada aç.
+                        ADSE kuruluysa açılır; değilse kurulum dosyasına yönlenirsin.
                       </p>
                       <a
-                        href={`adse://join?invite=${pending}`}
+                        href={buildAndroidOpenLink(pending)}
+                        referrerPolicy="no-referrer"
                         style={{
                           minHeight: 44,
                           display: "flex",
@@ -475,14 +485,17 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
                           padding: "10px 12px",
                           borderRadius: 17,
                           background: colors.primary,
-                          color: colors.white,
+                          color: colors.onPrimary,
                           fontSize: 12,
                           fontWeight: 700,
                           textAlign: "center",
                         }}
                       >
-                        Android uygulamasında aç
+                        Android’de aç veya kur
                       </a>
+                      <p style={{ margin: 0, fontSize: 11, lineHeight: 1.7, color: colors.textSecondary, textAlign: "center" }}>
+                        Kurulumdan sonra bu daveti yeniden açıp uygulamaya geç.
+                      </p>
                     </div>
                   )}
                 </Surface>
@@ -506,7 +519,7 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
                       padding: "20px 9px",
                       borderRadius: 31,
                       background:
-                        id === "adil" ? colors.lavenderSoft : "#FBE3E8",
+                        id === "adil" ? colors.lavenderSoft : colors.cardRose,
                       display: "flex",
                       flexDirection: "column",
                       alignItems: "center",
@@ -679,9 +692,11 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
               )}
             </>
           )}
-          {!embedded && (
+          {!embedded && <ThemeSettings compact />}
+          {!embedded && !nativeAndroid && (
             <a
-              href="https://github.com/Makel196/adse/releases/latest/download/ADSE.apk"
+              href={androidBrowser ? buildAndroidOpenLink(pending) : INSTALL_PAGE_URL}
+              referrerPolicy="no-referrer"
               style={{
                 display: "flex",
                 alignItems: "center",
@@ -695,12 +710,12 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
               }}
             >
               <Icon name="gift" size={18} />
-              Android uygulamasını indir
+              Android’e kur
             </a>
           )}
           {!embedded && androidBrowser && !pending && (
             <a
-              href="adse://open"
+              href={buildAndroidSchemeLink()}
               style={{
                 minHeight: 44,
                 display: "flex",
@@ -711,7 +726,12 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
                 textAlign: "center",
               }}
             >
-              Kurulu ADSE uygulamasını aç
+              Kurulu uygulamada aç
+            </a>
+          )}
+          {!embedded && !nativeAndroid && (
+            <a href={APK_DOWNLOAD_URL} referrerPolicy="no-referrer" style={{ minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12, color: colors.textSecondary, textAlign: "center" }}>
+              APK dosyasını doğrudan indir
             </a>
           )}
         </>

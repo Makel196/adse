@@ -31,4 +31,22 @@ public final class TrustedNavigation {
             return HOME + "#invite=" + query.substring(7).toLowerCase(Locale.ROOT);
         } catch (URISyntaxException | NullPointerException ignored) { return null; }
     }
+
+    /** Cosmetic theme messages are accepted only from our current top-level page. */
+    public static String[] themeSettings(String value, String currentUrl, boolean mainFrame) {
+        if (!mainFrame || !isTrusted(currentUrl)) return null;
+        try {
+            URI uri = new URI(value);
+            if (!"adse".equalsIgnoreCase(uri.getScheme()) || !"theme".equalsIgnoreCase(uri.getHost()) || uri.getRawUserInfo() != null || uri.getPort() != -1 || uri.getRawFragment() != null) return null;
+            String path = uri.getRawPath();
+            if (path != null && !path.isEmpty()) return null;
+            String query = uri.getRawQuery();
+            if (query == null || !query.matches("mode=(system|light|dark)&resolved=(light|dark)")) return null;
+            String[] fields = query.split("&");
+            String mode = fields[0].substring(5);
+            String resolved = fields[1].substring(9);
+            if (!"system".equals(mode) && !mode.equals(resolved)) return null;
+            return new String[] { mode, resolved };
+        } catch (URISyntaxException | NullPointerException ignored) { return null; }
+    }
 }

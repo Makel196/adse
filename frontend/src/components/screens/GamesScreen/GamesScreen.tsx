@@ -382,7 +382,7 @@ export function GamesScreen() {
                                   }
                                   radius={radii.xs}
                                   background={
-                                    isAdil ? colors.lavender : colors.rose
+                                    isAdil ? colors.blue : colors.primary
                                   }
                                   aria-label={`${partner === "adil" ? "Adil" : "Sevgi"} puanını bir artır`}
                                   style={{
@@ -391,7 +391,7 @@ export function GamesScreen() {
                                     padding: "8px 0",
                                     fontSize: 13,
                                     fontWeight: 800,
-                                    color: colors.white,
+                                    color: colors.onPrimary,
                                   }}
                                 >
                                   +1 Puan

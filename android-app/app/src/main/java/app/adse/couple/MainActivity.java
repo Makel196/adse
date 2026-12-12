@@ -4,8 +4,11 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Build;
@@ -13,6 +16,7 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.webkit.CookieManager;
 import android.webkit.PermissionRequest;
 import android.webkit.SslErrorHandler;
@@ -34,7 +38,9 @@ import android.widget.TextView;
 public final class MainActivity extends Activity {
     private static final String HOME = "https://makel196.github.io/adse/";
     private static final int CREAM = Color.rgb(255, 248, 245);
+    private static final int DARK = Color.rgb(27, 21, 30);
     private static final int INK = Color.rgb(73, 51, 64);
+    private FrameLayout root;
     private WebView webView;
     private LinearLayout message;
     private TextView messageText;
@@ -43,14 +49,20 @@ public final class MainActivity extends Activity {
     private boolean rendererGone;
     private boolean failedNavigation;
     private String pendingTarget = HOME;
+    private String themeMode = "system";
+    private boolean darkTheme;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override public void onCreate(Bundle state) {
+        setTheme(isSystemDark() ? R.style.AppThemeDark : R.style.AppTheme);
         super.onCreate(state);
+        themeMode = getPreferences(MODE_PRIVATE).getString("theme_mode", "system");
+        if (!"light".equals(themeMode) && !"dark".equals(themeMode)) themeMode = "system";
+        darkTheme = "dark".equals(themeMode) || ("system".equals(themeMode) && isSystemDark());
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         else getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(CREAM);
+        root = new FrameLayout(this);
+        root.setBackgroundColor(darkTheme ? DARK : CREAM);
         root.setOnApplyWindowInsetsListener((view, insets) -> {
             if (Build.VERSION.SDK_INT >= 30) {
                 Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
@@ -66,7 +78,7 @@ public final class MainActivity extends Activity {
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/1.0");
+        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.0");
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
@@ -77,6 +89,9 @@ public final class MainActivity extends Activity {
         settings.setSupportMultipleWindows(false);
         settings.setGeolocationEnabled(false);
         settings.setMediaPlaybackRequiresUserGesture(true);
+        if (Build.VERSION.SDK_INT >= 33) settings.setAlgorithmicDarkeningAllowed(false);
+        else if (Build.VERSION.SDK_INT >= 29) settings.setForceDark(WebSettings.FORCE_DARK_OFF);
+        if (Build.VERSION.SDK_INT >= 29) webView.setForceDarkAllowed(false);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
@@ -87,6 +102,15 @@ public final class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
+                String[] theme = TrustedNavigation.themeSettings(url, view.getUrl(), request.isForMainFrame());
+                if (theme != null) {
+                    themeMode = theme[0];
+                    darkTheme = "system".equals(themeMode) ? isSystemDark() : "dark".equals(theme[1]);
+                    getPreferences(MODE_PRIVATE).edit().putString("theme_mode", themeMode).putString("theme_resolved", darkTheme ? "dark" : "light").apply();
+                    applyNativeTheme();
+                    notifyWebSystemTheme();
+                    return true;
+                }
                 if (isTrusted(url)) return false;
                 String invitation = invitationTarget(request.getUrl());
                 if (request.isForMainFrame() && invitation != null) { view.loadUrl(invitation); return true; }
@@ -103,6 +127,7 @@ public final class MainActivity extends Activity {
                     pendingTarget = HOME;
                     getIntent().setData(null);
                     message.setVisibility(View.GONE);
+                    notifyWebSystemTheme();
                 }
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
@@ -130,6 +155,8 @@ public final class MainActivity extends Activity {
         pendingTarget = initial == null ? HOME : initial;
         webView.loadUrl(pendingTarget);
         root.post(root::requestApplyInsets);
+        applyNativeTheme();
+        root.post(this::applyNativeTheme);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -181,6 +208,55 @@ public final class MainActivity extends Activity {
         failedNavigation = true;
         messageText.setText(text); progress.setVisibility(View.GONE); retry.setVisibility(View.VISIBLE); message.setVisibility(View.VISIBLE);
     }
+    private boolean isSystemDark() {
+        return (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+    @SuppressWarnings("deprecation")
+    private void applyNativeTheme() {
+        int background = darkTheme ? DARK : CREAM;
+        int text = darkTheme ? Color.rgb(245, 234, 240) : INK;
+        int accent = darkTheme ? Color.rgb(241, 152, 177) : Color.rgb(184, 63, 96);
+        getWindow().setBackgroundDrawable(new ColorDrawable(background));
+        getWindow().getDecorView().setBackgroundColor(background);
+        getWindow().setStatusBarColor(background);
+        getWindow().setNavigationBarColor(background);
+        if (root != null) root.setBackgroundColor(background);
+        if (webView != null && !rendererGone) webView.setBackgroundColor(background);
+        if (message != null) message.setBackgroundColor(background);
+        if (messageText != null) messageText.setTextColor(text);
+        if (progress != null) progress.setIndeterminateTintList(ColorStateList.valueOf(accent));
+        if (retry != null) {
+            retry.setTextColor(text);
+            retry.setBackgroundTintList(ColorStateList.valueOf(darkTheme ? Color.rgb(56, 43, 63) : Color.rgb(251, 229, 237)));
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController controller = getWindow().getInsetsController();
+            if (controller != null) {
+                int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                controller.setSystemBarsAppearance(darkTheme ? 0 : mask, mask);
+            }
+        } else {
+            View decor = getWindow().getDecorView();
+            int flags = decor.getSystemUiVisibility();
+            int mask = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+            decor.setSystemUiVisibility(darkTheme ? flags & ~mask : flags | mask);
+        }
+    }
+    private void refreshSystemTheme() {
+        getTheme().applyStyle(isSystemDark() ? R.style.AppThemeDark : R.style.AppTheme, true);
+        if ("system".equals(themeMode)) {
+            darkTheme = isSystemDark();
+            getPreferences(MODE_PRIVATE).edit().putString("theme_resolved", darkTheme ? "dark" : "light").apply();
+        }
+        applyNativeTheme();
+        notifyWebSystemTheme();
+    }
+    /** A finite, one-way OS appearance hint; exposes no Java object or privileged API. */
+    private void notifyWebSystemTheme() {
+        if (webView == null || rendererGone || !isTrusted(webView.getUrl())) return;
+        String dark = isSystemDark() ? "true" : "false";
+        webView.evaluateJavascript("(function(){document.documentElement.dataset.systemDark='" + dark + "';window.dispatchEvent(new CustomEvent('adse-system-theme',{detail:{dark:" + dark + "}}));})()", null);
+    }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private void handleBack() {
         if (rendererGone) { finish(); return; }
@@ -197,6 +273,7 @@ public final class MainActivity extends Activity {
     @SuppressLint("GestureBackNavigation")
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { handleBack(); }
     @Override protected void onPause() { super.onPause(); if (webView != null) webView.onPause(); }
-    @Override protected void onResume() { super.onResume(); if (webView != null) webView.onResume(); }
+    @Override protected void onResume() { super.onResume(); if (webView != null) webView.onResume(); refreshSystemTheme(); }
+    @Override public void onConfigurationChanged(Configuration configuration) { super.onConfigurationChanged(configuration); refreshSystemTheme(); }
     @Override protected void onDestroy() { if (webView != null) { webView.stopLoading(); webView.destroy(); webView = null; } super.onDestroy(); }
 }

@@ -7,6 +7,7 @@ import { Surface } from "@/components/atoms/Surface";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { CloudAccess } from "@/components/organisms/CloudAccess";
 import { SoundSettings } from "@/components/organisms/SoundSettings";
+import { ThemeSettings } from "@/components/organisms/ThemeSettings";
 import { colors } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
@@ -181,6 +182,7 @@ export function SyncSettingsSheet() {
               <Icon name="chevron-right" size={18} />
             </div>
           </Surface>
+          <ThemeSettings />
           <SoundSettings />
           <Surface
             onClick={() => {

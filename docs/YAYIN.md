@@ -48,11 +48,14 @@ Davet tek kullanımlıktır, 7 gün geçerlidir ve diğer profili sunucu atar. U
 
 ## Telefona ekleme
 
+- **Tek bağlantı:** [ADSE kurulumu](https://makel196.github.io/adse/kur.html). Ana düğme doğrudan APK’yi indirir. Dosyayı açıp Android’in **Yükle / Güncelle** adımını onaylayın; web sayfası bu Android onayını atlayamaz. Sayfada kurulu ADSE’yi açma bağlantısı da vardır. Uygulama içinden **Telefonuma ekle → Kurulum bağlantısını kopyala** ile bu adres paylaşılabilir.
 - **Android APK:** [ADSE.apk indir](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk). İndirilen dosyayı açın. Android bu kaynaktan kuruluma izin isterse, kurulum için ilgili tarayıcıya izin vermeniz gerekir. Paket aynı imzayla güncellendiğinde mevcut cihaz oturumu korunur.
 - **Android:** HTTPS adresini Chrome'da açın; menüden **Yükle / Ana ekrana ekle** seçin.
 - **iPhone:** HTTPS adresini Safari'de açın; **Paylaş → Ana Ekrana Ekle** seçin ve varsa **Web Uygulaması Olarak Aç** açık kalsın.
 
 Karşılıklı çevrimiçi/son görülme uygulamadaki etkinliği gösterir. Ani ağ kesilmesinde durum en fazla 45 saniyede eskir. Kilitli telefona bildirim gönderme bu sürümün parçası değildir.
+
+**Açık / Koyu / Sistem:** Ayarlar içindeki Görünüm alanından seçilir. Varsayılan Sistem’dir. Tercih her cihazın kendi deposunda tutulur ve işletim sistemi değişiklikleri izlenir. Android 1.5.0 paketi bu seçimi pencere ve sistem çubuklarına da uygular; eski APK kullananlar aynı imzalı güncel paketi mevcut uygulamanın üzerine kurabilir.
 
 ## Sonraki güncellemeler
 

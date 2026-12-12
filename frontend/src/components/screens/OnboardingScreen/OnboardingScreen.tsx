@@ -3,6 +3,7 @@ import { BrandLogo } from "@/components/atoms/BrandLogo";
 import { CoupleArt } from "@/components/atoms/CoupleArt";
 import { Icon } from "@/components/atoms/Icon";
 import { Surface } from "@/components/atoms/Surface";
+import { colors } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 
 export function OnboardingScreen() {
@@ -35,7 +36,7 @@ export function OnboardingScreen() {
           <Surface
             key={id}
             onClick={() => setActivePartner(id)}
-            background={id === "adil" ? "#EEE7FB" : "#FBE3E8"}
+            background={id === "adil" ? colors.lavenderSoft : colors.roseSoft}
             padding={20}
             style={{
               display: "flex",

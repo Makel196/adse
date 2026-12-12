@@ -14,13 +14,13 @@ export function ToastBanner({ toast }: ToastBannerProps) {
     toast.tone === "danger"
       ? colors.dangerSoft
       : toast.tone === "success"
-        ? colors.ink
+        ? colors.mintSoft
         : colors.surface;
   const fg =
     toast.tone === "danger"
       ? colors.danger
       : toast.tone === "success"
-        ? colors.white
+        ? colors.green
         : colors.ink;
 
   return (
@@ -40,7 +40,7 @@ export function ToastBanner({ toast }: ToastBannerProps) {
       <Squircle
         radius={radii.md}
         background={bg}
-        borderColor={toast.tone === "success" ? colors.ink : colors.border}
+        borderColor={toast.tone === "success" ? colors.green : colors.border}
         borderWidth={1}
         style={{
           display: "inline-flex",
@@ -57,6 +57,7 @@ export function ToastBanner({ toast }: ToastBannerProps) {
         <Icon
           name={toast.tone === "danger" ? "close" : toast.tone === "success" ? "check" : "spark"}
           size={18}
+          color={toast.tone === "danger" ? fg : undefined}
         />
         <span>{toast.text}</span>
       </Squircle>

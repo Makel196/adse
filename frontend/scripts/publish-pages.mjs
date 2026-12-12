@@ -19,6 +19,7 @@ const ROOT_FILES = new Set([
   "version.json",
 ]);
 const ROOT_DIRS = new Set(["assets", "fonts", "icons"]);
+const EXTRA_ROOT_FILES = new Set(["kur.html"]);
 const SECRET =
   /(?:sb_secret_[A-Za-z0-9_-]{16,}|sbp_[A-Za-z0-9]{25,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/;
 
@@ -60,7 +61,7 @@ export function validatePagesOrigin(origin) {
   return "https://github.com/Makel196/adse";
 }
 function allowedFile(relative) {
-  if (ROOT_FILES.has(relative)) return true;
+  if (ROOT_FILES.has(relative) || EXTRA_ROOT_FILES.has(relative)) return true;
   if (
     /^assets\/[A-Za-z0-9_.\/-]+\.(?:js|css|png|svg|webp|woff2?|ttf)$/.test(
       relative,

@@ -87,7 +87,7 @@ export function SoundSettings() {
                 width: 39,
                 height: 42,
                 borderRadius: 15,
-                background: "rgba(255,255,255,.7)",
+                background: colors.surfaceRaised,
                 flexShrink: 0,
               }}
             >
@@ -140,7 +140,7 @@ export function SoundSettings() {
                 width: 46,
                 height: 28,
                 borderRadius: 99,
-                background: settings.enabled ? colors.primary : "#D1C5DB",
+                background: settings.enabled ? colors.primary : colors.border,
                 position: "relative",
                 transition: "background 150ms ease",
               }}
@@ -154,7 +154,7 @@ export function SoundSettings() {
                   height: 20,
                   borderRadius: 99,
                   background: colors.white,
-                  boxShadow: "0 2px 5px #67455C12",
+                  boxShadow: "var(--shadow-card)",
                   transition: "left 150ms ease",
                 }}
               />
@@ -230,11 +230,11 @@ export function SoundSettings() {
                 borderRadius: 21,
                 background:
                   settings.theme === theme.id
-                    ? colors.white
-                    : "rgba(255,255,255,.45)",
+                    ? colors.surface
+                    : colors.surfaceAlt,
                 outline:
                   settings.theme === theme.id
-                    ? "2px solid #C6B3E3"
+                    ? `2px solid ${colors.lavender}`
                     : "2px solid transparent",
                 outlineOffset: -2,
                 opacity: settings.enabled ? 1 : 0.5,
@@ -263,7 +263,7 @@ export function SoundSettings() {
             minHeight: 44,
             borderRadius: 17,
             background: colors.primary,
-            color: colors.white,
+            color: colors.onPrimary,
             fontSize: 13,
             fontWeight: 700,
             opacity: canPreview ? 1 : 0.45,
@@ -292,7 +292,7 @@ export function SoundSettings() {
                 gap: 7,
                 minHeight: 44,
                 borderRadius: 16,
-                background: "rgba(255,255,255,.6)",
+                background: colors.surfaceAlt,
                 fontSize: 11,
                 fontWeight: 700,
                 color: colors.textSecondary,

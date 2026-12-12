@@ -73,7 +73,7 @@ textarea {
 }
 input::placeholder,
 textarea::placeholder {
-  color: #a08a94;
+  color: var(--text-secondary);
 }
 .app-phone-shell {
   width: 100%;
@@ -156,12 +156,12 @@ textarea::placeholder {
   justify-content: center;
 }
 .header-avatar.adil {
-  background: #ede6fa;
-  color: #8065be;
+  background: var(--lavender-soft);
+  color: var(--blue);
 }
 .header-avatar.sevgi {
-  background: #fbe3e8;
-  color: #b64f6d;
+  background: var(--rose-soft);
+  color: var(--primary);
 }
 .icon-button {
   width: 44px;
@@ -170,7 +170,7 @@ textarea::placeholder {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: white;
+  background: var(--surface);
 }
 .sheet-close-button {
   width: 52px;
@@ -189,9 +189,9 @@ textarea::placeholder {
 .bottom-navigation-track {
   display: flex;
   padding: 8px 4px 7px;
-  background: white;
+  background: var(--surface);
   border-radius: 28px;
-  box-shadow: 0 6px 30px #6d3e5008;
+  box-shadow: var(--shadow-card);
 }
 .nav-tab {
   flex: 1;
@@ -220,19 +220,19 @@ textarea::placeholder {
   font-weight: 800;
 }
 .selected .nav-home {
-  background: #fbe5ed;
+  background: var(--primary-soft);
 }
 .selected .nav-movies {
-  background: #eee7fb;
+  background: var(--lavender-soft);
 }
 .selected .nav-savings {
-  background: #e4f1e7;
+  background: var(--card-mint);
 }
 .selected .nav-games {
-  background: #fff0d5;
+  background: var(--card-gold);
 }
 .selected .nav-explore {
-  background: #fbe5e6;
+  background: var(--card-rose);
 }
 .eyebrow {
   font-size: 10px;
@@ -271,7 +271,7 @@ textarea::placeholder {
   text-align: center;
   padding: 8px 14px;
   font-size: 11px;
-  color: #987f8b;
+  color: var(--text-secondary);
   font-weight: 600;
   transform: rotate(-3deg);
   margin-top: -11px;
@@ -317,20 +317,20 @@ textarea::placeholder {
   font-weight: 800;
 }
 .profile-avatar.adil {
-  background: #d8cbf2;
-  color: #7d60b4;
+  background: var(--lavender-soft);
+  color: var(--blue);
   transform: rotate(-7deg);
 }
 .profile-avatar.sevgi {
-  background: #f7becd;
-  color: #b34d6b;
+  background: var(--rose-soft);
+  color: var(--primary);
   transform: rotate(7deg);
 }
 .profile-avatar i {
   position: absolute;
   width: 9px;
   height: 9px;
-  background: #fff8f5;
+  background: var(--bg);
   border-radius: 50%;
   bottom: 6px;
   right: 6px;
@@ -340,7 +340,7 @@ textarea::placeholder {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  color: #806778;
+  color: var(--text-secondary);
 }
 .onboarding-foot {
   color: var(--text-secondary);
@@ -378,7 +378,7 @@ textarea::placeholder {
   color: var(--text-secondary);
   padding: 9px 10px;
   border-radius: 12px;
-  background: #f4ebe8;
+  background: var(--surface-alt);
 }
 .together-copy {
   position: relative;
@@ -392,9 +392,9 @@ textarea::placeholder {
   letter-spacing: 1px;
   font-weight: 800;
   padding: 6px 8px;
-  background: #fff8f599;
+  background: var(--surface-raised);
   border-radius: 9px;
-  color: #996d7e;
+  color: var(--text-secondary);
 }
 .together-number {
   font-size: 42px;
@@ -408,7 +408,7 @@ textarea::placeholder {
   font-weight: 600;
   letter-spacing: 0;
   margin-left: 7px;
-  color: #a27482;
+  color: var(--text-secondary);
 }
 .together-copy h2 {
   font-size: 16px;
@@ -424,7 +424,7 @@ textarea::placeholder {
   pointer-events: none;
 }
 .text-link {
-  color: #a56178;
+  color: var(--primary);
   padding: 0;
   display: inline-flex;
   align-items: center;
@@ -448,8 +448,8 @@ textarea::placeholder {
   font-size: 11px;
 }
 .miss-you-row > button {
-  background: #fbe5ed;
-  color: #b34d6b;
+  background: var(--primary-soft);
+  color: var(--primary);
   border-radius: 16px;
   padding: 10px 12px;
   font-size: 11px;
@@ -519,12 +519,12 @@ textarea::placeholder {
 }
 .shortcut-text {
   font-size: 11px;
-  color: #7f6977;
+  color: var(--text-secondary);
   line-height: 1.5;
 }
 .shortcut-detail {
   font-size: 9px;
-  color: #98838e;
+  color: var(--text-secondary);
   margin-top: auto;
 }
 .suggestion-heading {
@@ -545,14 +545,14 @@ textarea::placeholder {
   width: 46px;
   height: 46px;
   border-radius: 17px;
-  background: #ffffff88;
+  background: var(--surface-raised);
   align-items: center;
   justify-content: center;
 }
 .suggestion-text {
   font-size: 12px;
   line-height: 1.9;
-  color: #80708b;
+  color: var(--text-secondary);
   margin: 14px 0;
 }
 .event-row {
@@ -580,7 +580,7 @@ textarea::placeholder {
   font-size: 25px;
   font-weight: 800;
   text-align: center;
-  color: #a88147;
+  color: var(--ink);
 }
 .event-count small {
   display: block;
@@ -602,11 +602,11 @@ textarea::placeholder {
 }
 .love-note > span {
   font-size: 11px;
-  color: #af7d8a;
+  color: var(--text-secondary);
 }
 .home-footer {
   font-size: 10px;
-  color: #b196a1;
+  color: var(--text-secondary);
   text-align: center;
   display: flex;
   align-items: center;
@@ -636,7 +636,7 @@ textarea::placeholder {
 }
 .settings-details {
   border-radius: 22px;
-  background: #f7eeeb;
+  background: var(--surface-alt);
   padding: 15px;
 }
 .settings-details > summary {
@@ -693,7 +693,7 @@ textarea::placeholder {
 @media (min-width: 768px) and (hover: hover) and (pointer: fine) {
   :root:not([data-system-insets="native"]) body {
     padding: 18px 0;
-    background: #f0e6e7;
+    background: var(--surface-alt);
   }
   :root:not([data-system-insets="native"]) #root {
     height: calc(100dvh - 36px);
@@ -701,7 +701,7 @@ textarea::placeholder {
   :root:not([data-system-insets="native"]) .app-phone-shell {
     max-width: 430px;
     border-radius: 38px;
-    box-shadow: 0 20px 70px #734d621a;
+    box-shadow: var(--shadow-float);
   }
 }
 @media (max-width: 359px) {
@@ -791,7 +791,7 @@ textarea::placeholder {
 
 .mood-message {
   font-size: 11px;
-  color: #927b87;
+  color: var(--text-secondary);
   line-height: 1.7;
   overflow-wrap: anywhere;
   width: 100%;
@@ -816,7 +816,7 @@ textarea::placeholder {
   bottom: -11px;
   left: 25px;
   width: 2px;
-  background: #f1e3e9;
+  background: var(--border);
 }
 .story-event-icon {
   height: 50px;
@@ -825,21 +825,21 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #eee7fb;
+  background: var(--lavender-soft);
   flex-shrink: 0;
   z-index: 1;
 }
 .story-event-1 {
-  background: #e4f1e7;
+  background: var(--card-mint);
 }
 .story-event-2 {
-  background: #fbe3e8;
+  background: var(--rose-soft);
 }
 .story-event-3 {
-  background: #fff0d5;
+  background: var(--card-gold);
 }
 .story-event-4 {
-  background: #fbe4df;
+  background: var(--card-peach);
 }
 .story-event > span:last-child {
   display: flex;
@@ -854,7 +854,7 @@ textarea::placeholder {
 }
 .story-event small {
   font-size: 12px;
-  color: #987c88;
+  color: var(--text-secondary);
 }
 
 .presence-badge {
@@ -864,7 +864,7 @@ textarea::placeholder {
   font-size: 9px;
   font-weight: 600;
   line-height: 1.5;
-  color: #9a858d;
+  color: var(--text-secondary);
   text-align: left;
   width: 100%;
 }
@@ -872,13 +872,13 @@ textarea::placeholder {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #c6b6bd;
+  background: var(--muted);
   flex-shrink: 0;
 }
 .presence-badge.online {
-  color: #44806a;
+  color: var(--green);
 }
 .presence-badge.online > i {
-  background: #79ba9c;
-  box-shadow: 0 0 0 3px #e8f4ed;
+  background: var(--green);
+  box-shadow: 0 0 0 3px var(--mint-soft);
 }

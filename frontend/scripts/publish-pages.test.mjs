@@ -42,6 +42,7 @@ for (const name of [
 put("fonts/fixture.ttf", Buffer.from([0, 1, 2, 255, 128, 0]));
 put("icons/icon.png", Buffer.from([137, 80, 78, 71, 0, 255]));
 put("assets/app.js.map", "debug source map is not shipped");
+put("kur.html", "<!doctype html><title>Android kurulumu</title>\n");
 after(() => {
   const resolved = path.resolve(cwd);
   if (
@@ -80,6 +81,7 @@ test("release trees preserve binary bytes, add nojekyll and leave main/index/ref
   const release = createReleaseTree({ cwd, dist });
   const listing = git(["ls-tree", "-r", "--name-only", release.tree]);
   assert.match(listing, /\.nojekyll/);
+  assert.match(listing, /kur\.html/);
   assert.doesNotMatch(listing, /source\.txt|\.map/);
   assert.deepEqual(
     git(["show", `${release.tree}:fonts/fixture.ttf`], "buffer"),

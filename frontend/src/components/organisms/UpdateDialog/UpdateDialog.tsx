@@ -7,6 +7,8 @@ import { Surface } from "@/components/atoms/Surface";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
+import { useState } from "react";
+import { APK_DOWNLOAD_URL, INSTALL_PAGE_URL, buildAndroidOpenLink } from "@/utils/installLinks";
 
 /**
  * Kestrim UpdateDialog tasarımında sürüm kontrolü, güncelleme ve telefona kurulum penceresi.
@@ -14,6 +16,19 @@ import { useAppStore } from "@/hooks/useAppStore";
  */
 export function UpdateDialog() {
   const { updates, notify } = useAppStore();
+  const [showInstallLink, setShowInstallLink] = useState(false);
+  const nativeAndroid = typeof navigator !== "undefined" && /ADSEAndroid\//i.test(navigator.userAgent);
+  const androidBrowser = typeof navigator !== "undefined" && /Android/i.test(navigator.userAgent) && !nativeAndroid;
+  const nativeThemeUpgrade = nativeAndroid && !/ADSEAndroid\/2\./i.test(navigator.userAgent);
+  async function copyInstallLink() {
+    try {
+      await navigator.clipboard.writeText(INSTALL_PAGE_URL);
+      notify("Kurulum bağlantısı kopyalandı.", "success");
+    } catch {
+      setShowInstallLink(true);
+      notify("Bağlantıyı aşağıdaki alandan kopyalayabilirsin.");
+    }
+  }
   const {
     currentVersion,
     checking,
@@ -111,14 +126,40 @@ export function UpdateDialog() {
 
       <Surface radius={radii.card} padding={16}>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <a
-            href="https://github.com/Makel196/adse/releases/latest/download/ADSE.apk"
-            target="_blank"
-            rel="noopener noreferrer"
-            style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 48, padding: "12px 16px", borderRadius: 22, background: colors.primary, color: "white", textDecoration: "none", fontSize: 14, fontWeight: 800 }}
+          {nativeThemeUpgrade && <>
+            <a href={APK_DOWNLOAD_URL} referrerPolicy="no-referrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 50, padding: "12px 16px", borderRadius: 22, background: colors.primary, color: colors.onPrimary, fontSize: 14, fontWeight: 800 }}>
+              Android sürümünü güncelle
+            </a>
+            <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>
+              Temanın telefonun üst ve alt çubuklarına da uygulanması için yeni APK’yi mevcut ADSE’nin üzerine kur.
+            </p>
+          </>}
+          {!nativeAndroid && <a
+            href={androidBrowser ? buildAndroidOpenLink() : INSTALL_PAGE_URL}
+            referrerPolicy="no-referrer"
+            style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 48, padding: "12px 16px", borderRadius: 22, background: colors.primary, color: colors.onPrimary, textDecoration: "none", fontSize: 14, fontWeight: 800 }}
           >
-            Android kurulum dosyasını indir
-          </a>
+            Android’e kur
+          </a>}
+          {!nativeAndroid && (
+            <>
+              <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>
+                Kuruluysa ADSE açılır; kurulu değilse APK indirilir. Dosyayı açıp Android’in kurulum onayını ver.
+              </p>
+              <a href={APK_DOWNLOAD_URL} referrerPolicy="no-referrer" style={{ minHeight: 44, display: "flex", alignItems: "center", justifyContent: "center", color: colors.primary, fontSize: 12, fontWeight: 700 }}>
+                APK dosyasını doğrudan indir
+              </a>
+            </>
+          )}
+          <Button fullWidth variant="secondary" icon="copy" onClick={() => void copyInstallLink()}>
+            Kurulum bağlantısını kopyala
+          </Button>
+          {showInstallLink && (
+            <label style={{ display: "flex", flexDirection: "column", gap: 7, fontSize: 12, color: colors.textSecondary }}>
+              Kurulum bağlantısı
+              <input aria-label="Kurulum bağlantısı" value={INSTALL_PAGE_URL} readOnly onFocus={(event) => event.currentTarget.select()} style={{ width: "100%", minWidth: 0, minHeight: 48, padding: 12, borderRadius: 18, border: `1px solid ${colors.border}`, background: colors.surface, color: colors.ink, fontSize: 16 }} />
+            </label>
+          )}
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <Squircle
               radius={radii.sm}

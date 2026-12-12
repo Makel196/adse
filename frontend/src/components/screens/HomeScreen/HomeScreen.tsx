@@ -13,6 +13,7 @@ import { PoetryCorner } from "@/components/organisms/PoetryCorner";
 import { isPoemText } from "@/utils/poetry";
 import type { TabId } from "@/constants/navigation";
 import { useAppStore } from "@/hooks/useAppStore";
+import { colors } from "@/constants/theme";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
 import {
   daysBetween,
@@ -21,6 +22,11 @@ import {
   formatShortDate,
   getCurrentMonthKey,
 } from "@/utils/format";
+
+const moodBackgrounds: Record<MoodType, string> = {
+  mutlu: colors.mintSoft, ozledim: colors.roseSoft, romantik: colors.coralSoft,
+  enerjik: colors.goldSoft, sakin: colors.primarySoft, yorgun: colors.lavenderSoft,
+};
 
 export function HomeScreen() {
   const cloud = useCloudAccount();
@@ -96,7 +102,7 @@ export function HomeScreen() {
       icon: "film",
       title: "Birlikte izleyelim",
       text: `${movieCount} güzel hikâye sırada`,
-      color: "#EDE8FB",
+      color: colors.cardLavender,
       detail: "Film & dizi listemiz",
     },
     {
@@ -104,7 +110,7 @@ export function HomeScreen() {
       icon: "piggy",
       title: "Hayal kumbarası",
       text: `${formatCurrencyTRY(saved)} bu ay birikti`,
-      color: "#E4F1E7",
+      color: colors.cardMint,
       detail: "Az az, birlikte",
     },
     {
@@ -112,7 +118,7 @@ export function HomeScreen() {
       icon: "trophy",
       title: "Tatlı bir rekabet",
       text: "Kaybeden kahve ısmarlar?",
-      color: "#FFF0D5",
+      color: colors.cardGold,
       detail: "Küçük oyunlarımız",
     },
     {
@@ -120,7 +126,7 @@ export function HomeScreen() {
       icon: "compass",
       title: "Birlikte keşfedelim",
       text: `${placeCount} yer bizi bekliyor`,
-      color: "#FBE5E6",
+      color: colors.cardRose,
       detail: "Yerler, tatlar & anılar",
     },
   ];
@@ -160,7 +166,7 @@ export function HomeScreen() {
         </span>
       </div>
       {cloud.room && cloud.room.members.length < 2 && (
-        <Surface background="#EDE8FB" padding={18}>
+        <Surface background={colors.cardLavender} padding={18}>
           <p style={{ margin: "0 0 12px", fontSize: 13, lineHeight: 1.7 }}>
             {me === "adil" ? "Sevgi" : "Adil"} de geldiğinde filmleriniz,
             şiirleriniz ve bütün planlarınız burada buluşacak.
@@ -171,7 +177,7 @@ export function HomeScreen() {
         </Surface>
       )}
       <Surface
-        background="#FBE4DF"
+        background={colors.cardPeach}
         padding={22}
         style={{ position: "relative", overflow: "hidden", minHeight: 214 }}
       >
@@ -243,7 +249,7 @@ export function HomeScreen() {
                     width: "100%",
                   }}
                 >
-                  <span className="mood-face" style={{ background: mood.soft }}>
+                  <span className="mood-face" style={{ background: moodBackgrounds[mood.id] }}>
                     <Icon name={mood.icon} size={26} />
                   </span>
                   <span className="mood-copy">
@@ -296,7 +302,7 @@ export function HomeScreen() {
           ))}
         </div>
       </div>
-      <Surface background="#EEE7FB" padding={20}>
+      <Surface background={colors.cardLavender} padding={20}>
         <div className="suggestion-heading">
           <span className="suggestion-icon">
             <Icon name="dice" size={29} />
@@ -317,7 +323,7 @@ export function HomeScreen() {
       {nearestEvent && (
         <Surface
           padding={17}
-          background="#FFF0D5"
+          background={colors.cardGold}
           onClick={() => setActiveTab("explore")}
         >
           <div className="event-row">
@@ -347,7 +353,7 @@ export function HomeScreen() {
           actionLabel="Tüm notlar"
           onAction={() => setActiveTab("explore")}
         />
-        <Surface background="#FFF0EC" padding={20}>
+        <Surface background={colors.cardPoetry} padding={20}>
           {latestNote && (
             <div className="love-note">
               <Icon name="note" size={24} />
@@ -402,7 +408,7 @@ export function HomeScreen() {
             fontSize: 13,
             lineHeight: 1.8,
             textAlign: "center",
-            color: "#967885",
+            color: colors.textSecondary,
             margin: "0 0 8px",
           }}
         >
@@ -469,7 +475,7 @@ export function HomeScreen() {
               key={m.id}
               aria-pressed={moodDraft === m.id}
               className={`mood-option ${moodDraft === m.id ? "selected" : ""}`}
-              style={{ background: m.soft }}
+              style={{ background: moodBackgrounds[m.id] }}
               onClick={() => setMoodDraft(m.id)}
             >
               <Icon name={m.icon} size={28} />

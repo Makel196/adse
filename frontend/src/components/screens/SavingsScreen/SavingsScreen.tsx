@@ -323,10 +323,10 @@ export function SavingsScreen() {
               fontWeight: 700,
             }}
           >
-            <span style={{ color: PARTNERS.adil.badgeText }}>
+            <span style={{ color: colors.blue }}>
               Adil: {formatCurrencyTRY(adilMonthTotal)}
             </span>
-            <span style={{ color: PARTNERS.sevgi.badgeText }}>
+            <span style={{ color: colors.primary }}>
               Sevgi: {formatCurrencyTRY(sevgiMonthTotal)}
             </span>
           </div>

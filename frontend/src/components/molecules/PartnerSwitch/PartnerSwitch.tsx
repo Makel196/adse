@@ -33,7 +33,7 @@ export function PartnerSwitch({ activePartner, onSelect }: PartnerSwitchProps) {
             as="button"
             onClick={() => onSelect(id)}
             radius={radii.sm}
-            background={selected ? info.accent : "transparent"}
+            background={selected ? (id === "adil" ? colors.lavenderSoft : colors.roseSoft) : "transparent"}
             style={{
               display: "inline-flex",
               alignItems: "center",
@@ -41,7 +41,7 @@ export function PartnerSwitch({ activePartner, onSelect }: PartnerSwitchProps) {
               padding: "4px 9px",
               fontSize: 11,
               fontWeight: 700,
-              color: selected ? colors.white : colors.textSecondary,
+              color: selected ? colors.ink : colors.textSecondary,
               transition: "all 160ms ease",
             }}
           >

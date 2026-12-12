@@ -4,6 +4,9 @@ import "@/styles/tokens.css";
 import "@/styles/global.css";
 import "@/styles/icon-animations.css";
 import { App } from "./App";
+import { initializeTheme } from "@/services/themeService";
+
+initializeTheme();
 
 // Native Android applies system/keyboard insets around the WebView itself.
 if (/ADSEAndroid\//i.test(navigator.userAgent)) {

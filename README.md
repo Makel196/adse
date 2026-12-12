@@ -1,6 +1,6 @@
 # ADSE — Adil & Sevgi
 
-ADSE 1.4.3; ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defteri için telefona odaklanan bir uygulama. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
+ADSE 1.5.0; ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defteri için telefona odaklanan bir uygulama. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
 
 ## Şu anki durum
 
@@ -21,6 +21,7 @@ Kullanıcı tercihiyle **e-postasız cihaz girişi açıktır**. Adil kendi prof
 | Keşfet      | Aktiviteler, gezilecek yerler, yemekler, özel günler ve notlar                                        |
 | Şiir köşesi | Başlık, dizeler ve isteğe bağlı şair adıyla ortak şiir defteri                                        |
 | Sesler      | Minik Kalpler ve Ay Işığı temaları; ses açma/kapatma, seviye ve dinleme örnekleri                     |
+| Görünüm     | Açık, koyu ve telefonun temasını izleyen sistem seçimi; her cihazda ayrı saklanır                  |
 
 İlk görme **11.10.2025**, ilk konuşma **14.10.2025**, sevgili olma **25.10.2025** olarak kayıtlıdır. Doğum günleri Adil için **21 Şubat**, Sevgi için **28 Kasım**; doğum yılı gösterilmez. Tarih düzeltmesi eski kurulumlara bir kez uygulanır, diğer kayıtlar korunur.
 
@@ -36,7 +37,9 @@ Ortak kayıtlar üyelikle korunan Supabase alanında tutulur. Yazım sırasında
 
 ## Telefona kurma ve güncelleme
 
-Android paketi [en son APK bağlantısından](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) indirilir. İkiniz de önce APK’yi kurun. Davet tarayıcıda açılırsa **Android uygulamasında aç** bağlantısı daveti kurulu ADSE’ye aktarır; tarayıcı ve APK ayrı cihaz oturumu kullanır. Alternatif olarak [HTTPS adresi](https://makel196.github.io/adse/) tarayıcıdan PWA olarak da kurulabilir. Android kaynak ve yeniden derleme yönergeleri [android-app](android-app/) içindedir.
+[Tek kurulum bağlantısını](https://makel196.github.io/adse/kur.html) telefonda açın. **Android’e kur / güncelle** düğmesi APK’yi indirir; dosyayı açıp Android’in kurulum onayını verin. Kurulu uygulamayı açma bağlantısı da bulunur. Mevcut ADSE’nin üzerine aynı imzayla güncelleme kurulabilir. [Doğrudan APK](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) bağlantısı da geçerlidir. Davet tarayıcıda açılırsa **Android uygulamasında aç** bağlantısı daveti kurulu ADSE’ye aktarır; tarayıcı ve APK ayrı cihaz oturumu kullanır. Alternatif olarak [HTTPS adresi](https://makel196.github.io/adse/) tarayıcıdan PWA olarak da kurulabilir. Android kaynak ve yeniden derleme yönergeleri [android-app](android-app/) içindedir.
+
+**Ayarlar → Görünüm** içinden Açık, Koyu veya Sistem seçilir. Tema tercihi cihazda saklanır; diğer kişinin temasını veya ortak kayıtlarını değiştirmez. 1.5.0 Android paketi, sistem çubukları ve açılış alanını da seçilen temaya uyarlar. Eski Android paketi web temasını alır; tam native tema için güncel APK mevcut uygulamanın üzerine kurulmalıdır.
 
 Sonraki değişiklikler için [ADSE-Guncelle-Yayinla.cmd](ADSE-Guncelle-Yayinla.cmd) dosyasını çalıştırın. Kontrollerden sonra kaynak kod `main` dalına, derlenmiş uygulama ise doğrudan `codex/pages` dalına gönderilir. Günlük yayın için kullanıcı Actions iş akışı çalıştırılmaz. Telefon uygulaması yeni sürümü algıladığında güncelleme bildirimi gösterir; yeniden kurulum gerekmez. Güncelleme yalnızca ADSE önbelleğini temizler; Kestrim ve diğer uygulamaların önbellekleri korunur. [Adım adım yayın ve güncelleme](docs/YAYIN.md).
 

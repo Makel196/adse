@@ -37,8 +37,8 @@ export function IntroBackdrop({ size = 320 }: { size?: number }) {
           <stop offset="100%" stopColor={colors.brandInk} stopOpacity={0} />
         </radialGradient>
         <linearGradient id={`${uid}Paper`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="100%" stopColor="#FFFEFA" />
+          <stop offset="0%" stopColor={colors.surfaceRaised} />
+          <stop offset="100%" stopColor={colors.surface} />
         </linearGradient>
       </defs>
 
@@ -71,7 +71,7 @@ export function IntroBackdrop({ size = 320 }: { size?: number }) {
         <path d={ticketCard} fill={`url(#${uid}Paper)`} />
         <rect x={10} y={10} width={48} height={14} rx={6} fill={colors.primarySoft} />
         <path d="M31 14L38 17L31 20Z" fill={colors.primary} />
-        <rect x={10} y={30} width={34} height={5} rx={2.5} fill="#DCE5FF" />
+        <rect x={10} y={30} width={34} height={5} rx={2.5} fill={colors.lavenderSoft} />
         <rect x={10} y={39} width={22} height={4} rx={2} fill={colors.coralSoft} />
       </g>
 

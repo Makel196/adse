@@ -148,7 +148,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         buildId: meta.buildId,
         builtAt: meta.builtAt,
         notes:
-          "Telefon ekranına uyarlanan üst başlık, alt menü ve güvenli kenar boşlukları.",
+          "Açık, koyu ve sistem teması; tek bağlantıdan Android kurulumu.",
       },
       null,
       2,

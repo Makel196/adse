@@ -164,7 +164,7 @@ export function ReflexDuelGame() {
             <>
               <Icon name="clock" size={32} />
               <span
-                style={{ fontSize: 16, fontWeight: 800, color: colors.coral }}
+                style={{ fontSize: 16, fontWeight: 800, color: colors.ink }}
               >
                 Hazır ol... Bekle!
               </span>
@@ -174,7 +174,7 @@ export function ReflexDuelGame() {
             <>
               <Icon name="bolt" size={36} />
               <span
-                style={{ fontSize: 20, fontWeight: 800, color: colors.green }}
+                style={{ fontSize: 20, fontWeight: 800, color: colors.ink }}
               >
                 ŞİMDİ DOKUN!
               </span>
@@ -182,7 +182,7 @@ export function ReflexDuelGame() {
           )}
           {phase === "early" && (
             <>
-              <Icon name="close" size={30} />
+              <Icon name="close" size={30} color={colors.danger} />
               <span
                 style={{ fontSize: 15, fontWeight: 800, color: colors.danger }}
               >

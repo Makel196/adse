@@ -16,6 +16,7 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
+            android:configChanges="uiMode"
             android:enableOnBackInvokedCallback="true"
             tools:targetApi="33"
             android:windowSoftInputMode="adjustResize">

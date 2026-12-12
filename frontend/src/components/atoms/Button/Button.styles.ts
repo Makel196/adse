@@ -8,7 +8,7 @@ export const BUTTON_PALETTES: Record<
 > = {
   primary: {
     bg: colors.primary,
-    fg: colors.white,
+    fg: colors.onPrimary,
     border: "transparent",
     iconBg: "rgba(255,255,255,0.12)",
   },
@@ -16,7 +16,7 @@ export const BUTTON_PALETTES: Record<
     bg: colors.primarySoft,
     fg: colors.ink,
     border: "transparent",
-    iconBg: "rgba(23,39,39,0.08)",
+    iconBg: colors.surfaceAlt,
   },
   danger: {
     bg: colors.dangerSoft,

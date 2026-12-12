@@ -35,7 +35,7 @@ export function TransitionSplash({
 
   const badgeBg =
     variant === "welcome"
-      ? partnerInfo.soft
+      ? (partner === "adil" ? colors.lavenderSoft : colors.roseSoft)
       : variant === "updating"
         ? colors.primarySoft
         : colors.mintSoft;
@@ -80,7 +80,7 @@ export function TransitionSplash({
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            boxShadow: "0 6px 16px rgba(23,39,39,0.1)",
+            boxShadow: "var(--shadow-card)",
           }}
         >
           <Icon name={badgeIcon} size={24} animate="loop" />
@@ -126,7 +126,7 @@ export function TransitionSplash({
           style={{
             height: "100%",
             borderRadius: 999,
-            background: variant === "welcome" ? partnerInfo.accent : colors.primary,
+            background: variant === "welcome" && partner === "adil" ? colors.blue : colors.primary,
           }}
         />
       </div>

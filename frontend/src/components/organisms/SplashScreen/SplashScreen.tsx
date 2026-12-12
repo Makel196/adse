@@ -121,7 +121,7 @@ export function SplashScreen({ onDone }: SplashScreenProps) {
           style={{
             height: "100%",
             borderRadius: 999,
-            background: "linear-gradient(90deg, #315EF5 0%, #F46B8A 100%)",
+            background: `linear-gradient(90deg, ${colors.blue} 0%, ${colors.rose} 100%)`,
           }}
         />
       </div>

@@ -68,7 +68,7 @@ export function MonthlySavingsChart({ points }: MonthlySavingsChartProps) {
                     minHeight: 0,
                     borderRadius: 12,
                     background: point.isCurrent
-                      ? "linear-gradient(180deg, #315EF5 0%, #6A8EFF 100%)"
+                      ? `linear-gradient(180deg, ${colors.blue} 0%, ${colors.lavender} 100%)`
                       : colors.mint,
                     transition: "height 320ms ease",
                   }}

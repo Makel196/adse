@@ -13,7 +13,7 @@ android {
         applicationId 'app.adse.couple'
         minSdk 26
         targetSdk 36
-        versionCode = (project.findProperty('appVersionCode') ?: '1').toString().toInteger()
+        versionCode = (project.findProperty('appVersionCode') ?: '2').toString().toInteger()
         versionName = (project.findProperty('appVersionName') ?: webVersion).toString()
     }
     signingConfigs {

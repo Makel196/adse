@@ -32,7 +32,7 @@ export function CoupleQuizGame() {
         <Surface background={colors.mintSoft} radius={radii.card} padding={18}>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <Badge label={`${partnerName} sana sordu! (+5 Puan)`} background={colors.mint} color={colors.green} />
+              <Badge label={`${partnerName} sana sordu! (+5 Puan)`} background={colors.surfaceRaised} color={colors.green} />
               <Icon name="spark" size={20} />
             </div>
             <span style={{ fontSize: 16, fontWeight: 800, color: colors.ink }}>
