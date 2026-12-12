@@ -19,7 +19,7 @@ Ortak alan özel davetle iki kişiyle sınırlıdır. Adil **Adil benim** diyere
 
 Authentication → URL Configuration içinde Site URL ve izinli Redirect URL, **https://makel196.github.io/adse/** olarak kaydedilmiştir. Yerel deneme adresleri gerekiyorsa ayrıca izinli olmalıdır. Bu sürümde parola sıfırlama arayüzü yoktur; e-posta ile sıfırlama daha sonra eklenirse uygun SMTP kurulumu da gerekir. [Supabase SMTP açıklaması](https://supabase.com/docs/guides/auth/auth-smtp).
 
-İlk doğrulanan Pages dağıtımı `built` durumundadır: commit `e719f68e0c72bf56a38e0700f642341295ca0a0e`. [Canlı sürüm kaydı](https://makel196.github.io/adse/version.json) HTTP 200 ile `1.3.0`, build `1.3.0-20261212115040640` döndürmüştür.
+[Canlı sürüm kaydı](https://makel196.github.io/adse/version.json) HTTP 200 ile `1.4.0`, build `1.4.0-20261212122423298` döndürmüştür. [Android sürümü ve kurulum dosyası](https://github.com/Makel196/adse/releases/tag/v1.4.0) yayımlanmıştır. Sabit APK bağlantısının HTTP 200 yanıtı ve indirilen paketin imzasına ait SHA-256 özeti doğrulanmıştır.
 
 ## Doğrudan yayın
 

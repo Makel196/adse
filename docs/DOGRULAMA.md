@@ -14,7 +14,7 @@ Tarihler: ilk görme 11.10.2025, ilk konuşma 14.10.2025, sevgili olma 25.10.202
 
 ## Canlı Supabase kontrolleri
 
-ADSE projesi `kyohigqvchetmnijjpuh` üzerinde oda, cihaz bazlı çevrimiçi ve cihaz kurtarma migration'ları uygulandı. Bu, Kestrim organizasyonu içindeki ayrı ADSE projesidir.
+ADSE projesi `kyohigqvchetmnijjpuh` üzerinde oda, cihaz bazlı çevrimiçi, cihaz kurtarma ve çevrimiçi zamanını anlık sunucu saatine bağlayan dört migration uygulandı. Bu, Kestrim organizasyonu içindeki ayrı ADSE projesidir.
 
 Gerçek veritabanında geçici fikstürlerle yapılan işlemsel kontrol; oda üyeliği, oda dışı erişimin reddi, davetin diğer profili ataması, iki kişi sınırı, tek kullanımlık davet ve çakışan belge sürümünün reddini doğruladı. Aynı hesapta iki cihazın yaşam sinyali ve cihaz kapanışı senaryosu da geçti. İşlem sonunda **rollback** yapıldı; test kullanıcıları ve oda verileri kalıcı bırakılmadı.
 
@@ -24,7 +24,7 @@ Anonim REST istekleri `adse_rooms` ve `adse_members` için HTTP 401 / `42501` il
 
 GitHub [Makel196/adse](https://github.com/Makel196/adse) deposu, `origin` ve public yayın değişkenleri hazırdır. Actions işi faturalama kilidi nedeniyle hiç başlamadı. Bunun üzerine statik dosyalar `codex/pages` dalına gönderildi; Pages API kaynağı `legacy`, dalı `codex/pages` ve kök klasörü `/` olarak doğrulandı. **Canlı Pages dağıtımı doğrulanmıştır:** [https://makel196.github.io/adse/](https://makel196.github.io/adse/).
 
-Pages API'nin son build kaydı `built` durumunu, `e719f68e0c72bf56a38e0700f642341295ca0a0e` commit'ini ve `20368 ms` süreyi bildirdi. HTTPS `/adse/version.json` HTTP 200 ile sürüm `1.3.0`, build `1.3.0-20261212115040640` döndürdü. Bu, statik yayının erişilebilir olduğunu doğrular; iki gerçek hesabın ortak veri/WebSocket akışının tamamlandığı anlamına gelmez.
+İlk Pages dağıtımı `built` olarak doğrulandı. Sonraki isim seçmeli sürümün kaynak commit'i `597b87e9802c35a7be059c9fdde3d81d5d6c80fc` ve HTTPS `/adse/version.json` kaydı `1.4.0`, build `1.4.0-20261212122423298` olarak doğrulandı. Index, JS, CSS, manifest, service worker ve 192/512 ikonları HTTP 200 döndürdü; içerikleri yerel üretim derlemesiyle birebir eşleşti. Canlı tarayıcı ekranında **Adil benim / Sevgi benim** düğmeleri ve APK bağlantısı görüldü; e-posta/şifre alanı veya JavaScript konsol hatası yoktu. 390 px ölçümünde sayfa ve uygulama genişliği 390 px idi.
 
 Doğrudan yayın için üç yerel Git fikstür testi geçti: yalnızca doğru depo hedefi, binary dosyaların aynen korunması ve `.nojekyll` eklenmesi; source map'lerin dışarıda tutulması; `main`, index ve ref'lerin değişmemesi; beklenmedik/gizli içeriklerin reddi. Mevcut üretim derlemesinin dry-run doğrulaması geçti. Testler uzak depoya push yapmadı.
 
@@ -34,6 +34,10 @@ React StrictMode ile 320/390 px cihaz akışı ayrıca kontrol edildi: tek Adil 
 
 Canlı veritabanında rollback ile cihaz kurtarma kontrolü geçti: anahtar yenileme, tek kullanım, aynı profilin taşınması, eski kimliğin erişiminin kaldırılması, diğer üyenin ve ortak kayıtların korunması doğrulandı. Bu işlemsel kontrolün kullanıcı/oda fikstürleri kalıcı bırakılmadı.
 
+Resmî Supabase SDK ile ayrı oturumlar üzerinden canlı uçtan uca test de geçti: iki özel WebSocket gerçekten `SUBSCRIBED` oldu; Adil’in CAS yazımı Sevgi’ye gerçek `postgres_changes` olayıyla ulaştı ve okunan veri eşleşti. Eski sürümle yazma, oda dışı erişim ve üçüncü kişi katılımı reddedildi. Aktif/ayrılmış durum, iki cihazdan birini kapatma ve cihaz kurtarma geçti. Eski kimliğin sonraki RPC erişimi reddedildi; kurtarma sonrası yeni veri eski WebSocket’e ulaşmadı. Testte ilk saptanan milisaniyelik sunucu saati farkı 004 migration ile düzeltildi ve tam test tekrar geçti.
+
+Bu SDK kontrolleri için kurulum testi olarak etiketli toplam sekiz izole anonim kimlik ve iki test odası oluşturuldu; yalnızca kendi test odalarına veri yazıldı. Bu fikstürler bırakıldı, gerçek kullanıcı odalarına dokunulmadı; oturum belirteçleri saklanmadı veya yazdırılmadı. Bunlar Adil ve Sevgi’nin telefon oturumları değildir.
+
 Fiziksel Android testi henüz yapılmadı. Kilitli telefon bildirimi ve mağaza dağıtımı bu sürümün özelliği değildir.
 
 ## Android paketi
@@ -41,3 +45,5 @@ Fiziksel Android testi henüz yapılmadı. Kilitli telefon bildirimi ve mağaza 
 `app.adse.couple`, sürüm `1.4.0`, versionCode `1`, minSdk `26`, targetSdk `36` için release derlemesi ve lint geçti. 27 URL/davet kontrolü, `apksigner`, `zipalign` ve `aapt` doğrulaması başarılıdır. Paket yalnızca INTERNET izni ister. Sabit yayın ve davet aktarımı kullanır; yeni web sürümleri için APK'yı yeniden kurmak gerekmez.
 
 APK SHA-256: `798b8817c112411ce3d0358b468b5c083a0efb4e889d66ab51337643e2b9636a`. İmza sertifikası SHA-256: `dff6f317d30337ccc76efbca74e42bd9ee617d2f8fbe6b6ee632f0852cf6f76d`. İmza anahtarı ve ayarları yerelde, Git dışında tutulur. Mevcut Android 16 emülatörüne normal kurulum ve aynı imzayla güncelleme başarılı oldu; Activity soğuk başlangıcı `Status: ok` döndürdü. Uygulamanın AndroidRuntime/chromium hata kayıtlarında hata görülmedi. Bu, fiziksel telefon veya tüm ekranların Android WebView görsel testi değildir.
+
+[v1.4.0 Android sürümü](https://github.com/Makel196/adse/releases/tag/v1.4.0) yayımlandı. [Sabit APK indirme bağlantısı](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) HTTP 200 döndürdü; indirilen 45.210 baytlık dosyanın SHA-256 özeti yerel imzalı paketle birebir eşleşti.
