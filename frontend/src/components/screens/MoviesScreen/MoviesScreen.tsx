@@ -12,6 +12,8 @@ import { Surface } from "@/components/atoms/Surface";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import { ScreenHeading } from "@/components/molecules/ScreenHeading";
+import { WatchTogetherSheet } from "@/components/organisms/WatchTogetherSheet/WatchTogetherSheet";
+import { splitNoteLinks } from "@/utils/noteLinks";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 
@@ -54,6 +56,7 @@ export function MoviesScreen() {
   const [mediaType, setMediaType] = useState<MovieMediaType>("film");
   const [genre, setGenre] = useState("");
   const [note, setNote] = useState("");
+  const [watchUrl, setWatchUrl] = useState<string | null>(null);
   const activeMovies = useMemo(
     () => state.movies.filter((m) => !m.deleted),
     [state.movies],
@@ -166,6 +169,14 @@ export function MoviesScreen() {
             <Icon name="heart" size={19} />
           </Squircle>
         </div>
+      </Surface>
+
+      <Surface background={colors.mintSoft} padding={18}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 13 }}>
+          <Icon name="phone" size={30} />
+          <div style={{ minWidth: 0 }}><strong style={{ fontSize: 16 }}>Aynı film, aynı an.</strong><p style={{ margin: "5px 0 0", fontSize: 12, color: colors.textSecondary, lineHeight: 1.7 }}>Birlikte izleyin, sesli konuşun. Mesafeler biraz daha kısalsın.</p></div>
+        </div>
+        <Button fullWidth icon="film" onClick={() => setWatchUrl("")}>İzleme odasına gir</Button>
       </Surface>
 
       <div
@@ -321,6 +332,7 @@ export function MoviesScreen() {
                     <LinkifiedText text={movie.note} />
                   </p>
                 )}
+                <Button fullWidth variant="secondary" icon="film" onClick={() => setWatchUrl(splitNoteLinks(movie.note).find(part => part.href)?.href ?? "")}>Birlikte izle</Button>
                 <Squircle
                   radius={20}
                   background={colors.background}
@@ -413,6 +425,7 @@ export function MoviesScreen() {
         })
       )}
 
+      {watchUrl !== null && <WatchTogetherSheet initialUrl={watchUrl} onClose={() => setWatchUrl(null)} />}
       <BottomSheet
         open={addOpen}
         title="Film rafımıza ekle"

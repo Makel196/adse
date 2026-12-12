@@ -1,4 +1,10 @@
 /* Parçalarına ayrılmış SVG ikon animasyonları (24x24 viewBox koordinat sisteminde) */
+/* Watch-room controls: a voice pulse, ringing receiver and playback tap. */
+:is(.adse-icon-play, .adse-icon-loop) .ip-mic-body { transform-origin: 12px 12px; animation: ipSoftPulse 660ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-mic-base { transform-origin: 12px 20px; animation: ipHopUp 660ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-phone-receiver { transform-origin: 12px 12px; animation: ipTiltWiggle 680ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-play-core { transform-origin: 12px 12px; animation: ipPopBright 580ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-pause-bars { transform-origin: 12px 12px; animation: ipSquash 580ms ease-out; }
 .adse-icon svg .ip {
   transform-box: view-box;
 }

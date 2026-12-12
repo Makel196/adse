@@ -150,7 +150,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         buildId: meta.buildId,
         builtAt: meta.builtAt,
         notes:
-          "Film notlarındaki https:// ve www. bağlantılarına dokunarak ilgili sayfayı açabilirsiniz.",
+          "İzle bölümünde ortak YouTube/video oynatımı ve sesli sohbet odası. Android kullanıcıları yeni APK ile mikrofon desteğini alabilir.",
       },
       null,
       2,

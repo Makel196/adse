@@ -1,0 +1,98 @@
+import type { PartnerId } from "@shared/types";
+
+export interface WatchSource {
+  kind: "youtube" | "video";
+  url: string;
+  videoId?: string;
+}
+export interface WatchSnapshot {
+  sessionId: string;
+  source: WatchSource;
+  playing: boolean;
+  position: number;
+  rate: number;
+  revision: number;
+  controllerId: string;
+  receivedAt: number;
+  sequence: number;
+}
+export interface WatchPeer {
+  instanceId: string;
+  userId: string;
+  partner: PartnerId;
+  lastSeen: number;
+}
+export interface WatchEnvelope {
+  version: 1;
+  type: "watch-hello" | "watch-request" | "watch-leave" | "watch-state";
+  from: string;
+  userId: string;
+  partner: PartnerId;
+  snapshot?: WatchSnapshot;
+}
+const idPattern = /^[a-zA-Z0-9_-]{8,80}$/;
+const videoIdPattern = /^[a-zA-Z0-9_-]{11}$/;
+const object = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+const identifier = (value: unknown): value is string => typeof value === "string" && idPattern.test(value);
+const counter = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+const maxPosition = 7 * 24 * 60 * 60;
+
+export function parseWatchSource(input: string): WatchSource {
+  if (typeof input !== "string" || input.length > 4096) throw new Error("Geçerli bir video bağlantısı yapıştır.");
+  let url: URL;
+  try { url = new URL(/^www\./i.test(input.trim()) ? `https://${input.trim()}` : input.trim()); }
+  catch { throw new Error("YouTube veya doğrudan video bağlantısı yapıştır."); }
+  if (url.protocol !== "https:" || !url.hostname || url.username || url.password)
+    throw new Error("Video bağlantısı https:// ile başlamalı.");
+  const host = url.hostname.toLowerCase();
+  let videoId: string | null = null;
+  if (["youtube.com", "www.youtube.com", "m.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"].includes(host)) {
+    if (url.port) throw new Error("Geçerli bir YouTube bağlantısı yapıştır.");
+    videoId = url.pathname === "/watch" ? url.searchParams.get("v") : url.pathname.match(/^\/(?:embed|shorts|live)\/([a-zA-Z0-9_-]{11})\/?$/)?.[1] ?? null;
+    if (!videoId || !videoIdPattern.test(videoId)) throw new Error("YouTube video bağlantısını tam olarak yapıştır.");
+    return { kind: "youtube", videoId, url: `https://www.youtube.com/watch?v=${videoId}` };
+  }
+  if (["youtu.be", "www.youtu.be"].includes(host)) {
+    if (url.port) throw new Error("Geçerli bir YouTube bağlantısı yapıştır.");
+    videoId = url.pathname.match(/^\/([a-zA-Z0-9_-]{11})\/?$/)?.[1] ?? null;
+    if (!videoId) throw new Error("YouTube video bağlantısını tam olarak yapıştır.");
+    return { kind: "youtube", videoId, url: `https://www.youtube.com/watch?v=${videoId}` };
+  }
+  if (!/\.(?:mp4|webm|ogg|ogv)$/i.test(url.pathname))
+    throw new Error("Bu site burada eşitlenemiyor. YouTube veya doğrudan MP4/WebM video bağlantısı kullan.");
+  return { kind: "video", url: url.href };
+}
+
+/** Extrapolate only from this device's receipt time, never another phone's clock. */
+export function watchPosition(snapshot: WatchSnapshot, now = Date.now()): number {
+  const elapsed = snapshot.playing ? Math.max(0, now - snapshot.receivedAt) / 1000 * snapshot.rate : 0;
+  return Math.min(maxPosition, Math.max(0, snapshot.position + elapsed));
+}
+
+export function parseWatchEnvelope(value: unknown, receivedAt = Date.now()): WatchEnvelope | null {
+  if (!object(value) || value.version !== 1 || !identifier(value.from) || !identifier(value.userId) ||
+      (value.partner !== "adil" && value.partner !== "sevgi") ||
+      !["watch-hello", "watch-request", "watch-leave", "watch-state"].includes(String(value.type))) return null;
+  const envelope: WatchEnvelope = { version: 1, type: value.type as WatchEnvelope["type"], from: value.from, userId: value.userId, partner: value.partner };
+  if (value.type !== "watch-state") return envelope;
+  const state = value.snapshot;
+  if (!object(state) || !identifier(state.sessionId) || !identifier(state.controllerId) || !counter(state.revision) || !counter(state.sequence) ||
+      typeof state.playing !== "boolean" || typeof state.position !== "number" || !Number.isFinite(state.position) || state.position < 0 || state.position > maxPosition ||
+      typeof state.rate !== "number" || !Number.isFinite(state.rate) || state.rate < 0.25 || state.rate > 2 || !object(state.source) || typeof state.source.url !== "string") return null;
+  let source: WatchSource;
+  try { source = parseWatchSource(state.source.url); }
+  catch { return null; }
+  if (source.kind !== state.source.kind || (source.kind === "youtube" && source.videoId !== state.source.videoId)) return null;
+  envelope.snapshot = { sessionId: state.sessionId, source, playing: state.playing, position: state.position, rate: state.rate, revision: state.revision, controllerId: state.controllerId, sequence: state.sequence, receivedAt };
+  return envelope;
+}
+
+/** Concurrent controls converge by Lamport revision and a stable instance tie-breaker. */
+export function shouldAcceptWatchSnapshot(current: WatchSnapshot | null, incoming: WatchSnapshot): boolean {
+  if (!current) return true;
+  if (incoming.revision !== current.revision) return incoming.revision > current.revision;
+  if (incoming.controllerId !== current.controllerId) return incoming.controllerId > current.controllerId;
+  if (incoming.sessionId !== current.sessionId || incoming.source.url !== current.source.url || incoming.source.kind !== current.source.kind) return false;
+  return incoming.sequence > current.sequence;
+}

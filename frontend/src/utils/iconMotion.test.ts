@@ -201,7 +201,7 @@ test("without IntersectionObserver icons still animate and release their resourc
 
 test("every exported icon renders real animated parts for finite and explicit loop modes", () => {
   const css = readFileSync(new URL("../styles/icon-animations.css", import.meta.url), "utf8").split("/* BrandLogo")[0];
-  assert.equal(ICON_NAMES.length, 40);
+  assert.equal(ICON_NAMES.length, 44);
   for (const name of ICON_NAMES) {
     const markup = renderToStaticMarkup(React.createElement(Icon, { name }));
     assert.ok(markup.includes(`data-adse-icon="${name}"`), name);

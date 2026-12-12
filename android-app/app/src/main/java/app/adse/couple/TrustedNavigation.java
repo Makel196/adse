@@ -19,6 +19,32 @@ public final class TrustedNavigation {
             return "https".equalsIgnoreCase(uri.getScheme()) && "makel196.github.io".equalsIgnoreCase(uri.getHost()) && uri.getRawUserInfo() == null && (uri.getPort() == -1 || uri.getPort() == 443) && ("/adse".equals(path) || path.startsWith("/adse/"));
         } catch (URISyntaxException | NullPointerException ignored) { return false; }
     }
+    /** Only the official inline video player may navigate inside a trusted ADSE page. */
+    public static boolean isAllowedVideoFrame(String value, String currentUrl, boolean mainFrame) {
+        if (mainFrame || !isTrusted(currentUrl)) return false;
+        try {
+            URI uri = new URI(value);
+            String host = uri.getHost();
+            String path = uri.getRawPath();
+            return "https".equalsIgnoreCase(uri.getScheme()) &&
+                ("www.youtube.com".equalsIgnoreCase(host) || "www.youtube-nocookie.com".equalsIgnoreCase(host)) &&
+                uri.getRawUserInfo() == null && uri.getPort() == -1 && uri.getRawFragment() == null &&
+                path != null && path.matches("/embed/[A-Za-z0-9_-]{11}");
+        } catch (URISyntaxException | NullPointerException ignored) { return false; }
+    }
+    /** A capture request must originate at ADSE's exact HTTPS origin and trusted top page. */
+    public static boolean canUseMicrophone(String origin, String currentUrl) {
+        if (!isTrusted(currentUrl)) return false;
+        try {
+            URI uri = new URI(origin);
+            String path = uri.getRawPath();
+            return "https".equalsIgnoreCase(uri.getScheme()) &&
+                "makel196.github.io".equalsIgnoreCase(uri.getHost()) &&
+                uri.getRawUserInfo() == null && (uri.getPort() == -1 || uri.getPort() == 443) &&
+                (path == null || path.isEmpty() || "/".equals(path)) &&
+                uri.getRawQuery() == null && uri.getRawFragment() == null;
+        } catch (URISyntaxException | NullPointerException ignored) { return false; }
+    }
     public static String invitationTarget(String value) {
         try {
             URI uri = new URI(value);

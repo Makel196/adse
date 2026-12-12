@@ -1,10 +1,10 @@
 # ADSE — İkimizin dünyası
 
-ADSE 2.0.1; her çiftin kendi özel dünyasını kurup ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defterini paylaşabildiği telefona odaklanan bir uygulama. Kullanıcı isimleri kendi dünyasına aittir; uygulamanın adı ADSE olarak kalır. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
+ADSE 2.1.0; her çiftin kendi özel dünyasını kurup ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defterini paylaşabildiği telefona odaklanan bir uygulama. Kullanıcı isimleri kendi dünyasına aittir; uygulamanın adı ADSE olarak kalır. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
 
 ## Şu anki durum
 
-[GitHub deposu](https://github.com/Makel196/adse) ve public Supabase yayın ayarları hazırdır. GitHub hesabındaki faturalama kilidi nedeniyle Actions işi başlatılamadığı için hazır uygulama dosyaları **`codex/pages` yayın dalına** gönderilmiştir. Pages kaynağı bu dalın kökü olarak ayarlanmıştır. **Uygulama yayında:** [makel196.github.io/adse](https://makel196.github.io/adse/). Güncel web sürümü `2.0.1`; [APK indirme bağlantısı](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) `1.9.2` Android kabuğunu kurar ve bu kabuk güncel web sürümünü açar. Bu arayüz güncellemesi için APK değişmez.
+[GitHub deposu](https://github.com/Makel196/adse) ve public Supabase yayın ayarları hazırdır. GitHub hesabındaki faturalama kilidi nedeniyle Actions işi başlatılamadığı için hazır uygulama dosyaları **`codex/pages` yayın dalına** gönderilmiştir. Pages kaynağı bu dalın kökü olarak ayarlanmıştır. **Uygulama yayında:** [makel196.github.io/adse](https://makel196.github.io/adse/). Güncel web sürümü `2.1.0`; [APK indirme bağlantısı](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) `2.1.0` Android kabuğunu kurar ve bu kabuk güncel web sürümünü açar. YouTube ve mikrofon desteği için 2.1.0 / code 4 APK mevcut uygulamanın üzerine güncellenmelidir.
 
 ADSE'nin ayrı Supabase projesi `kyohigqvchetmnijjpuh` hazırlanmış, özel oda şeması ve cihaz bazlı çevrimiçi güncellemesi uygulanmıştır. Proje, **Kestrim adlı organizasyonun içinde ayrı bir veritabanıdır**; Kestrim uygulamasının tabloları veya kayıtları kullanılmaz.
 
@@ -15,7 +15,7 @@ ADSE'nin ayrı Supabase projesi `kyohigqvchetmnijjpuh` hazırlanmış, özel oda
 | Alan        | Kullanım                                                                                              |
 | ----------- | ----------------------------------------------------------------------------------------------------- |
 | Biz         | Birlikte geçen gün, hikâyenizin tarihleri, karşılıklı çevrimiçi/son görülme, ruh hali ve küçük notlar |
-| İzle        | Film/dizi/anime listesi, izleme durumu ve iki kişiye ayrı yıldız puanı                                |
+| İzle        | Ortak film listesi, kişisel puanlar, eşitlenen YouTube/video ve sesli sohbet odası |
 | Kumbara     | Aylık birikim, kişi katkıları, geçmiş aylar ve ortak hayaller                                         |
 | Yarış       | Meydan okumalar, refleks oyunu, çift quizi ve görev çarkı                                             |
 | Keşfet      | Aktiviteler, gezilecek yerler, yemekler, özel günler ve notlar                                        |
@@ -36,6 +36,14 @@ Kart, düğme, avatar, etiket, giriş alanı, alt menü ve paneller aynı `0.6` 
 Uygulamanın telefon ölçeği sabittir; iki parmakla ve çift dokunarak yakınlaştırma kapalıdır. Normal yatay/dikey kaydırma ve form kullanımı korunur. Android 1.9.2 paketi WebView yakınlaştırmasını ayrıca kapatır; bu native değişiklik için yeni APK mevcut uygulamanın üzerine kurulmalıdır. Tarayıcı erişilebilirlik tercihleri web görünümündeki ölçek sınırını geçersiz kılabilir.
 
 Film notlarındaki `https://…` ve `www.…` adresleri hem film kartında hem de rastgele seçim panelinde dokunulabilir. Webde yeni sekmede, Android uygulamasında sistem tarayıcısında açılır. Notun metni, satır sonları ve kayıtları korunur.
+
+## Birlikte izleme ve sesli sohbet
+
+**İzle → İzleme odasına gir** üzerinden ikiniz de odayı açın. YouTube veya doğrudan HTTPS MP4/WebM/OGG bağlantısını odaya getirin. Oynatma, duraklatma ve zaman atlama ortak ilerler; video sesi her cihazda ayrı ayarlanır. Aynı Wi-Fi gerekmez; her telefon videoyu kendi internetinden oynatır. Bir film kartının notundaki bağlantı **Birlikte izle** ile forma taşınabilir. Diğer film sitelerinin kapalı oynatıcıları otomatik eşitlenmez.
+
+**Sesli ara** karşı tarafa kabul/ret seçimi gösterir; mikrofon yalnız arama/kabul işleminden sonra istenir. Mikrofon kapatılabilir ve görüşme bitirilebilir. Odadan çıkma, başka sekmeye geçme veya uygulamayı arka plana alma ses oturumunu ve mikrofonu kapatır. Android 2.1.0 mikrofon izni ve iletişim sesi yönlendirmesi desteği içerir; kamera izni yoktur.
+
+WebRTC ile doğrudan ses bağlantısı hazırlanmıştır. Farklı mobil ağlarda gereken ücretsiz Metered TURN hesabı ve canlı aktarıcı kurulumu **henüz tamamlanmamıştır**; sunucu kodu ve testleri hazırdır. [Ses aktarımı kurulumu](docs/VOICE-RELAY.md). Gerçek telefon mikrofonu ve farklı mobil ağlar arasında ses testi ayrıca gerekir.
 
 ## İki telefondan birlikte kullanım
 

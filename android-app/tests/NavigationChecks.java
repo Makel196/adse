@@ -32,6 +32,33 @@ public final class NavigationChecks {
         check(TrustedNavigation.themeSettings(darkTarget, "https://evil.example/", true) == null);
         check(TrustedNavigation.themeSettings(darkTarget, "https://makel196.github.io/Kestrim/", true) == null);
         check(TrustedNavigation.themeSettings(darkTarget, null, true) == null);
+        String video = "https://www.youtube.com/embed/M7lc1UVf-VE?playsinline=1&origin=https%3A%2F%2Fmakel196.github.io";
+        check(TrustedNavigation.isAllowedVideoFrame(video, TrustedNavigation.HOME, false));
+        check(TrustedNavigation.isAllowedVideoFrame("https://www.youtube-nocookie.com/embed/M7lc1UVf-VE", TrustedNavigation.HOME, false));
+        check(!TrustedNavigation.isTrusted(video));
+        check(!TrustedNavigation.isAllowedVideoFrame(video, TrustedNavigation.HOME, true));
+        check(!TrustedNavigation.isAllowedVideoFrame(video, "https://evil.example/", false));
+        for (String value : new String[] {
+            "http://www.youtube.com/embed/M7lc1UVf-VE", "https://www.youtube.com:443/embed/M7lc1UVf-VE",
+            "https://www.youtube.com:8443/embed/M7lc1UVf-VE", "https://user@www.youtube.com/embed/M7lc1UVf-VE",
+            "https://www.youtube.com.evil.example/embed/M7lc1UVf-VE", "https://evil.example/embed/M7lc1UVf-VE",
+            "https://youtube.com/embed/M7lc1UVf-VE", "https://m.youtube.com/embed/M7lc1UVf-VE",
+            "https://www.youtube.com/watch?v=M7lc1UVf-VE", "https://www.youtube.com/embed/../watch",
+            "https://www.youtube.com/embed/%4D7lc1UVf-VE", "https://www.youtube.com/embed/short",
+            "https://www.youtube.com/embed/M7lc1UVf-VE/other", "https://www.youtube.com/embed/M7lc1UVf-VE#fragment",
+            "file:///embed/M7lc1UVf-VE", "javascript:alert(1)", null
+        }) check(!TrustedNavigation.isAllowedVideoFrame(value, TrustedNavigation.HOME, false));
+        for (String origin : new String[] { "https://makel196.github.io", "https://makel196.github.io/", "https://makel196.github.io:443/" })
+            check(TrustedNavigation.canUseMicrophone(origin, TrustedNavigation.HOME));
+        for (String origin : new String[] {
+            "http://makel196.github.io/", "https://makel196.github.io:8443/", "https://makel196.github.io.evil.example/",
+            "https://user@makel196.github.io/", "https://www.youtube.com/", "https://evil.example/",
+            "https://makel196.github.io/adse/", "https://makel196.github.io/?query=1", "https://makel196.github.io/#fragment",
+            "file:///", "null", null
+        }) check(!TrustedNavigation.canUseMicrophone(origin, TrustedNavigation.HOME));
+        check(!TrustedNavigation.canUseMicrophone("https://makel196.github.io", "https://makel196.github.io/Kestrim/"));
+        check(!TrustedNavigation.canUseMicrophone("https://makel196.github.io", "https://evil.example/"));
+        check(!TrustedNavigation.canUseMicrophone("https://makel196.github.io", null));
         System.out.println("Native navigation and invitation checks passed: " + checks);
     }
 }

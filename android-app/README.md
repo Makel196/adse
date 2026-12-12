@@ -1,6 +1,6 @@
 # ADSE Android APK
 
-`app.adse.couple` kimlikli, imzalı Android uygulaması. Android 8.0 ve üzerini hedefler; açılışta yalnızca [ADSE'nin HTTPS yayınını](https://makel196.github.io/adse/) yükler. Web arayüzü ve ortak özellikler bu adresten güncellenir. Kamera, mikrofon, konum veya dosya erişimi istemez; tek uygulama izni internettir.
+`app.adse.couple` kimlikli, imzalı Android uygulaması. Android 8.0 ve üzerini hedefler; açılışta yalnızca [ADSE'nin HTTPS yayınını](https://makel196.github.io/adse/) yükler. Web arayüzü ve ortak özellikler bu adresten güncellenir. İnternet, uygulama içi sesli görüşme için mikrofon ve Chromium'un görüşme ses yönlendirmesi için normal MODIFY_AUDIO_SETTINGS izni kullanır. Mikrofon izni yalnızca görüşme başlatılırken Android tarafından sorulur; normal ses yönlendirme izni ayrı bir kullanıcı penceresi açmaz. Kamera, Bluetooth, konum veya dosya erişimi istemez.
 
 ## Kurma ve davete katılma
 
@@ -12,21 +12,29 @@ APK'nın oturumu Chrome'dan ayrıdır; Chrome'da giriş yapılmış olması APK'
 
 ## Yakınlaştırma ve tema
 
-1.9.2 / versionCode 3 paketi WebView yakınlaştırma desteğini ve yakınlaştırma kontrollerini kapatır. Metin ölçeği ve başlangıç ölçeği değiştirilmez; kaydırma ve dokunma davranışları korunur.
+2.1.0 / versionCode 4 paketi WebView yakınlaştırma desteğini ve yakınlaştırma kontrollerini kapatır. Metin ölçeği ve başlangıç ölçeği değiştirilmez; kaydırma ve dokunma davranışları korunur.
 
 Paket web görünümüyle birlikte pencere arka planını, yükleme/hata alanını, yeniden deneme düğmesini ve sistem çubuğu simgelerini de temaya uyarlar. Açık/koyu tercihi sonraki açılışlarda korunur. Sistem seçeneği Android’in gece modunu izler; özel tema tercihi sistem değişince değiştirilmez. Normal APK güncellemesinde eşleşme ve uygulama verisi korunur.
 
-Yeni native sürüm ADSEAndroid/2.0 işaretini gönderir. Güvenilir ADSE sayfasının üst çerçevesinden gelen adse://theme mesajı yalnızca üç tercih ve iki renk modu kabul eder; dış intent filtresine kayıtlı değildir. Yanlış kaynak, alt çerçeve, ilave/tekrarlanan parametreler ve tutarsız tercihler reddedilir. JavaScript–Java nesne köprüsü eklenmez. Android’in gerçek sistem modu, güvenilir sayfaya yalnızca sabit bir boolean DOM olayıyla bildirilir; böylece WebView’ın Activity temasına bağlı renk modu sinyali sistem tercihini yanlış yönlendirmez. Otomatik renk ters çevirme kullanılmaz.
+Yeni native sürüm ADSEAndroid/2.1 işaretini gönderir. Güvenilir ADSE sayfasının üst çerçevesinden gelen adse://theme mesajı yalnızca üç tercih ve iki renk modu kabul eder; dış intent filtresine kayıtlı değildir. Yanlış kaynak, alt çerçeve, ilave/tekrarlanan parametreler ve tutarsız tercihler reddedilir. JavaScript–Java nesne köprüsü eklenmez. Android’in gerçek sistem modu, güvenilir sayfaya yalnızca sabit bir boolean DOM olayıyla bildirilir; böylece WebView’ın Activity temasına bağlı renk modu sinyali sistem tercihini yanlış yönlendirmez. Otomatik renk ters çevirme kullanılmaz.
+
+## Birlikte izleme ve sesli görüşme
+
+Güvenilir ADSE ana sayfası içinde yalnızca resmî `www.youtube.com/embed/<video-id>` ve `www.youtube-nocookie.com/embed/<video-id>` HTTPS oynatıcı alt çerçeveleri açılabilir. YouTube sayfası uygulamanın ana oturum sayfasının yerini alamaz. Diğer video sayfaları için genel iframe izni verilmez. Oynatıcı kullanıcı dokunuşunu bekler ve satır içinde çalışır.
+
+Sesli görüşmede yalnızca ADSE'nin tam HTTPS kökeninden, güvenilir ADSE ana sayfası açıkken gelen ses yakalama isteği kabul edilir. Android mikrofon izni verilmemişse işletim sistemi izni sorar; yalnızca ses kaynağı yetkilendirilir. Kamera, bilinmeyen kaynaklar ve üçüncü taraf oynatıcı mikrofon istekleri reddedilir. İstekler sayfa değişiminde, iptalde veya uygulama kapanışında bırakılır. Başka uygulamaya geçmek veya ekranı kilitlemek görüşmeyi durdurur; arka planda arama/servis yoktur. Native kabuk bu geçişte `adse-app-hidden` olayını gönderir; web katmanı mikrofon izlerini ve bağlantıyı kapatır. Android'in ilk izin penceresi bu kapatma olayını kendi başına tetiklemez.
+
+Chromium'un iletişim cihazı seçimi hem RECORD_AUDIO hem MODIFY_AUDIO_SETTINGS ister; bu iki izin eksikse cihaz seçimi veya yankı giderme ile ses yakalama başarısız olabilir. MODIFY_AUDIO_SETTINGS Android'de normal koruma seviyesindedir. ADSE'nin kendi native kodu sistem ses seviyesini, sessiz durumunu veya hoparlör tercihini zorla değiştirmez; WebView görüşme yönlendirmesini kendi yönetir. [Chromium AudioManagerAndroid kaynağı](https://raw.githubusercontent.com/chromium/chromium/main/media/base/android/java/src/org/chromium/media/AudioManagerAndroid.java) ve [Android izin açıklaması](https://developer.android.com/reference/android/Manifest.permission#MODIFY_AUDIO_SETTINGS).
 
 ## Yeniden derleme
 
 Windows için JDK ve Android SDK kurulu olmalıdır. Bu bilgisayardaki Android Studio JBR 21, SDK 36 / Build Tools 35.0.0, Android Gradle Plugin 8.12.0 ve Gradle 8.13 kullanılmıştır. Resmî Gradle wrapper dosyaları projededir; dağıtımın SHA-256 özeti sabitlenmiştir. İlk kullanımda Gradle önbellekte yoksa resmî dağıtım indirilir ve özeti doğrulanır. Yeni SDK lisansları otomatik kabul edilmez.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Android.ps1 -VersionName 1.9.2 -VersionCode 3
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Android.ps1 -VersionName 2.1.0 -VersionCode 4
 ```
 
-APK'lar `android-app/artifacts/ADSE-1.9.2.apk` ve `android-app/artifacts/ADSE.apk` olarak hazırlanır. Script yerel URL/davet kontrollerini, release derlemesini ve lint'i çalıştırır; APK imzasını, hizalamasını ve manifest bilgisini doğrular. `build-info.json` dosyasında APK'nın SHA-256 özeti bulunur. Eksik önbellek bağımlılıklarını resmî Maven depolarından almak gerekirse `-Online` kullanılabilir; SDK paketi indirme kapalıdır. Farklı kurulumlarda `-JdkPath` ve `-SdkPath` verilebilir.
+APK'lar `android-app/artifacts/ADSE-2.1.0.apk` ve `android-app/artifacts/ADSE.apk` olarak hazırlanır. Script yerel URL/davet kontrollerini, release derlemesini ve lint'i çalıştırır; APK imzasını, hizalamasını ve manifest bilgisini doğrular. `build-info.json` dosyasında APK'nın SHA-256 özeti bulunur. Eksik önbellek bağımlılıklarını resmî Maven depolarından almak gerekirse `-Online` kullanılabilir; SDK paketi indirme kapalıdır. Farklı kurulumlarda `-JdkPath` ve `-SdkPath` verilebilir.
 
 Android kabuğu değiştiğinde aynı imza anahtarı ve artırılmış `VersionCode` ile yeni APK üretin. Yalnızca web uygulaması değiştiğinde yeniden APK kurmak gerekmez. Kaldırıp yeniden kurmak yerel WebView oturumunu silebilir; normal APK güncellemesi hesabı korur.
 
@@ -38,6 +46,6 @@ Telefon değiştirmeden veya uygulama verilerini silmeden önce **Telefon deği�
 
 ## Güvenlik ve test kapsamı
 
-Uygulama içine yalnızca `https://makel196.github.io/adse/` altındaki yollar alınır. Diğer kullanıcı seçimiyle açılan HTTPS bağlantıları sistem tarayıcısına gider. HTTP, dosya/content erişimi, karma içerik ve sertifika hatasında devam etme kapalıdır; JavaScript–Java köprüsü yoktur. Ortak hesap oturumu WebView'ın kendi uygulama verisinde tutulur; Android yedekleme kapalıdır.
+Ana WebView içine yalnızca `https://makel196.github.io/adse/` altındaki yollar alınır; yukarıdaki resmî YouTube oynatıcıları yalnız alt çerçeve istisnasıdır. Diğer kullanıcı seçimiyle açılan HTTPS bağlantıları sistem tarayıcısına gider. HTTP, dosya/content erişimi, karma içerik ve sertifika hatasında devam etme kapalıdır; JavaScript–Java köprüsü yoktur. Ortak hesap oturumu WebView'ın kendi uygulama verisinde tutulur; Android yedekleme kapalıdır.
 
-57 düz Java URL/davet/tema kontrolü ile derleme/lint, `aapt`, `apksigner` ve `zipalign` doğrulaması yapılır. Bunlar fiziksel telefonda test yerine geçmez. Cihaz kurulumu veya emülatör işlemi bu build scriptinin parçası değildir.
+URL/davet/tema, YouTube alt çerçevesi ve mikrofon kökeni için düz Java kontrolleri ile derleme/lint, `aapt`, `apksigner` ve `zipalign` doğrulaması yapılır. Bunlar fiziksel telefonda test yerine geçmez. Cihaz kurulumu veya emülatör işlemi bu build scriptinin parçası değildir.

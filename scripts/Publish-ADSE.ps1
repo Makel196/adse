@@ -59,6 +59,7 @@ try {
         }
         Invoke-CheckedNative $npm @('run', 'typecheck') 'Tur kontrolu basarisiz; yayin yapilmadi.'
         Invoke-CheckedNative $npm @('test') 'Testler basarisiz; yayin yapilmadi.'
+        Invoke-CheckedNative $npm @('run', 'test:voice') 'Ses aktarici testleri basarisiz; yayin yapilmadi.'
         Invoke-CheckedNative $node @('--test', 'scripts/build.test.mjs', 'scripts/publish-pages.test.mjs') 'Yayin yapilandirma testleri basarisiz; yayin yapilmadi.'
         $previousCloudRequirement = $env:ADSE_REQUIRE_CLOUD
         try {

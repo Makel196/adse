@@ -28,6 +28,7 @@ export type {
   CloudRoom,
   CloudUser,
   CloudPresence,
+  CloudConnection,
   PartnerPresence,
   CloudMember,
 } from "@/utils/cloudProtocol";
@@ -93,6 +94,116 @@ function assertAuth(action: { client: SupabaseClient; id: number }) {
 }
 
 const presenceCleanups = new Set<() => void>();
+
+interface RoomWatchListener {
+  client: SupabaseClient;
+  owner: CloudEpochTicket;
+  message: (payload: unknown) => void;
+  connection: (status: CloudConnection) => void;
+  lastConnection?: CloudConnection;
+}
+interface RoomWatchBinding {
+  client: SupabaseClient;
+  owner: CloudEpochTicket;
+  connection: CloudConnection;
+  current: () => boolean;
+  send: (payload: Record<string, unknown>) => Promise<void>;
+}
+const roomWatchListeners = new Map<string, Set<RoomWatchListener>>();
+const roomWatchBindings = new Map<string, RoomWatchBinding>();
+const watchEvent = "adse-watch-v1";
+const isTerminalWatchPayload = (payload: Record<string, unknown>) =>
+  payload.type === "voice-end" || payload.type === "voice-decline" || payload.type === "watch-leave";
+function validWatchPayload(payload: unknown): payload is Record<string, unknown> {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
+  try { return new TextEncoder().encode(JSON.stringify(payload)).byteLength <= 65536; }
+  catch { return false; }
+}
+function watchListenerCurrent(listener: RoomWatchListener): boolean {
+  return listener.client === client && identityEpoch.current(listener.owner);
+}
+function reportWatchConnection(roomId: string, binding: RoomWatchBinding) {
+  if (roomWatchBindings.get(roomId) !== binding) return;
+  for (const listener of roomWatchListeners.get(roomId) ?? []) {
+    const status = watchListenerCurrent(listener) && binding.current() ? binding.connection : "offline";
+    if (listener.lastConnection !== status) {
+      listener.lastConnection = status;
+      listener.connection(status);
+    }
+  }
+}
+/** A shared broker keeps presence as the sole owner of the authorized room topic. */
+export function subscribeRoomWatch(
+  roomId: string,
+  onMessage: (payload: unknown) => void,
+  onConnection: (status: CloudConnection) => void,
+): () => void {
+  if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(roomId))
+    throw new Error("Önce kendi dünyana bağlan.");
+  const requestClient = requireClient();
+  const owner = identityEpoch.capture();
+  if (!owner.userId) throw staleRequest();
+  const listener: RoomWatchListener = { client: requestClient, owner, message: onMessage, connection: onConnection };
+  let listeners = roomWatchListeners.get(roomId);
+  if (!listeners) { listeners = new Set(); roomWatchListeners.set(roomId, listeners); }
+  listeners.add(listener);
+  const binding = roomWatchBindings.get(roomId);
+  if (binding) reportWatchConnection(roomId, binding);
+  else { listener.lastConnection = "connecting"; onConnection("connecting"); }
+  return () => {
+    listeners!.delete(listener);
+    if (!listeners!.size && roomWatchListeners.get(roomId) === listeners) roomWatchListeners.delete(roomId);
+  };
+}
+export async function sendRoomWatch(roomId: string, payload: unknown): Promise<void> {
+  if (!validWatchPayload(payload)) throw new Error("İzleme mesajı geçersiz veya çok büyük.");
+  const binding = roomWatchBindings.get(roomId);
+  if (!binding || !binding.current() || binding.connection !== "connected" ||
+      cachedRoom?.id !== roomId || !cachedRoomOwner || !identityEpoch.current(cachedRoomOwner))
+    throw new Error("Birlikte izleme bağlantısı hazır değil. Yeniden bağlanmayı bekle.");
+  await binding.send(payload);
+  if (roomWatchBindings.get(roomId) !== binding || !binding.current()) throw staleRequest();
+}
+
+function voiceIceServers(value: unknown): RTCIceServer[] {
+  if (!value || typeof value !== "object" || !Array.isArray((value as { iceServers?: unknown }).iceServers))
+    throw new Error("Ses bağlantısı ayarları okunamadı. Yeniden dene.");
+  const servers = (value as { iceServers: unknown[] }).iceServers;
+  if (!servers.length || servers.length > 12) throw new Error("Ses bağlantısı ayarları okunamadı. Yeniden dene.");
+  return servers.map(entry => {
+    if (!entry || typeof entry !== "object") throw new Error("Ses bağlantısı ayarları okunamadı. Yeniden dene.");
+    const server = entry as { urls?: unknown; username?: unknown; credential?: unknown; credentialType?: unknown };
+    const urls = typeof server.urls === "string" ? [server.urls] : server.urls;
+    if (!Array.isArray(urls) || !urls.length || urls.length > 8 || urls.some(url => {
+      if (typeof url !== "string" || url.length > 512 || !/^(?:stun|stuns|turn|turns):(?:[a-z0-9][a-z0-9.-]*|\[[a-f0-9:]+\])(?::[0-9]{1,5})?(?:\?transport=(?:udp|tcp))?$/i.test(url)) return true;
+      const port = url.split("?")[0].match(/:(\d+)$/)?.[1];
+      return port !== undefined && (Number(port) < 1 || Number(port) > 65535);
+    }) || (server.username !== undefined && (typeof server.username !== "string" || server.username.length > 512)) ||
+        (server.credential !== undefined && (typeof server.credential !== "string" || server.credential.length > 2048)) ||
+        (server.credentialType !== undefined && server.credentialType !== "password") ||
+        (urls.some(url => /^turns?:/i.test(url)) && (!server.username || !server.credential)))
+      throw new Error("Ses bağlantısı ayarları okunamadı. Yeniden dene.");
+    return { urls: [...urls] as string[], ...(server.username !== undefined ? { username: server.username as string } : {}), ...(server.credential !== undefined ? { credential: server.credential as string } : {}) };
+  });
+}
+/** Server credentials are scoped by the current authenticated room; master keys stay server-side. */
+export async function getRoomVoiceIceServers(roomId: string): Promise<RTCIceServer[]> {
+  const request = await cloudRequest();
+  const assertRoom = () => {
+    assertRequest(request);
+    if (cachedRoom?.id !== roomId || !cachedRoomOwner || !identityEpoch.current(cachedRoomOwner) ||
+        !cachedRoom.members.some(member => member.userId === request.owner.userId)) throw staleRequest();
+  };
+  assertRoom();
+  const { data, error } = await request.client.functions.invoke("voice-ice", { body: {} });
+  assertRoom();
+  if (error) {
+    const status = error.context && typeof error.context === "object" ? (error.context as { status?: unknown }).status : null;
+    if (status === 404 || status === 503) return [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }];
+    throw new Error("Ses bağlantısı sunucusuna ulaşılamadı. Yeniden dene.");
+  }
+  return voiceIceServers(data);
+}
 
 function browserStorage(): Storage | null {
   try {
@@ -210,7 +321,7 @@ function requireClient(): SupabaseClient {
         flowType: "pkce",
         storageKey: `adse-cloud-auth-${new URL(config.url).hostname}`,
       },
-      realtime: { params: { eventsPerSecond: 5 } },
+      realtime: { params: { eventsPerSecond: 20 } },
     });
     const created = client;
     const { data } = created.auth.onAuthStateChange((event, session) => {
@@ -600,9 +711,14 @@ export function subscribeRoomPresence(
   let requestedActivity = true;
   let refreshing = false;
   let nextRefresh = false;
+  let watchBinding: RoomWatchBinding | null = null;
   const hidden = () =>
     typeof document !== "undefined" && document.visibilityState !== "visible";
   const emit = () => {
+    if (watchBinding) {
+      watchBinding.connection = alive && current() && connected ? "connected" : connection;
+      reportWatchConnection(room.id, watchBinding);
+    }
     if (alive && current())
       onPresence(
         roomPresence(
@@ -670,7 +786,14 @@ export function subscribeRoomPresence(
   };
   emit();
   const channel = supabase
-    .channel(`room:${room.id}`, { config: { private: true } })
+    .channel(`room:${room.id}`, { config: { private: true, broadcast: { ack: true, self: false } } })
+    .on("broadcast", { event: watchEvent }, ({ payload }) => {
+      if (!alive || !current() || cachedRoom?.id !== room.id || !cachedRoomOwner || !identityEpoch.current(cachedRoomOwner) || !validWatchPayload(payload) || (hidden() && !isTerminalWatchPayload(payload))) return;
+      for (const listener of roomWatchListeners.get(room.id) ?? []) {
+        if (watchListenerCurrent(listener) && listener.client === request.client && listener.owner.userId === request.owner.userId)
+          listener.message(payload);
+      }
+    })
     .on(
       "postgres_changes",
       {
@@ -697,8 +820,23 @@ export function subscribeRoomPresence(
     )
     .on("presence", { event: "sync" }, () => {
       void refresh();
-    })
-    .subscribe((status) => {
+    });
+  watchBinding = {
+    ...request,
+    connection: "connecting",
+    current: () => alive && current() && cachedRoom?.id === room.id && !!cachedRoomOwner && identityEpoch.current(cachedRoomOwner),
+    send: async (payload) => {
+      // These synchronous checks mirror the SDK's canPush gate, avoiding its REST fallback.
+      if (!alive || !current() || !connected || (hidden() && !isTerminalWatchPayload(payload)) || channel.state !== "joined" || !channel.socket.isConnected())
+        throw new Error("Bağlantı kesildi. Yeniden bağlanmayı bekle.");
+      const result = await channel.send({ type: "broadcast", event: watchEvent, payload }, { timeout: 5000 });
+      if (!alive || !current()) throw staleRequest();
+      if (result !== "ok") throw new Error("İzleme mesajı iletilemedi. Yeniden dene.");
+    },
+  };
+  roomWatchBindings.set(room.id, watchBinding);
+  reportWatchConnection(room.id, watchBinding);
+  channel.subscribe((status) => {
       if (!alive) return;
       if (status === "SUBSCRIBED") {
         connected = true;
@@ -755,6 +893,11 @@ export function subscribeRoomPresence(
   const cleanup = () => {
     if (!alive) return;
     alive = false;
+    if (watchBinding && roomWatchBindings.get(room.id) === watchBinding) {
+      watchBinding.connection = "offline";
+      reportWatchConnection(room.id, watchBinding);
+      roomWatchBindings.delete(room.id);
+    }
     presenceCleanups.delete(cleanup);
     clearInterval(heartbeatTimer);
     clearInterval(expiryTimer);

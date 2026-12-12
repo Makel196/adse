@@ -9,6 +9,17 @@ export function renderSoftIcon(name: IconName, tint?: string): React.ReactNode {
   const c = (fallback: string) => tint ?? fallback;
 
   switch (name) {
+    case "mic":
+      return <>
+        <g className="ip ip-mic-body"><rect x="8" y="2" width="8" height="13" rx="4" fill={c("#AD9AE3")} /><rect x="10" y="4" width="4" height="3" rx="1.5" fill="#EAE3FF" /></g>
+        <g className="ip ip-mic-base"><path d="M5 10a1 1 0 0 1 2 0v1a5 5 0 0 0 10 0v-1a1 1 0 0 1 2 0v1a7 7 0 0 1-6 6.93V20h2a1 1 0 0 1 0 2H9a1 1 0 0 1 0-2h2v-2.07A7 7 0 0 1 5 11Z" fill={c("#8B76CD")} /></g>
+      </>;
+    case "phone":
+      return <g className="ip ip-phone-receiver"><path d="M6.1 2.6c.7-.3 1.5.1 1.8.8l1.6 3.8c.3.7.1 1.4-.5 1.8l-1.5 1.1a14.2 14.2 0 0 0 6.6 6.6l1.1-1.5c.4-.6 1.1-.8 1.8-.5l3.8 1.6c.7.3 1.1 1.1.8 1.8l-.9 2.4c-.3.8-1.1 1.4-2 1.4C10 21.9 2.1 14 2.1 4.3c0-.9.6-1.7 1.4-2Z" fill={c("#81C5AC")} /><circle cx="18.5" cy="5.5" r="2.5" fill="#F6C3D2" /></g>;
+    case "play-video":
+      return <g className="ip ip-play-core"><rect x="2" y="2" width="20" height="20" rx="7" fill={c("#AD9AE3")} /><path d="M9 7.5c0-.8.9-1.3 1.6-.9l6 4.5c.6.4.6 1.4 0 1.8l-6 4.5c-.7.4-1.6-.1-1.6-.9Z" fill="#FFFFFF" /></g>;
+    case "pause-video":
+      return <g className="ip ip-pause-bars"><rect x="3" y="2" width="18" height="20" rx="7" fill={c("#AD9AE3")} /><rect x="8" y="7" width="3" height="10" rx="1.5" fill="#FFFFFF" /><rect x="13" y="7" width="3" height="10" rx="1.5" fill="#FFFFFF" /></g>;
     case "home":
       return (
         <>

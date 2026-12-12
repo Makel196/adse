@@ -5,7 +5,7 @@ export const ICON_NAMES = [
   "dice", "calendar", "music", "note", "gift", "camera", "star", "check", "plus",
   "trash", "edit", "cloud", "sync", "user", "flame", "crown", "moon", "sun", "coffee",
   "ticket", "clock", "chevron-right", "chevron-left", "close", "shuffle", "share",
-  "copy", "settings", "spark", "target", "smile", "bolt",
+  "copy", "settings", "spark", "target", "smile", "bolt", "mic", "phone", "play-video", "pause-video",
 ] as const;
 export type IconName = (typeof ICON_NAMES)[number];
 

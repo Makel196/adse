@@ -1,9 +1,11 @@
 package app.adse.couple;
 
 import android.annotation.SuppressLint;
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -40,6 +42,7 @@ public final class MainActivity extends Activity {
     private static final int CREAM = Color.rgb(255, 248, 245);
     private static final int DARK = Color.rgb(27, 21, 30);
     private static final int INK = Color.rgb(73, 51, 64);
+    private static final int MICROPHONE_PERMISSION = 21;
     private FrameLayout root;
     private WebView webView;
     private LinearLayout message;
@@ -51,6 +54,11 @@ public final class MainActivity extends Activity {
     private String pendingTarget = HOME;
     private String themeMode = "system";
     private boolean darkTheme;
+    private PermissionRequest pendingMicrophoneRequest;
+    private boolean microphonePromptOpen;
+    private boolean foreground;
+    private int pageGeneration;
+    private int microphonePageGeneration;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override public void onCreate(Bundle state) {
@@ -81,7 +89,7 @@ public final class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.0");
+        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.1");
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
@@ -100,7 +108,14 @@ public final class MainActivity extends Activity {
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
         createMessage(root);
         webView.setWebChromeClient(new WebChromeClient() {
-            @Override public void onPermissionRequest(PermissionRequest request) { request.deny(); }
+            @Override public void onPermissionRequest(PermissionRequest request) {
+                runOnUiThread(() -> requestMicrophone(request));
+            }
+            @Override public void onPermissionRequestCanceled(PermissionRequest request) {
+                runOnUiThread(() -> {
+                    if (pendingMicrophoneRequest == request) pendingMicrophoneRequest = null;
+                });
+            }
         });
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
@@ -115,12 +130,15 @@ public final class MainActivity extends Activity {
                     return true;
                 }
                 if (isTrusted(url)) return false;
+                if (TrustedNavigation.isAllowedVideoFrame(url, view.getUrl(), request.isForMainFrame())) return false;
                 String invitation = invitationTarget(request.getUrl());
                 if (request.isForMainFrame() && invitation != null) { view.loadUrl(invitation); return true; }
                 if (request.isForMainFrame() && request.hasGesture()) openExternal(request.getUrl());
                 return true;
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                pageGeneration++;
+                denyPendingMicrophone();
                 failedNavigation = false;
                 if (!isTrusted(url)) { view.stopLoading(); showError("Bu bağlantı ADSE uygulamasına ait değil."); }
                 else pendingTarget = url;
@@ -144,6 +162,7 @@ public final class MainActivity extends Activity {
                 showError("Güvenli bağlantı doğrulanamadı. Telefonunun tarihini ve internet bağlantını kontrol et.");
             }
             @Override public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                denyPendingMicrophone();
                 rendererGone = true;
                 ((android.view.ViewGroup) view.getParent()).removeView(view);
                 view.destroy();
@@ -170,6 +189,47 @@ public final class MainActivity extends Activity {
     }
     private static String invitationTarget(Uri uri) { return uri == null ? null : TrustedNavigation.invitationTarget(uri.toString()); }
     public static boolean isTrusted(String value) { return TrustedNavigation.isTrusted(value); }
+    private boolean isTrustedAudioRequest(PermissionRequest request) {
+        String[] resources = request.getResources();
+        return webView != null && !rendererGone && !isFinishing() && !isDestroyed() &&
+            resources.length == 1 && PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(resources[0]) &&
+            TrustedNavigation.canUseMicrophone(request.getOrigin().toString(), webView.getUrl());
+    }
+    private void requestMicrophone(PermissionRequest request) {
+        if (!foreground || !isTrustedAudioRequest(request) || pendingMicrophoneRequest != null || microphonePromptOpen) {
+            request.deny();
+            return;
+        }
+        pendingMicrophoneRequest = request;
+        microphonePageGeneration = pageGeneration;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            resolvePendingMicrophone();
+            return;
+        }
+        microphonePromptOpen = true;
+        requestPermissions(new String[] { Manifest.permission.RECORD_AUDIO }, MICROPHONE_PERMISSION);
+    }
+    private void resolvePendingMicrophone() {
+        PermissionRequest request = pendingMicrophoneRequest;
+        if (request == null || microphonePromptOpen || !foreground) return;
+        pendingMicrophoneRequest = null;
+        if (microphonePageGeneration == pageGeneration && isTrustedAudioRequest(request) &&
+            checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            request.grant(new String[] { PermissionRequest.RESOURCE_AUDIO_CAPTURE });
+        } else request.deny();
+    }
+    private void denyPendingMicrophone() {
+        PermissionRequest request = pendingMicrophoneRequest;
+        pendingMicrophoneRequest = null;
+        if (request != null) request.deny();
+    }
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != MICROPHONE_PERMISSION) return;
+        microphonePromptOpen = false;
+        if (grantResults.length != 1 || grantResults[0] != PackageManager.PERMISSION_GRANTED) denyPendingMicrophone();
+        else resolvePendingMicrophone();
+    }
     private void openExternal(Uri uri) {
         if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null) return;
         try { startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)); }
@@ -275,8 +335,24 @@ public final class MainActivity extends Activity {
     // API 33+ uses OnBackInvokedDispatcher above; this is only the API 26-32 fallback.
     @SuppressLint("GestureBackNavigation")
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { handleBack(); }
-    @Override protected void onPause() { super.onPause(); if (webView != null) webView.onPause(); }
-    @Override protected void onResume() { super.onResume(); if (webView != null) webView.onResume(); refreshSystemTheme(); }
+    @Override protected void onPause() {
+        foreground = false;
+        if (!microphonePromptOpen) { denyPendingMicrophone(); notifyAppHidden(); }
+        if (webView != null) webView.onPause();
+        super.onPause();
+    }
+    private void notifyAppHidden() {
+        if (webView != null && !rendererGone && isTrusted(webView.getUrl()))
+            webView.evaluateJavascript("window.dispatchEvent(new Event('adse-app-hidden'));", null);
+    }
+    @Override protected void onStop() { denyPendingMicrophone(); notifyAppHidden(); super.onStop(); }
+    @Override protected void onResume() {
+        super.onResume();
+        foreground = true;
+        if (webView != null) webView.onResume();
+        resolvePendingMicrophone();
+        refreshSystemTheme();
+    }
     @Override public void onConfigurationChanged(Configuration configuration) { super.onConfigurationChanged(configuration); refreshSystemTheme(); }
-    @Override protected void onDestroy() { if (webView != null) { webView.stopLoading(); webView.destroy(); webView = null; } super.onDestroy(); }
+    @Override protected void onDestroy() { denyPendingMicrophone(); if (webView != null) { webView.stopLoading(); webView.destroy(); webView = null; } super.onDestroy(); }
 }
