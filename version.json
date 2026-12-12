@@ -1,6 +1,6 @@
 {
-  "version": "1.4.2",
-  "buildId": "1.4.2-20261212124559508",
-  "builtAt": "2026-12-12T12:45:59.508Z",
-  "notes": "Tüm pencerelerde daha büyük ve belirgin kapatma düğmeleri."
+  "version": "1.4.3",
+  "buildId": "1.4.3-20261212125447312",
+  "builtAt": "2026-12-12T12:54:47.312Z",
+  "notes": "Telefon ekranına uyarlanan üst başlık, alt menü ve güvenli kenar boşlukları."
 }
