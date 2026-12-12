@@ -148,7 +148,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         buildId: meta.buildId,
         builtAt: meta.builtAt,
         notes:
-          "Temiz başlangıç: boş listeler, sıfır birikim ve puan; örnek kayıtlar kaldırıldı.",
+          "Tüm pencerelerde daha büyük ve belirgin kapatma düğmeleri.",
       },
       null,
       2,

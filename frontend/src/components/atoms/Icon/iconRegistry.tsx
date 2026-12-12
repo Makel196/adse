@@ -510,15 +510,10 @@ export function renderSoftIcon(name: IconName, tint?: string): React.ReactNode {
 
     case "close":
       return (
-        <>
-          <circle cx="12" cy="12" r="9.2" fill={c("#EAEDE5")} />
-          <g className="ip ip-close-x">
-            <path
-              d="M9.1 9.1C9.5 8.7 10.2 8.7 10.6 9.1L12 10.5L13.4 9.1C13.8 8.7 14.5 8.7 14.9 9.1C15.3 9.5 15.3 10.2 14.9 10.6L13.5 12L14.9 13.4C15.3 13.8 15.3 14.5 14.9 14.9C14.5 15.3 13.8 15.3 13.4 14.9L12 13.5L10.6 14.9C10.2 15.3 9.5 15.3 9.1 14.9C8.7 14.5 8.7 13.8 9.1 13.4L10.5 12L9.1 10.6C8.7 10.2 8.7 9.5 9.1 9.1Z"
-              fill={c("#172727")}
-            />
-          </g>
-        </>
+        <g className="ip ip-close-x" fill={c("#493340")}>
+          <rect x="3" y="10.4" width="18" height="3.2" rx="1.6" transform="rotate(45 12 12)" />
+          <rect x="3" y="10.4" width="18" height="3.2" rx="1.6" transform="rotate(-45 12 12)" />
+        </g>
       );
 
     case "shuffle":

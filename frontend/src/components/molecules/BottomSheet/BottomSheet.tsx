@@ -127,17 +127,20 @@ export function BottomSheet({
               fontWeight: 800,
               letterSpacing: "-.6px",
               color: colors.ink,
+              minWidth: 0,
+              overflowWrap: "anywhere",
             }}
           >
             {title}
           </h2>
           <button
-            className="icon-button"
+            type="button"
+            className="icon-button sheet-close-button"
             onClick={onClose}
             aria-label="Kapat"
-            style={{ background: colors.surfaceAlt, flexShrink: 0 }}
+            style={{ background: colors.primarySoft, flexShrink: 0 }}
           >
-            <Icon name="close" size={20} />
+            <Icon name="close" size={28} color={colors.ink} />
           </button>
         </div>
         <div

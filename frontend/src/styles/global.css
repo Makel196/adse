@@ -173,6 +173,15 @@ textarea::placeholder {
   justify-content: center;
   background: white;
 }
+.sheet-close-button {
+  width: 52px;
+  height: 52px;
+  min-width: 52px;
+  min-height: 52px;
+  border-radius: 18px;
+  padding: 12px;
+  touch-action: manipulation;
+}
 .bottom-navigation {
   flex-shrink: 0;
   padding: 10px 14px calc(12px + var(--safe-bottom));

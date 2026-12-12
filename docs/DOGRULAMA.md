@@ -57,3 +57,9 @@ Eski sürümün bilinen örnekleri, sabit ilk zaman damgası ve tam içerik eşl
 Yerel izole React SSR kontrolü; boş ana sayfa, sıfır birikim/puan, boş yarışma/aktivite/şiir alanları ile gerçek kullanıcı katkısı, hedefi, şiiri ve seçilmiş ruh halinin korunmasını doğruladı. Bu kontrol yeni Supabase hesabı veya oda oluşturmadı. Android kabuğu değişmedi; mevcut APK yeni HTTPS sürümünü açar.
 
 Son yayın kontrolünde 57 birim testi, 7 yayın/Git testi, tür kontrolü ve üretim derlemesi geçti. `1b6177c` kaynak commit'i yayımlandı; canlı sürüm kaydı HTTP 200 ile `1.4.1`, build `1.4.1-20261212123727352` döndürdü ve yerel derleme kaydıyla eşleşti.
+
+## 1.4.2 kapatma düğmeleri
+
+Ortak BottomSheet kapatma düğmesi 52 × 52 px, SVG alanı 28 × 28 px oldu. Önceki küçük X ve iç daire yerine daha büyük, yuvarlatılmış dolu X kullanılır. Başlık dar ekranda sarılır; diğer ikon düğmelerinin boyutları değişmez.
+
+Gerçek bileşenle izole yerel tarayıcı kontrolünde 320 ve 390 px ekranlarda düğme 52 × 52, ikon 28 × 28 ölçüldü. Uzun başlık düğmeyle çakışmadı, yatay taşma görülmedi; tıklayarak kapatma, yeniden açma ve Escape ile kapatma çalıştı. Bu kontrol gerçek hesap veya oda oluşturmadı. Android paketi değişmedi; mevcut uygulama web güncellemesini alır.
