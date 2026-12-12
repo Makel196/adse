@@ -1,6 +1,11 @@
 {
-  "version": "2.1.0",
-  "buildId": "2.1.0-20261212164541277",
-  "builtAt": "2026-12-12T16:45:41.277Z",
-  "notes": "İzle bölümünde ortak YouTube/video oynatımı ve sesli sohbet odası. Android kullanıcıları yeni APK ile mikrofon desteğini alabilir."
+  "version": "2.1.1",
+  "buildId": "2.1.1-20261212170315155",
+  "builtAt": "2026-12-12T17:03:15.155Z",
+  "android": {
+    "runtimeVersion": "2.1",
+    "version": "2.1.0",
+    "versionCode": 4
+  },
+  "notes": "Uygulama güncellemeleri açılışta ve uygulamaya dönünce kontrol edilir. Android kurulum sürümü ayrıca denetlenir; yeni sürümde kurulum bağlantısı gösterilir."
 }
