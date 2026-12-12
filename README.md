@@ -4,7 +4,7 @@ ADSE 1.4.1; ortak film listesi, aylık birikim, küçük oyunlar, keşif planlar
 
 ## Şu anki durum
 
-[GitHub deposu](https://github.com/Makel196/adse) ve public Supabase yayın ayarları hazırdır. GitHub hesabındaki faturalama kilidi nedeniyle Actions işi başlatılamadığı için hazır uygulama dosyaları **`codex/pages` yayın dalına** gönderilmiştir. Pages kaynağı bu dalın kökü olarak ayarlanmıştır. **Uygulama yayında:** [makel196.github.io/adse](https://makel196.github.io/adse/). Canlı HTTPS sürüm kaydı `1.4.0` ve [APK indirme bağlantısı](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) doğrulanmıştır.
+[GitHub deposu](https://github.com/Makel196/adse) ve public Supabase yayın ayarları hazırdır. GitHub hesabındaki faturalama kilidi nedeniyle Actions işi başlatılamadığı için hazır uygulama dosyaları **`codex/pages` yayın dalına** gönderilmiştir. Pages kaynağı bu dalın kökü olarak ayarlanmıştır. **Uygulama yayında:** [makel196.github.io/adse](https://makel196.github.io/adse/). Canlı HTTPS sürüm kaydı `1.4.1` ve [APK indirme bağlantısı](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) doğrulanmıştır.
 
 ADSE'nin ayrı Supabase projesi `kyohigqvchetmnijjpuh` hazırlanmış, özel oda şeması ve cihaz bazlı çevrimiçi güncellemesi uygulanmıştır. Proje, **Kestrim adlı organizasyonun içinde ayrı bir veritabanıdır**; Kestrim uygulamasının tabloları veya kayıtları kullanılmaz.
 

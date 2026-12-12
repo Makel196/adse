@@ -55,3 +55,5 @@ Yeni durumda tüm kullanıcı listeleri boş, birikim ve puanlar sıfırdır; va
 Eski sürümün bilinen örnekleri, sabit ilk zaman damgası ve tam içerik eşleşmesiyle ayırt edilip deterministik silinmiş kayıtlarla temizlenir. Kullanıcı düzenlemeleri ve yeni kayıtlar korunur. Tarihî başlangıç JSON fikstürüyle eski örneklerin temizlenmesi, iki yönde eski bulut birleştirmesinde geri gelmemesi ve tekrarın değişiklik oluşturmaması doğrulandı. Sıfır aylık hedef içeren yedeğin kabulü, negatif hedefin ve ay uyuşmazlığının reddi de kontrol edildi. İlgili 26 test ve tür kontrolü geçti.
 
 Yerel izole React SSR kontrolü; boş ana sayfa, sıfır birikim/puan, boş yarışma/aktivite/şiir alanları ile gerçek kullanıcı katkısı, hedefi, şiiri ve seçilmiş ruh halinin korunmasını doğruladı. Bu kontrol yeni Supabase hesabı veya oda oluşturmadı. Android kabuğu değişmedi; mevcut APK yeni HTTPS sürümünü açar.
+
+Son yayın kontrolünde 57 birim testi, 7 yayın/Git testi, tür kontrolü ve üretim derlemesi geçti. `1b6177c` kaynak commit'i yayımlandı; canlı sürüm kaydı HTTP 200 ile `1.4.1`, build `1.4.1-20261212123727352` döndürdü ve yerel derleme kaydıyla eşleşti.
