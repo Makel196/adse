@@ -1,10 +1,10 @@
 # ADSE — Adil & Sevgi
 
-ADSE 1.7.1; ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defteri için telefona odaklanan bir uygulama. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
+ADSE 1.7.2; ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defteri için telefona odaklanan bir uygulama. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
 
 ## Şu anki durum
 
-[GitHub deposu](https://github.com/Makel196/adse) ve public Supabase yayın ayarları hazırdır. GitHub hesabındaki faturalama kilidi nedeniyle Actions işi başlatılamadığı için hazır uygulama dosyaları **`codex/pages` yayın dalına** gönderilmiştir. Pages kaynağı bu dalın kökü olarak ayarlanmıştır. **Uygulama yayında:** [makel196.github.io/adse](https://makel196.github.io/adse/). Güncel web sürümü `1.7.1`; [APK indirme bağlantısı](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) `1.5.0` Android kabuğunu kurar ve bu kabuk güncel web sürümünü açar.
+[GitHub deposu](https://github.com/Makel196/adse) ve public Supabase yayın ayarları hazırdır. GitHub hesabındaki faturalama kilidi nedeniyle Actions işi başlatılamadığı için hazır uygulama dosyaları **`codex/pages` yayın dalına** gönderilmiştir. Pages kaynağı bu dalın kökü olarak ayarlanmıştır. **Uygulama yayında:** [makel196.github.io/adse](https://makel196.github.io/adse/). Güncel web sürümü `1.7.2`; [APK indirme bağlantısı](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) `1.5.0` Android kabuğunu kurar ve bu kabuk güncel web sürümünü açar.
 
 ADSE'nin ayrı Supabase projesi `kyohigqvchetmnijjpuh` hazırlanmış, özel oda şeması ve cihaz bazlı çevrimiçi güncellemesi uygulanmıştır. Proje, **Kestrim adlı organizasyonun içinde ayrı bir veritabanıdır**; Kestrim uygulamasının tabloları veya kayıtları kullanılmaz.
 

@@ -434,7 +434,7 @@ export function SavingsScreen() {
                   }}
                 >
                   <div
-                    style={{ display: "flex", alignItems: "center", gap: 10 }}
+                    style={{ display: "flex", alignItems: "center", gap: 10, flex: 1, minWidth: 0 }}
                   >
                     <Squircle
                       radius={radii.sm}
@@ -445,6 +445,7 @@ export function SavingsScreen() {
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
+                        flexShrink: 0,
                       }}
                     >
                       <Icon name="gift" size={22} />
@@ -453,7 +454,9 @@ export function SavingsScreen() {
                       style={{
                         display: "flex",
                         flexDirection: "column",
+                        flex: 1,
                         minWidth: 0,
+                        overflowWrap: "anywhere",
                       }}
                     >
                       <span
@@ -537,10 +540,10 @@ export function SavingsScreen() {
                 }}
               >
                 <div
-                  style={{ display: "flex", flexDirection: "column", gap: 4 }}
+                  style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1, minWidth: 0, overflowWrap: "anywhere" }}
                 >
                   <div
-                    style={{ display: "flex", alignItems: "center", gap: 6 }}
+                    style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
                   >
                     <Badge partner={entry.addedBy} />
                     <span
@@ -560,7 +563,7 @@ export function SavingsScreen() {
                   </span>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
                   <span
                     style={{
                       fontSize: 15,

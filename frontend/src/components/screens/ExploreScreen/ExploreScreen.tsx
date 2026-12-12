@@ -513,6 +513,9 @@ export function ExploreScreen() {
                         display: "flex",
                         flexDirection: "column",
                         gap: 4,
+                        flex: 1,
+                        minWidth: 0,
+                        overflowWrap: "anywhere",
                       }}
                     >
                       <div
@@ -670,6 +673,7 @@ export function ExploreScreen() {
                         display: "flex",
                         justifyContent: "space-between",
                         alignItems: "flex-start",
+                        gap: 10,
                       }}
                     >
                       <div
@@ -677,6 +681,9 @@ export function ExploreScreen() {
                           display: "flex",
                           flexDirection: "column",
                           gap: 4,
+                          flex: 1,
+                          minWidth: 0,
+                          overflowWrap: "anywhere",
                         }}
                       >
                         <div
@@ -825,85 +832,48 @@ export function ExploreScreen() {
             const left = daysUntilNextOccurrence(item.date, item.repeatYearly);
             return (
               <Surface key={item.id} radius={radii.card} padding={16}>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: 12,
-                  }}
-                >
-                  <div
+                <div className="special-date-row">
+                  <Squircle
+                    radius={radii.md}
+                    background={colors.roseSoft}
                     style={{
+                      width: 46,
+                      height: 46,
                       display: "flex",
                       alignItems: "center",
-                      gap: 12,
-                      minWidth: 0,
+                      justifyContent: "center",
                     }}
                   >
-                    <Squircle
-                      radius={radii.md}
-                      background={colors.roseSoft}
-                      style={{
-                        width: 46,
-                        height: 46,
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Icon name="calendar" size={24} />
-                    </Squircle>
-                    <div
-                      style={{
-                        display: "flex",
-                        flexDirection: "column",
-                        gap: 2,
-                        minWidth: 0,
-                      }}
-                    >
-                      <span
-                        style={{
-                          fontSize: 15,
-                          fontWeight: 800,
-                          color: colors.ink,
-                          overflowWrap: "anywhere",
-                        }}
-                      >
-                        {item.title}
-                      </span>
-                      <span
-                        style={{ fontSize: 12, color: colors.textSecondary }}
-                      >
+                    <Icon name="calendar" size={24} />
+                  </Squircle>
+                  <div className="special-date-copy">
+                    <span className="special-date-title">{item.title}</span>
+                    <div className="special-date-details">
+                      <span>
                         {item.omitYear ? new Date(`${item.date}T12:00:00`).toLocaleDateString("tr-TR", { day: "numeric", month: "long" }) : formatShortDate(item.date)} ·{" "}
                         {item.repeatYearly ? "Her yıl" : "Tek sefer"}
                       </span>
+                      <Badge
+                        label={
+                          left === 0
+                            ? "Bugün!"
+                            : left > 0
+                              ? `${left} gün`
+                              : "Geçti"
+                        }
+                        background={left === 0 ? colors.mintSoft : colors.primarySoft}
+                        color={left === 0 ? colors.green : colors.primary}
+                      />
                     </div>
                   </div>
-
-                  <div
-                    style={{ display: "flex", alignItems: "center", gap: 8 }}
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label={`${item.title} tarihini sil`}
+                    onClick={() => deleteSpecialDate(item.id)}
                   >
-                    <Badge
-                      label={
-                        left === 0
-                          ? "Bugün!"
-                          : left > 0
-                            ? `${left} gün`
-                            : "Geçti"
-                      }
-                      background={left === 0 ? colors.mintSoft : colors.primarySoft}
-                      color={left === 0 ? colors.green : colors.primary}
-                    />
-                    <button
-                      type="button"
-                      className="icon-button"
-                      aria-label="Özel günü sil"
-                      onClick={() => deleteSpecialDate(item.id)}
-                    >
-                      <Icon name="trash" size={17} />
-                    </button>
-                  </div>
+                    <Icon name="trash" size={17} />
+                  </button>
                 </div>
               </Surface>
             );
@@ -964,10 +934,18 @@ export function ExploreScreen() {
                     display: "flex",
                     justifyContent: "space-between",
                     alignItems: "center",
+                    gap: 10,
                   }}
                 >
                   <div
-                    style={{ display: "flex", alignItems: "center", gap: 8 }}
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
+                      flex: 1,
+                      minWidth: 0,
+                      flexWrap: "wrap",
+                    }}
                   >
                     <Badge partner={n.author} />
                     <span

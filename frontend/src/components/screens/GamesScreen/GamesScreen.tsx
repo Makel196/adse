@@ -245,6 +245,9 @@ export function GamesScreen() {
                           display: "flex",
                           flexDirection: "column",
                           gap: 4,
+                          flex: 1,
+                          minWidth: 0,
+                          overflowWrap: "anywhere",
                         }}
                       >
                         <div
@@ -252,6 +255,7 @@ export function GamesScreen() {
                             display: "flex",
                             alignItems: "center",
                             gap: 6,
+                            flexWrap: "wrap",
                           }}
                         >
                           <Badge

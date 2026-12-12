@@ -148,7 +148,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         buildId: meta.buildId,
         builtAt: meta.builtAt,
         notes:
-          "Tasarımla uyumlu, daha küçük ve hafif kapatma düğmeleri.",
+          "Özel günlerde ve kart düğmelerinde hizalama düzeltmeleri.",
       },
       null,
       2,

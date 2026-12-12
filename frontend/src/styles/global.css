@@ -166,6 +166,10 @@ textarea::placeholder {
 .icon-button {
   width: 44px;
   height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+  padding: 0;
   border-radius: 16px;
   display: inline-flex;
   align-items: center;
@@ -579,6 +583,8 @@ textarea::placeholder {
 .event-row > span:nth-child(2) {
   display: flex;
   flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex-direction: column;
   gap: 4px;
 }
@@ -593,6 +599,8 @@ textarea::placeholder {
   align-items: center;
 }
 .event-count {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 25px;
   font-weight: 800;
   text-align: center;
@@ -602,6 +610,35 @@ textarea::placeholder {
   display: block;
   font-size: 9px;
   font-weight: 600;
+}
+.special-date-row {
+  display: grid;
+  grid-template-columns: 46px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 10px;
+}
+.special-date-copy { min-width: 0; text-align: left; }
+.special-date-title {
+  display: block;
+  font-size: 15px;
+  font-weight: 800;
+  line-height: 1.4;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.special-date-details {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 4px;
+}
+.special-date-details > span:first-child {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
 }
 .love-note {
   display: flex;
@@ -859,6 +896,9 @@ textarea::placeholder {
 }
 .story-event > span:last-child {
   display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex-direction: column;
   gap: 3px;
 }
