@@ -1,9 +1,9 @@
-const CACHE_NAME = "adse-cache-1.9.1-20261212152459412";
+const CACHE_NAME = "adse-cache-1.9.2-20261212153518551";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
-  "./assets/app.js?v=1.9.1-20261212152459412",
-  "./assets/app.css?v=1.9.1-20261212152459412",
+  "./assets/app.js?v=1.9.2-20261212153518551",
+  "./assets/app.css?v=1.9.2-20261212153518551",
   "./manifest.webmanifest",
   "./icons/icon.svg",
   "./icons/icon-192.png",
