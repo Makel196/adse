@@ -1,11 +1,11 @@
 {
-  "version": "2.3.0",
-  "buildId": "2.3.0-20261212175106738",
-  "builtAt": "2026-12-12T17:51:06.738Z",
+  "version": "2.3.1",
+  "buildId": "2.3.1-20261212175628584",
+  "builtAt": "2026-12-12T17:56:28.584Z",
   "android": {
     "runtimeVersion": "2.3",
     "version": "2.3.0",
     "versionCode": 5
   },
-  "notes": "Açılış animasyonuna temana uygun kısa bir melodi eklendi. Android’de otomatik açılış sesi için yeni APK’yi mevcut ADSE’nin üzerine kurabilirsin."
+  "notes": "Alt menü sayfanın üzerinde durur; içerik ve arka plan menünün arkasından kesintisiz devam eder. Son kartlar ve düğmeler menünün üstüne kaydırılabilir."
 }
