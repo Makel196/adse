@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="40" y1="32" x2="472" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFDF8" />
+      <stop offset="55%" stop-color="#FCEFE7" />
+      <stop offset="100%" stop-color="#E9F2EC" />
+    </linearGradient>
+    <radialGradient id="softGlow" cx="256" cy="248" r="200" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="adilGrad" x1="96" y1="108" x2="274" y2="394" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#769EFF" />
+      <stop offset="100%" stop-color="#315EF5" />
+    </linearGradient>
+    <linearGradient id="sevgiGrad" x1="416" y1="108" x2="238" y2="394" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF9A8B" />
+      <stop offset="52%" stop-color="#FF765C" />
+      <stop offset="100%" stop-color="#F25C84" />
+    </linearGradient>
+    <linearGradient id="coreGrad" x1="220" y1="228" x2="292" y2="314" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DFF8EE" />
+      <stop offset="100%" stop-color="#FFE7AE" />
+    </linearGradient>
+    <filter id="dropSoft" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#172727" flood-opacity="0.10" />
+    </filter>
+  </defs>
+
+  <!-- Yumusak squircle arka plan -->
+  <rect x="0" y="0" width="512" height="512" rx="124" fill="url(#bgGrad)" />
+  <circle cx="256" cy="248" r="200" fill="url(#softGlow)" />
+
+  <!-- Dekoratif pastel damlalar -->
+  <circle cx="116" cy="122" r="26" fill="#D9E4FF" opacity="0.7" />
+  <circle cx="404" cy="392" r="30" fill="#FFD9CF" opacity="0.75" />
+  <circle cx="388" cy="118" r="18" fill="#C7EFDF" opacity="0.85" />
+
+  <!-- Adil & Sevgi kontursuz cift kalp formu -->
+  <g filter="url(#dropSoft)">
+    <!-- Sol kanat: Adil (Soft Kobalt Mavi) -->
+    <path
+      d="M256 398C256 398 112 316 112 204C112 148 156 108 206 108C236 108 256 126 266 150C244 176 232 212 238 252C244 294 268 338 256 398Z"
+      fill="url(#adilGrad)"
+    />
+    <!-- Sol ic yumusak A parlaklik formu -->
+    <path
+      d="M174 236C166 236 161 228 164 220L183 170C187 159 201 159 206 170L224 218C227 227 221 236 212 236C205 236 200 231 198 225L194 212L187 225C184 231 180 236 174 236Z"
+      fill="#EAF0FF"
+      opacity="0.92"
+    />
+
+    <!-- Sag kanat: Sevgi (Soft Mercan & Pembe) -->
+    <path
+      d="M256 398C244 338 268 294 274 252C280 212 268 176 246 150C256 126 276 108 306 108C356 108 400 148 400 204C400 316 256 398 256 398Z"
+      fill="url(#sevgiGrad)"
+    />
+    <!-- Sag ic yumusak S akisi -->
+    <path
+      d="M332 180C325 174 313 175 307 182C302 188 304 196 312 199L326 204C342 210 347 228 336 241C326 253 306 255 294 246C288 242 287 234 291 229C295 224 302 224 308 228C313 231 320 230 323 226C326 222 324 217 318 215L304 210C287 204 282 186 293 173C303 160 324 157 338 166C344 170 345 177 341 182C338 185 335 183 332 180Z"
+      fill="#FFF2F0"
+      opacity="0.94"
+    />
+
+    <!-- Kesisim merkezinde yumusak kalp cekirdegi -->
+    <path
+      d="M256 314C256 314 218 288 218 258C218 242 230 230 244 230C251 230 256 234 256 234C256 234 261 230 268 230C282 230 294 242 294 258C294 288 256 314 256 314Z"
+      fill="url(#coreGrad)"
+    />
+  </g>
+</svg>
