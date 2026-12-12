@@ -1,6 +1,6 @@
 {
-  "version": "1.9.2",
-  "buildId": "1.9.2-20261212153518551",
-  "builtAt": "2026-12-12T15:35:18.551Z",
-  "notes": "Uygulamada iki parmakla ve çift dokunarak yakınlaştırma kapatıldı; kaydırma korunur."
+  "version": "2.0.0",
+  "buildId": "2.0.0-20261212155352639",
+  "builtAt": "2026-12-12T15:53:52.639Z",
+  "notes": "ADSE artık herkesin kendi isimleriyle özel dünyasını oluşturmasına hazır. Yeni dünyalar boş başlar."
 }

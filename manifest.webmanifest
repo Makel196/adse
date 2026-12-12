@@ -1,7 +1,7 @@
 {
-  "name": "ADSE — Adil & Sevgi",
+  "name": "ADSE",
   "short_name": "ADSE",
-  "description": "Adil & Sevgi için ortak film, birikim, yarışma, yerler, yemekler ve sevgili aktiviteleri uygulaması.",
+  "description": "Sevgilinle kendi özel dünyanı kur; filmleri, birikimleri, planları ve anıları birlikte takip et.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
