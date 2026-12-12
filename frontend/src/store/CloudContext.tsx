@@ -12,6 +12,7 @@ import {
   configureCloud,
   getConfiguredCloud,
   getCloudUser,
+  getStoredCloudUserId,
   subscribeCloudAuth,
   signInCloud,
   signInDeviceCloud,
@@ -31,6 +32,12 @@ import {
 } from "@/services/cloudService";
 import { playSound } from "@/services/soundService";
 import {
+  clearOfflineWorld,
+  loadOfflineWorld,
+  saveOfflineWorld,
+  type OfflineWorld,
+} from "@/services/offlineWorld";
+import {
   createCloudEpoch,
   matchesCloudAuth,
   type CloudAuthKind,
@@ -39,8 +46,8 @@ import {
 declare const __ADSE_SUPABASE_URL__: string;
 declare const __ADSE_SUPABASE_PUBLISHABLE_KEY__: string;
 export type RoomPresence = CloudPresence;
-const emptyPresence = (): RoomPresence => ({
-  connection: "connecting",
+const emptyPresence = (connection: CloudPresence["connection"] = "connecting"): RoomPresence => ({
+  connection,
   partners: {
     adil: { status: "unknown", lastSeenAt: null },
     sevgi: { status: "unknown", lastSeenAt: null },
@@ -51,6 +58,8 @@ interface CloudAccount {
   config: CloudConfig | null;
   user: CloudUser | null;
   room: CloudRoom | null;
+  offlineWorld: OfflineWorld | null;
+  networkOnline: boolean;
   presence: RoomPresence;
   loading: boolean;
   error: string | null;
@@ -68,6 +77,13 @@ interface CloudAccount {
   recoverDevice: (key: string) => Promise<void>;
 }
 const CloudContext = createContext<CloudAccount | null>(null);
+function isNetworkOnline(): boolean {
+  return typeof navigator === "undefined" || navigator.onLine !== false;
+}
+function requireNetwork(): void {
+  if (!isNetworkOnline())
+    throw new Error("Bu işlem için internet bağlantısı gerekiyor. Kayıtların bu telefonda duruyor.");
+}
 function initialConfig(): CloudConfig | null {
   const url =
     typeof __ADSE_SUPABASE_URL__ === "undefined" ? "" : __ADSE_SUPABASE_URL__;
@@ -86,10 +102,18 @@ function initialConfig(): CloudConfig | null {
 }
 export function CloudProvider({ children }: { children: ReactNode }) {
   const [config, setConfig] = useState<CloudConfig | null>(initialConfig);
+  const [networkOnline, setNetworkOnline] = useState(isNetworkOnline);
+  const [offlineWorld, setOfflineWorld] = useState<OfflineWorld | null>(() =>
+    !networkOnline && config
+      ? loadOfflineWorld(config.url, getStoredCloudUserId(config))
+      : null,
+  );
   const [user, setUser] = useState<CloudUser | null>(null);
   const [room, setRoom] = useState<CloudRoom | null>(null);
-  const [presence, setPresence] = useState<RoomPresence>(emptyPresence);
-  const [loading, setLoading] = useState(!!config);
+  const [presence, setPresence] = useState<RoomPresence>(() =>
+    emptyPresence(networkOnline ? "connecting" : "offline"),
+  );
+  const [loading, setLoading] = useState(!!config && networkOnline);
   const [error, setError] = useState<string | null>(null);
   const [remoteChange, setRemoteChange] = useState(0);
   const generation = useRef(0);
@@ -105,7 +129,53 @@ export function CloudProvider({ children }: { children: ReactNode }) {
   userRef.current = user;
   const configRef = useRef(config);
   configRef.current = config;
+  const offlineWorldRef = useRef(offlineWorld);
+  offlineWorldRef.current = offlineWorld;
+  const offlineAllowed = useRef(true);
+  const invalidateOfflineWorld = useCallback(() => {
+    offlineAllowed.current = false;
+    clearOfflineWorld();
+    offlineWorldRef.current = null;
+    setOfflineWorld(null);
+  }, []);
+  const restoreOfflineWorld = useCallback(() => {
+    const currentConfig = configRef.current;
+    const cached = currentConfig && offlineAllowed.current
+      ? loadOfflineWorld(currentConfig.url, getStoredCloudUserId(currentConfig))
+      : null;
+    offlineWorldRef.current = cached;
+    setOfflineWorld(cached);
+    roomRef.current = null;
+    setRoom(null);
+    setNetworkOnline(false);
+    setPresence(emptyPresence("offline"));
+    setLoading(false);
+    setError(cached ? null : "İnternet bağlantın yok. Bu telefonda kayıtlı dünyanı açmak için önce bir kez internete bağlan.");
+  }, []);
+  const rememberVerifiedRoom = useCallback((verifiedRoom: CloudRoom) => {
+    const currentConfig = configRef.current;
+    const owner = userRef.current?.id;
+    if (!currentConfig || !owner || !verifiedRoom.members.some(
+      (member) => member.userId === owner && member.partner === verifiedRoom.partner,
+    )) {
+      invalidateOfflineWorld();
+      return;
+    }
+    offlineAllowed.current = true;
+    saveOfflineWorld({
+      project: currentConfig.url,
+      userId: owner,
+      roomId: verifiedRoom.id,
+      partner: verifiedRoom.partner,
+      verifiedAt: Date.now(),
+    });
+    offlineWorldRef.current = null;
+    setOfflineWorld(null);
+  }, [invalidateOfflineWorld]);
   const acceptUser = useCallback((nextUser: CloudUser | null) => {
+    const previousUserId = userRef.current?.id ?? offlineWorldRef.current?.userId;
+    if (previousUserId && previousUserId !== nextUser?.id)
+      invalidateOfflineWorld();
     if (accountEpoch.current.observe(nextUser?.id ?? null)) {
       const expected = pendingAuth.current
         ? matchesCloudAuth(
@@ -121,17 +191,23 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     }
     userRef.current = nextUser;
     setUser(nextUser);
-  }, []);
+  }, [invalidateOfflineWorld]);
   const refresh = useCallback(async () => {
     const current = ++generation.current;
     const expectedConfig = configRef.current;
     if (!configRef.current) {
+      invalidateOfflineWorld();
       setUser(null);
       setRoom(null);
       setPresence(emptyPresence());
       setLoading(false);
       return;
     }
+    if (!isNetworkOnline()) {
+      restoreOfflineWorld();
+      return;
+    }
+    setNetworkOnline(true);
     setLoading(true);
     setError(null);
     try {
@@ -152,21 +228,43 @@ export function CloudProvider({ children }: { children: ReactNode }) {
         return;
       roomRef.current = nextRoom;
       setRoom(nextRoom);
-      if (!nextRoom) setPresence(emptyPresence());
+      if (nextRoom) rememberVerifiedRoom(nextRoom);
+      else {
+        invalidateOfflineWorld();
+        setPresence(emptyPresence());
+      }
     } catch (cause) {
-      if (current === generation.current)
+      if (current === generation.current) {
+        if (!isNetworkOnline()) {
+          restoreOfflineWorld();
+          return;
+        }
+        invalidateOfflineWorld();
+        roomRef.current = null;
+        setRoom(null);
+        setPresence(emptyPresence("error"));
         setError(
           cause instanceof Error ? cause.message : "Ortak alan açılamadı.",
         );
+      }
     } finally {
       if (current === generation.current) setLoading(false);
     }
-  }, [acceptUser]);
+  }, [acceptUser, invalidateOfflineWorld, rememberVerifiedRoom, restoreOfflineWorld]);
   useEffect(() => {
     configRef.current = config;
     void refresh();
-    if (!config) return;
-    const unsubscribe = subscribeCloudAuth((nextUser) => {
+  }, [config, refresh]);
+  useEffect(() => {
+    if (!config || !networkOnline) return;
+    const unsubscribe = subscribeCloudAuth((nextUser, event) => {
+      if (event === "SIGNED_OUT") invalidateOfflineWorld();
+      if (!isNetworkOnline()) {
+        // An expired token can emit INITIAL_SESSION(null) while the SDK retains it offline.
+        if (event !== "INITIAL_SESSION" || nextUser) acceptUser(nextUser);
+        restoreOfflineWorld();
+        return;
+      }
       acceptUser(nextUser);
       void refresh();
     });
@@ -176,10 +274,45 @@ export function CloudProvider({ children }: { children: ReactNode }) {
       accountEpoch.current.invalidate();
       unsubscribe();
     };
-  }, [config, refresh, acceptUser]);
+  }, [config, networkOnline, refresh, acceptUser, invalidateOfflineWorld, restoreOfflineWorld]);
   useEffect(() => {
-    if (!room || !user) {
-      setPresence(emptyPresence());
+    const offline = () => {
+      generation.current += 1;
+      operations.current += 1;
+      restoreOfflineWorld();
+    };
+    const online = () => {
+      setNetworkOnline(true);
+      void refresh();
+    };
+    const storageChanged = () => {
+      const selected = offlineWorldRef.current;
+      const currentConfig = configRef.current;
+      if (!selected || !currentConfig ||
+        getStoredCloudUserId(currentConfig) === selected.userId) return;
+      generation.current += 1;
+      operations.current += 1;
+      invalidateOfflineWorld();
+      userRef.current = null;
+      setUser(null);
+      roomRef.current = null;
+      setRoom(null);
+      setPresence(emptyPresence("offline"));
+      setLoading(false);
+      setError("Bu cihazın oturumu değişti. Dünyana yeniden bağlan.");
+    };
+    window.addEventListener("offline", offline);
+    window.addEventListener("online", online);
+    window.addEventListener("storage", storageChanged);
+    return () => {
+      window.removeEventListener("offline", offline);
+      window.removeEventListener("online", online);
+      window.removeEventListener("storage", storageChanged);
+    };
+  }, [restoreOfflineWorld, refresh, invalidateOfflineWorld]);
+  useEffect(() => {
+    if (!room || !user || !networkOnline || offlineWorld) {
+      setPresence(emptyPresence(!networkOnline || offlineWorld ? "offline" : "connecting"));
       return;
     }
     let previousStatus: "online" | "offline" | "unknown" = "unknown";
@@ -187,6 +320,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     return subscribeRoomPresence(
       room,
       (next) => {
+        if (!isNetworkOnline() || offlineWorldRef.current) return;
         setPresence(next);
         const status = next.partners[other].status;
         if (previousStatus === "offline" && status === "online")
@@ -195,9 +329,10 @@ export function CloudProvider({ children }: { children: ReactNode }) {
       },
       () => setRemoteChange((n) => n + 1),
     );
-  }, [room?.id, user?.id, config?.url]);
+  }, [room?.id, user?.id, config?.url, networkOnline, offlineWorld]);
   const saveConfig = useCallback(async (next: CloudConfig) => {
     const normalized = configureCloud(next);
+    invalidateOfflineWorld();
     generation.current += 1;
     operations.current += 1;
     accountEpoch.current.invalidate();
@@ -212,10 +347,11 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     setLoading(true);
     configRef.current = normalized;
     setConfig(normalized);
-  }, []);
+  }, [invalidateOfflineWorld]);
   const staleAction = () =>
     new Error("Hesap veya bağlantı değişti. Ortak alanı yeniden aç.");
   const signInDevice = useCallback(async (): Promise<CloudRoom | null> => {
+    requireNetwork();
     const action = ++operations.current;
     generation.current += 1;
     const expectedConfig = configRef.current;
@@ -244,6 +380,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
   const signIn = useCallback(
     async (email: string, password: string) => {
+      requireNetwork();
       const action = ++operations.current;
       generation.current += 1;
       const expectedConfig = configRef.current;
@@ -275,6 +412,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
   );
   const signUp = useCallback(
     async (email: string, password: string) => {
+      requireNetwork();
       const action = ++operations.current;
       generation.current += 1;
       const expectedConfig = configRef.current;
@@ -306,6 +444,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     [refresh],
   );
   const signOut = useCallback(async () => {
+    invalidateOfflineWorld();
     const action = ++operations.current;
     generation.current += 1;
     const expectedConfig = configRef.current;
@@ -333,9 +472,10 @@ export function CloudProvider({ children }: { children: ReactNode }) {
         setLoading(false);
       }
     }
-  }, [acceptUser]);
+  }, [acceptUser, invalidateOfflineWorld]);
   const createRoom = useCallback(
     async (partner: PartnerId, state: CoupleAppState) => {
+      requireNetwork();
       const action = ++operations.current;
       generation.current += 1;
       const owner = accountEpoch.current.capture();
@@ -352,6 +492,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
         generation.current += 1;
         roomRef.current = result.room;
         setRoom(result.room);
+        rememberVerifiedRoom(result.room);
         return result.inviteToken;
       } catch (cause) {
         const message =
@@ -362,9 +503,10 @@ export function CloudProvider({ children }: { children: ReactNode }) {
         if (current()) setLoading(false);
       }
     },
-    [],
+    [rememberVerifiedRoom],
   );
   const joinRoom = useCallback(async (token: string) => {
+    requireNetwork();
     const action = ++operations.current;
     generation.current += 1;
     const owner = accountEpoch.current.capture();
@@ -381,6 +523,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
       generation.current += 1;
       roomRef.current = next;
       setRoom(next);
+      rememberVerifiedRoom(next);
     } catch (cause) {
       const message =
         cause instanceof Error ? cause.message : "Davete katılınamadı.";
@@ -389,8 +532,9 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     } finally {
       if (current()) setLoading(false);
     }
-  }, []);
+  }, [rememberVerifiedRoom]);
   const rotateInvite = useCallback(async () => {
+    requireNetwork();
     const action = ++operations.current;
     generation.current += 1;
     const owner = accountEpoch.current.capture();
@@ -415,6 +559,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     }
   }, []);
   const makeRecoveryKey = useCallback(async () => {
+    requireNetwork();
     const action = ++operations.current;
     generation.current += 1;
     const owner = accountEpoch.current.capture();
@@ -441,6 +586,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     }
   }, []);
   const recoverDevice = useCallback(async (key: string) => {
+    requireNetwork();
     const action = ++operations.current;
     generation.current += 1;
     const owner = accountEpoch.current.capture();
@@ -457,6 +603,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
       generation.current += 1;
       roomRef.current = next;
       setRoom(next);
+      rememberVerifiedRoom(next);
     } catch (cause) {
       const message =
         cause instanceof Error
@@ -467,7 +614,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     } finally {
       if (current()) setLoading(false);
     }
-  }, []);
+  }, [rememberVerifiedRoom]);
   return (
     <CloudContext.Provider
       value={{
@@ -475,6 +622,8 @@ export function CloudProvider({ children }: { children: ReactNode }) {
         config,
         user,
         room,
+        offlineWorld,
+        networkOnline,
         presence,
         loading,
         error,

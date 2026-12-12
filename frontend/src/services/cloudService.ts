@@ -2,6 +2,7 @@ import {
   createClient,
   type SupabaseClient,
   type User,
+  type AuthChangeEvent,
 } from "@supabase/supabase-js";
 import type { CoupleAppState, PartnerId } from "@shared/types";
 import { parseAppStateBackup } from "@/utils/validateBackup";
@@ -96,6 +97,29 @@ const presenceCleanups = new Set<() => void>();
 function browserStorage(): Storage | null {
   try {
     return typeof window === "undefined" ? null : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+/** Read only the SDK's persisted owner for selecting this device's local copy. */
+export function getStoredCloudUserId(config: CloudConfig): string | null {
+  try {
+    const raw = browserStorage()?.getItem(
+      `adse-cloud-auth-${new URL(config.url).hostname}`,
+    );
+    if (!raw) return null;
+    const session = JSON.parse(raw) as {
+      user?: { id?: unknown };
+      access_token?: unknown;
+      refresh_token?: unknown;
+    } | null;
+    const id = session?.user?.id;
+    return typeof id === "string" &&
+      /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id) &&
+      typeof session?.access_token === "string" && session.access_token.length > 0 &&
+      typeof session?.refresh_token === "string" && session.refresh_token.length > 0
+      ? id
+      : null;
   } catch {
     return null;
   }
@@ -286,17 +310,17 @@ export async function getCloudUser(): Promise<CloudUser | null> {
   return userInfo(data.session?.user ?? null);
 }
 export function subscribeCloudAuth(
-  listener: (user: CloudUser | null) => void,
+  listener: (user: CloudUser | null, event?: AuthChangeEvent) => void,
 ): () => void {
   if (!getConfiguredCloud()) return () => {};
   const requestClient = requireClient();
   let active = true;
-  const { data } = requestClient.auth.onAuthStateChange((_event, session) => {
+  const { data } = requestClient.auth.onAuthStateChange((event, session) => {
     const next = userInfo(session?.user ?? null);
     const owner = identityEpoch.capture();
     queueMicrotask(() => {
       if (active && client === requestClient && identityEpoch.current(owner))
-        listener(next);
+        listener(next, event);
     });
   });
   return () => {
@@ -731,7 +755,8 @@ export function subscribeRoomPresence(
       window.removeEventListener("pagehide", leaving);
     }
     // Best effort; a crash/lost network expires on the server in at most 45 seconds.
-    void touchPresence(request, room.id, false, instanceId).catch(() => {});
+    if (typeof navigator === "undefined" || navigator.onLine !== false)
+      void touchPresence(request, room.id, false, instanceId).catch(() => {});
     void supabase.removeChannel(channel);
   };
   presenceCleanups.add(cleanup);

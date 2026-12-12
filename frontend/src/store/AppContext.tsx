@@ -2,6 +2,7 @@ import React, {
   createContext,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -209,10 +210,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (cloud.loading) return;
-    const nextScope: CloudStateScope | null =
-      cloud.user && cloud.config
+    const nextScope: CloudStateScope | null = cloud.offlineWorld
+      ? {
+          project: cloud.offlineWorld.project,
+          userId: cloud.offlineWorld.userId,
+          roomId: cloud.offlineWorld.roomId,
+        }
+      : cloud.user && cloud.config
         ? {
             project: cloud.config.url,
             userId: cloud.user.id,
@@ -271,6 +277,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     cloud.room?.id,
     cloud.config?.url,
     cloud.loading,
+    cloud.offlineWorld?.project,
+    cloud.offlineWorld?.userId,
+    cloud.offlineWorld?.roomId,
     saveCurrentState,
   ]);
 
@@ -296,6 +305,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       const expectedUser = cloudRef.current.user?.id ?? null;
       await syncQueueRef.current!(async () => {
         const account = cloudRef.current;
+        if (account.offlineWorld || account.networkOnline === false) {
+          setSyncStatus("local");
+          setSyncError(null);
+          return;
+        }
         if (
           expectedScope !== scopeGeneration.current ||
           expectedRoom !== (account.room?.id ?? null) ||
@@ -374,7 +388,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       saveCurrentState(stamped);
 
       if (
-        (cloudRef.current.user && cloudRef.current.room) ||
+        (cloudRef.current.user && cloudRef.current.room && !cloudRef.current.offlineWorld && cloudRef.current.networkOnline !== false) ||
         (!cloudRef.current.configured && isSyncConfigured(configRef.current))
       ) {
         if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
@@ -403,7 +417,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Periyodik ve odak değişimi senkronizasyonu
   useEffect(() => {
-    if (cloud.loading) return;
+    if (cloud.loading || cloud.offlineWorld || cloud.networkOnline === false) return;
     if (
       !(cloud.user && cloud.room) &&
       (cloud.configured || !isSyncConfigured(syncConfig))
@@ -435,34 +449,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     cloud.room?.id,
     cloud.loading,
     cloud.configured,
+    cloud.offlineWorld?.roomId,
+    cloud.networkOnline,
   ]);
 
   useEffect(() => {
-    if (cloud.remoteChange && cloud.user && cloud.room && !cloud.loading)
+    if (cloud.remoteChange && cloud.user && cloud.room && !cloud.loading && !cloud.offlineWorld && cloud.networkOnline !== false)
       void runSync();
   }, [
     cloud.remoteChange,
     cloud.user?.id,
     cloud.room?.id,
     cloud.loading,
+    cloud.offlineWorld?.roomId,
+    cloud.networkOnline,
     runSync,
   ]);
 
   useEffect(() => {
-    if (!cloud.room) return;
-    setActivePartnerState(cloud.room.partner);
-    saveStoredPartner(cloud.room.partner);
-  }, [cloud.room?.id, cloud.room?.partner]);
+    const partner = cloud.room?.partner ?? cloud.offlineWorld?.partner;
+    if (!partner) return;
+    setActivePartnerState(partner);
+    saveStoredPartner(partner);
+  }, [cloud.room?.id, cloud.room?.partner, cloud.offlineWorld?.partner]);
 
   const setActivePartner = useCallback((partner: PartnerId) => {
-    const selected = cloudRef.current.room?.partner ?? partner;
+    const selected = cloudRef.current.room?.partner ?? cloudRef.current.offlineWorld?.partner ?? partner;
     setActivePartnerState(selected);
     saveStoredPartner(selected);
     playSound("welcome");
   }, []);
 
   const currentPartner: PartnerId =
-    cloud.room?.partner ?? activePartner ?? "adil";
+    cloud.room?.partner ?? cloud.offlineWorld?.partner ?? activePartner ?? "adil";
 
   const updateRelationshipStartDate = useCallback(
     (isoDate: string) => {
@@ -1228,7 +1247,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo<AppContextValue>(
     () => ({
       state,
-      activePartner: cloud.room?.partner ?? activePartner,
+      activePartner: cloud.room?.partner ?? cloud.offlineWorld?.partner ?? activePartner,
       activeTab,
       syncConfig,
       syncStatus,
@@ -1284,6 +1303,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       state,
       activePartner,
       cloud.room?.partner,
+      cloud.offlineWorld?.partner,
       activeTab,
       syncConfig,
       syncStatus,

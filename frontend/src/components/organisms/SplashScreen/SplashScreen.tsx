@@ -20,9 +20,7 @@ export function SplashScreen({ onDone }: SplashScreenProps) {
   const onDoneRef = useRef(onDone);
   const active = useRef(false);
   const completed = useRef(false);
-  const isExiting = useRef(false);
   const timers = useRef<number[]>([]);
-  const skipButton = useRef<HTMLButtonElement>(null);
   onDoneRef.current = onDone;
   const exitDuration = simple ? 140 : ADSE_INTRO_EXIT_MS;
 
@@ -38,25 +36,14 @@ export function SplashScreen({ onDone }: SplashScreenProps) {
     onDoneRef.current();
   }, [cancelTimers]);
 
-  const skip = useCallback(() => {
-    if (!active.current || completed.current || isExiting.current) return;
-    isExiting.current = true;
-    cancelTimers();
-    setExiting(true);
-    timers.current.push(window.setTimeout(finish, exitDuration));
-  }, [cancelTimers, exitDuration, finish]);
-
   useEffect(() => {
     active.current = true;
     completed.current = false;
-    isExiting.current = false;
     const duration = simple ? 420 : ADSE_INTRO_DURATION_MS;
     timers.current.push(window.setTimeout(() => {
-      isExiting.current = true;
       setExiting(true);
     }, duration - exitDuration));
     timers.current.push(window.setTimeout(finish, duration));
-    skipButton.current?.focus({ preventScroll: true });
     return () => {
       active.current = false;
       cancelTimers();
@@ -66,22 +53,13 @@ export function SplashScreen({ onDone }: SplashScreenProps) {
   return (
     <div
       className={`adse-entrance${exiting ? " adse-entrance--exiting" : ""}`}
-      role="dialog"
-      aria-modal="true"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
       aria-label="ADSE açılışı"
       aria-describedby="adse-entrance-description"
       style={{ "--entrance-exit-duration": `${exitDuration}ms` } as CSSProperties}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          event.stopPropagation();
-          skip();
-        }
-      }}
     >
-      <button ref={skipButton} type="button" className="entrance-skip" onClick={skip} disabled={exiting}>
-        Geç <span aria-hidden="true">›</span>
-      </button>
       <div className="entrance-scene">
         <IntroBackdrop />
         <BrandLogo size={224} mode="intro" className="entrance-couple" />

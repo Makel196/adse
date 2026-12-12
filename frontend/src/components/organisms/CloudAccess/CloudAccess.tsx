@@ -118,6 +118,7 @@ function tokenFromInput(input: string): string {
 
 interface CloudAccessProps {
   embedded?: boolean;
+  returning?: boolean;
   onDone?: () => void;
 }
 
@@ -127,7 +128,11 @@ export function CloudAccess(props: CloudAccessProps) {
   return <CloudAccessView key={cloud.config?.url ?? "local"} {...props} />;
 }
 
-function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
+function CloudAccessView({
+  embedded = false,
+  returning = false,
+  onDone,
+}: CloudAccessProps) {
   const cloud = useCloudAccount();
   const { state, notify } = useAppStore();
   const project = cloud.config?.url ?? "";
@@ -145,6 +150,8 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
   const inviteInput =
     inviteDraft.identity === identity ? inviteDraft.text : (pending ?? "");
   const [showInvite, setShowInvite] = useState(!!pending);
+  const [showFirstSetup, setShowFirstSetup] = useState(false);
+  const reconnecting = returning && !showFirstSetup;
   const [localError, setLocalError] = useState<string | null>(
     invalidInvitation
       ? "Davet bağlantısını okuyamadık. Adil’den yeni bir bağlantı iste."
@@ -356,6 +363,19 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
     }
   }
 
+  if (!cloud.room && (cloud.offlineWorld || cloud.networkOnline === false)) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <p role="status" style={{ margin: 0, fontSize: 13, lineHeight: 1.8, color: colors.textSecondary }}>
+          Davet ve cihaz işlemleri için internet bağlantısı gerekiyor. Dünyandaki değişiklikler bu telefonda saklanır.
+        </p>
+        <Button variant="secondary" icon="sync" loading={cloud.loading} onClick={() => void cloud.refresh()}>
+          Bağlantıyı yeniden dene
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div
       className={embedded ? undefined : "app-scroll-area no-scrollbar"}
@@ -407,7 +427,7 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
                 lineHeight: 1.25,
               }}
             >
-              İyi ki biz.
+              {reconnecting ? "Dünyana yeniden bağlanalım" : "İyi ki biz."}
             </h1>
             <p
               style={{
@@ -417,9 +437,18 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
                 color: colors.textSecondary,
               }}
             >
-              Kendi adına dokun.
-              <br />
-              İkimizin küçük dünyasında buluşalım.
+              {reconnecting ? (
+                <>
+                  Bağlantını yeniden deneyebilir ya da sakladığın giriş
+                  anahtarıyla profilini açabilirsin.
+                </>
+              ) : (
+                <>
+                  Kendi adına dokun.
+                  <br />
+                  İkimizin küçük dünyasında buluşalım.
+                </>
+              )}
             </p>
           </div>
           {error && (
@@ -440,6 +469,18 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
           )}
           {cloud.configured ? (
             <>
+              {reconnecting && (
+                <Button
+                  fullWidth
+                  loading={disabled}
+                  icon="sync"
+                  onClick={() => void run(cloud.refresh)}
+                >
+                  Bağlantıyı yeniden dene
+                </Button>
+              )}
+              {!reconnecting && (
+                <>
               {pending && (
                 <Surface background={colors.mintSoft} padding={14}>
                   <p
@@ -606,8 +647,12 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
                   </div>
                 </Surface>
               )}
+                </>
+              )}
               <details className="settings-details">
-                <summary>Cihazımı değiştirdim</summary>
+                <summary>
+                  {reconnecting ? "Giriş anahtarımla aç" : "Cihazımı değiştirdim"}
+                </summary>
                 <div>
                   <p
                     style={{
@@ -640,6 +685,16 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
                   </Button>
                 </div>
               </details>
+              {reconnecting && (
+                <Button
+                  fullWidth
+                  variant="ghost"
+                  disabled={disabled}
+                  onClick={() => setShowFirstSetup(true)}
+                >
+                  Bu telefonda ilk kez kullanıyorum
+                </Button>
+              )}
             </>
           ) : (
             <>

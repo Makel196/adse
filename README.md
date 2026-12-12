@@ -1,10 +1,10 @@
 # ADSE — Adil & Sevgi
 
-ADSE 1.7.2; ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defteri için telefona odaklanan bir uygulama. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
+ADSE 1.8.0; ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defteri için telefona odaklanan bir uygulama. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
 
 ## Şu anki durum
 
-[GitHub deposu](https://github.com/Makel196/adse) ve public Supabase yayın ayarları hazırdır. GitHub hesabındaki faturalama kilidi nedeniyle Actions işi başlatılamadığı için hazır uygulama dosyaları **`codex/pages` yayın dalına** gönderilmiştir. Pages kaynağı bu dalın kökü olarak ayarlanmıştır. **Uygulama yayında:** [makel196.github.io/adse](https://makel196.github.io/adse/). Güncel web sürümü `1.7.2`; [APK indirme bağlantısı](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) `1.5.0` Android kabuğunu kurar ve bu kabuk güncel web sürümünü açar.
+[GitHub deposu](https://github.com/Makel196/adse) ve public Supabase yayın ayarları hazırdır. GitHub hesabındaki faturalama kilidi nedeniyle Actions işi başlatılamadığı için hazır uygulama dosyaları **`codex/pages` yayın dalına** gönderilmiştir. Pages kaynağı bu dalın kökü olarak ayarlanmıştır. **Uygulama yayında:** [makel196.github.io/adse](https://makel196.github.io/adse/). Güncel web sürümü `1.8.0`; [APK indirme bağlantısı](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) `1.5.0` Android kabuğunu kurar ve bu kabuk güncel web sürümünü açar.
 
 ADSE'nin ayrı Supabase projesi `kyohigqvchetmnijjpuh` hazırlanmış, özel oda şeması ve cihaz bazlı çevrimiçi güncellemesi uygulanmıştır. Proje, **Kestrim adlı organizasyonun içinde ayrı bir veritabanıdır**; Kestrim uygulamasının tabloları veya kayıtları kullanılmaz.
 
@@ -23,9 +23,9 @@ Kullanıcı tercihiyle **e-postasız cihaz girişi açıktır**. Adil kendi prof
 | Sesler      | Minik Kalpler ve Ay Işığı temaları; ses açma/kapatma, seviye ve dinleme örnekleri                     |
 | Görünüm     | Açık, koyu ve telefonun temasını izleyen sistem seçimi; her cihazda ayrı saklanır                  |
 
-Kırk ikon kendi parçalarıyla hareket eder: kumbaraya para düşer, pusula yön bulur, kalp çift atar. Görünür olduklarında kısa bir kez oynar; düğmeye dokununca tekrar ederler. Yükleme döngüleri görünmeyen ekranda durur. Her tam açılışta Adil ve Sevgi'nin karakterleri buluşur ve ADSE yazısı belirir; **Geç** düğmesi açılışı geçer. Uygulamada hareketi azaltma ayarı yoktur.
+Kırk ikon kendi parçalarıyla hareket eder: kumbaraya para düşer, pusula yön bulur, kalp çift atar. Görünür olduklarında kısa bir kez oynar; düğmeye dokununca tekrar ederler. Yükleme döngüleri görünmeyen ekranda durur. Her tam açılışta Adil ve Sevgi'nin karakterleri buluşur ve ADSE yazısı belirir; açılış kendiliğinden tamamlanır ve geçme düğmesi içermez. Uygulamada hareketi azaltma ayarı yoktur.
 
-ADSE simgesine giriş, başlık veya ayarlarda dokununca karakterler sarılır, göz kırpar ve kalp iki kez atar. Profil girişinde kişiye özel **Hoş geldin Adil/Sevgi** sahnesi görünür. İlk ortak alan yüklenirken iki taraf arasında kalp ilerler; güncellemede renkli parçalar birleşir. Bu sahnelerde logonun kendi katmanları ayrı hareket eder. Açılış 2,3 saniyedir; yazı tamamlandıktan sonra kısa süre görünür kalır. Arka plandaki olağan eşitlemeler tam ekran geçiş açmaz.
+ADSE simgesine giriş, başlık veya ayarlarda dokununca karakterler sarılır, göz kırpar ve kalp iki kez atar. Profil girişinde kişiye özel **Hoş geldin Adil/Sevgi** sahnesi görünür. İlk ortak alan yüklenirken iki taraf arasında kalp ilerler; güncellemede renkli parçalar birleşir. Bu sahnelerde logonun kendi katmanları ayrı hareket eder. Açılış 2,3 saniyedir; yazı tamamlandıktan sonra kısa süre görünür kalır. Arka plandaki olağan eşitlemeler tam ekran geçiş açmaz. Kayıtlı bir dünyaya dönüşte profil seçimi yeniden gösterilmez; oturum açılana kadar splash devamındaki yükleme sahnesi bekler.
 
 İlk görme **11.10.2025**, ilk konuşma **14.10.2025**, sevgili olma **25.10.2025** olarak kayıtlıdır. Doğum günleri Adil için **21 Şubat**, Sevgi için **28 Kasım**; doğum yılı gösterilmez. Tarih düzeltmesi eski kurulumlara bir kez uygulanır, diğer kayıtlar korunur.
 
@@ -38,6 +38,8 @@ Adil **Adil benim** düğmesiyle başlar, ardından **Sevgi’yi davet et** üze
 Ortak kayıtlar üyelikle korunan Supabase alanında tutulur. Yazım sırasında belge sürümü kontrol edilir; başka cihaz önce yazdıysa yeniden okunup birleştirilir. Aynı kayıttaki eşzamanlı alan değişiklikleri hâlâ zaman damgasıyla çözülür; alan bazında tam birleştirme garantisi verilmez.
 
 Çevrimiçi bilgisi uygulamadaki görünür etkinliği gösterir. Her cihaz ayrı yaşam sinyali verir; bir cihazın kapanması diğer açık cihazın durumunu kapatmaz. Bağlantı aniden kesilirse durumun geçersiz olması en fazla 45 saniye sürer. Bağlantı doğrulanmadan çevrimiçi gösterilmez.
+
+İnternet yokken bu telefonda daha önce doğrulanmış hesabın kayıtlı dünyası açılır. Çevrimdışı işareti gösterilir; değişiklikler aynı hesap/oda alanında telefona kaydedilir. Bağlantı geri gelince üyelik tekrar doğrulanır ve değişiklikler mevcut birleştirme akışıyla paylaşılır. İlk kullanım, cihaz değiştirme ve davet işlemleri internet gerektirir. Bu sürümü çevrimiçiyken bir kez açıp yüklemenin tamamlanmasını beklemek gerekir; önbellek veya cihaz verileri silinirse ilk açılış yine internet ister.
 
 ## Telefona kurma ve güncelleme
 

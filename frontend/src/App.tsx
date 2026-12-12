@@ -3,6 +3,7 @@ import { SyncSettingsSheet } from "@/components/organisms/SyncSettingsSheet";
 import { TransitionSplash } from "@/components/organisms/TransitionSplash";
 import { SplashScreen } from "@/components/organisms/SplashScreen";
 import { UpdateDialog } from "@/components/organisms/UpdateDialog";
+import { OfflineAccess } from "@/components/organisms/OfflineAccess";
 import { ExploreScreen } from "@/components/screens/ExploreScreen";
 import { GamesScreen } from "@/components/screens/GamesScreen";
 import { HomeScreen } from "@/components/screens/HomeScreen";
@@ -23,37 +24,52 @@ import type { PartnerId } from "@shared/types";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export function AppShell() {
-  const [showEntrance, setShowEntrance] = useState(true);
-  const [welcome, setWelcome] = useState<{ key: string; partner: PartnerId } | null>(null);
-  const previousEntry = useRef<string | null | undefined>(undefined);
-  const finishEntrance = useCallback(() => setShowEntrance(false), []);
   useSoundInteractions();
   const cloud = useCloudAccount();
+  const { activePartner, activeTab, toast, updates } = useAppStore();
+  const [knownWorld, setKnownWorld] = useState(() => Boolean(activePartner));
+  const [launchStage, setLaunchStage] = useState<"checking" | "intro" | "ready">("intro");
+  const [welcome, setWelcome] = useState<{ key: string; partner: PartnerId } | null>(null);
+  const previousEntry = useRef<string | null | undefined>(undefined);
+  const finishEntrance = useCallback(() => setLaunchStage("checking"), []);
   useEffect(() => {
     capturePendingCloudInvite();
   }, []);
-  const { activePartner, activeTab, toast, updates } = useAppStore();
+  const verifiedWorld = Boolean(cloud.user && cloud.room);
+  const usableWorld = verifiedWorld || Boolean(cloud.offlineWorld);
   const readyPartner = cloud.configured
-    ? cloud.user && cloud.room ? cloud.room.partner : null
+    ? verifiedWorld ? cloud.room!.partner : cloud.offlineWorld?.partner ?? null
     : activePartner;
   const entryKey = readyPartner
     ? cloud.configured
-      ? JSON.stringify([cloud.user?.id, cloud.room?.id, readyPartner])
+      ? JSON.stringify([
+          verifiedWorld ? cloud.user?.id : cloud.offlineWorld?.userId,
+          verifiedWorld ? cloud.room?.id : cloud.offlineWorld?.roomId,
+          readyPartner,
+        ])
       : `local:${readyPartner}`
     : null;
 
   useLayoutEffect(() => {
-    if (showEntrance) return;
-    // A remembered session already has the opening scene. New profile entry gets its own welcome.
+    if (readyPartner) setKnownWorld(true);
+    if (launchStage === "checking" && (!cloud.configured || !cloud.loading)) {
+      setLaunchStage("ready");
+    }
+  }, [cloud.configured, cloud.loading, knownWorld, launchStage, readyPartner]);
+
+  useLayoutEffect(() => {
+    if (launchStage !== "ready") return;
+    // Restored sessions go home; only a new profile entry gets the welcome scene.
     if (previousEntry.current === undefined) {
       if (cloud.configured && cloud.loading) return;
+      if (knownWorld && !entryKey) return;
       previousEntry.current = entryKey;
       return;
     }
     if (previousEntry.current === entryKey) return;
     previousEntry.current = entryKey;
     setWelcome(entryKey && readyPartner ? { key: entryKey, partner: readyPartner } : null);
-  }, [cloud.configured, cloud.loading, entryKey, readyPartner, showEntrance]);
+  }, [cloud.configured, cloud.loading, entryKey, knownWorld, launchStage, readyPartner]);
 
   useEffect(() => {
     if (!welcome) return;
@@ -61,21 +77,25 @@ export function AppShell() {
     return () => window.clearTimeout(timer);
   }, [welcome]);
 
-  const connecting = cloud.configured && cloud.loading && !cloud.room;
+  const connecting = cloud.configured && cloud.loading && !usableWorld;
   const blocking = updates.applying || Boolean(welcome) || connecting;
   return (
     <div className="app-phone-shell">
-      {showEntrance ? (
+      {launchStage === "checking" ? (
+        <TransitionSplash visible variant="syncing" />
+      ) : launchStage === "intro" ? (
         <SplashScreen onDone={finishEntrance} />
       ) : (
         <>
           <div
             inert={blocking}
             aria-hidden={blocking || undefined}
-            style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0 }}
+            style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, visibility: blocking ? "hidden" : "visible" }}
           >
-            {cloud.configured && (!cloud.user || !cloud.room) ? (
-              <CloudAccess />
+            {cloud.configured && !usableWorld ? (
+              cloud.networkOnline === false ? (
+                <OfflineAccess knownWorld={knownWorld} loading={cloud.loading} onRetry={cloud.refresh} />
+              ) : <CloudAccess returning={knownWorld} />
             ) : activePartner ? (
               <MobileAppLayout>
                 {activeTab === "home" && <HomeScreen />}

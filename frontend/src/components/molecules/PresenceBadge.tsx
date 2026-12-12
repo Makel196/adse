@@ -20,13 +20,13 @@ function lastSeenLabel(iso: string | null, now: number): string {
 }
 
 export function PresenceBadge({ partner }: { partner: PartnerId }) {
-  const { room, presence } = useCloudAccount();
+  const { room, offlineWorld, presence } = useCloudAccount();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 30000);
     return () => window.clearInterval(timer);
   }, []);
-  if (!room) return null;
+  if (!room && !offlineWorld) return null;
   const current = presence.partners[partner];
   const known =
     presence.connection === "connected" && current.status !== "unknown";

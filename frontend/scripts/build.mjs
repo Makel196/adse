@@ -135,7 +135,9 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
     const swRaw = fs.readFileSync(swPath, "utf8");
     fs.writeFileSync(
       swPath,
-      swRaw.replace(/__ADSE_CACHE_VERSION__/g, `adse-cache-${meta.buildId}`),
+      swRaw
+        .replace(/__ADSE_CACHE_VERSION__/g, `adse-cache-${meta.buildId}`)
+        .replace(/__ADSE_BUILD_ID__/g, meta.buildId),
       "utf8",
     );
   }
@@ -148,7 +150,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         buildId: meta.buildId,
         builtAt: meta.builtAt,
         notes:
-          "Özel günlerde ve kart düğmelerinde hizalama düzeltmeleri.",
+          "Kayıtlı dünyaya doğrudan açılış, çevrimdışı kullanım ve düğmesiz splash.",
       },
       null,
       2,
