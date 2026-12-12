@@ -1,11 +1,11 @@
 {
-  "version": "2.2.0",
-  "buildId": "2.2.0-20261212173336019",
-  "builtAt": "2026-12-12T17:33:36.019Z",
+  "version": "2.3.0",
+  "buildId": "2.3.0-20261212175106738",
+  "builtAt": "2026-12-12T17:51:06.738Z",
   "android": {
-    "runtimeVersion": "2.1",
-    "version": "2.1.0",
-    "versionCode": 4
+    "runtimeVersion": "2.3",
+    "version": "2.3.0",
+    "versionCode": 5
   },
-  "notes": "Keşfet’e Müziklerimiz eklendi. Sevdiğiniz şarkıları, sanatçısını, dinleme bağlantısını ve size özel notları birlikte kaydedip düzenleyebilirsiniz."
+  "notes": "Açılış animasyonuna temana uygun kısa bir melodi eklendi. Android’de otomatik açılış sesi için yeni APK’yi mevcut ADSE’nin üzerine kurabilirsin."
 }
