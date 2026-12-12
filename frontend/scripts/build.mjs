@@ -154,7 +154,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Alt menü sayfanın üzerinde durur; içerik ve arka plan menünün arkasından kesintisiz devam eder. Son kartlar ve düğmeler menünün üstüne kaydırılabilir.",
+          "Tarih alanlarına ADSE’ye özel, temaya uyumlu bir takvim eklendi. Ay ve yıl seçimiyle önemli günlerinizi daha rahat seçebilirsiniz.",
       },
       null,
       2,

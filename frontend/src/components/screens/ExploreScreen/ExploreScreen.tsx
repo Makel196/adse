@@ -21,6 +21,7 @@ import { ScreenHeading } from "@/components/molecules/ScreenHeading";
 import { MusicLibrary } from "@/components/organisms/MusicLibrary";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
+import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { daysUntilNextOccurrence, formatShortDate } from "@/utils/format";
 
 type ExploreSubTab = "activities" | "places" | "foods" | "dates" | "notes" | "music";
@@ -54,6 +55,12 @@ const FOOD_CAT_LABELS: Record<FoodCategory, string> = {
  * Path: src/components/screens/ExploreScreen/ExploreScreen.tsx
  */
 export function ExploreScreen() {
+  const cloud = useCloudAccount();
+  const dateScope = JSON.stringify([
+    cloud.config?.url,
+    cloud.user?.id ?? cloud.offlineWorld?.userId,
+    cloud.room?.id ?? cloud.offlineWorld?.roomId,
+  ]);
   const {
     state,
     activePartner,
@@ -1185,6 +1192,7 @@ export function ExploreScreen() {
         />
         <Input
           variant="date"
+          scopeKey={dateScope}
           label="Tarih"
           value={dateIso}
           onChange={setDateIso}

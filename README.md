@@ -38,6 +38,8 @@ Başlangıçta listeler boştur; birikimler ve oyun puanları sıfırdır. Hazı
 
 Kart, düğme, avatar, etiket, giriş alanı, alt menü ve paneller aynı `0.6` köşe yumuşatmasına sahip squircle geometrisini kullanır. Düğme radyusu 12 px; diğer arayüz yüzeyleri en fazla 18 px olur. Düz renk, renk geçişi, kenarlık ve klavye odağı aynı yolu izler. Döndürülmüş öğelerin ölçüsü yerel kutudan alınır; şekil esnemez. Kurulum sayfası da aynı köşe hesabını kullanır.
 
+Tarih alanları ADSE'nin açık/koyu temasına uyan bir takvim paneli açar. Ay ve yıl hızlı seçilebilir; hafta Pazartesi başlar, bugün ve seçili gün ayrı gösterilir. Bir gün seçmek alanı günceller; Bugün ve Temizle kısayolları bulunur. Takvim mevcut formun içinde açılır, dışarı dokunma veya Escape/Geri ile kapanır. Görünen tarih Türkçedir; kayıtlar aynı YYYY-AA-GG biçiminde korunur.
+
 Uygulamanın telefon ölçeği sabittir; iki parmakla ve çift dokunarak yakınlaştırma kapalıdır. Normal yatay/dikey kaydırma ve form kullanımı korunur. Android 1.9.2 paketi WebView yakınlaştırmasını ayrıca kapatır; bu native değişiklik için yeni APK mevcut uygulamanın üzerine kurulmalıdır. Tarayıcı erişilebilirlik tercihleri web görünümündeki ölçek sınırını geçersiz kılabilir.
 
 Film notlarındaki `https://…` ve `www.…` adresleri hem film kartında hem de rastgele seçim panelinde dokunulabilir. Webde yeni sekmede, Android uygulamasında sistem tarayıcısında açılır. Notun metni, satır sonları ve kayıtları korunur.

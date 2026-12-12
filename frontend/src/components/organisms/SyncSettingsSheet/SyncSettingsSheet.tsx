@@ -171,6 +171,7 @@ export function SyncSettingsSheet() {
               <Input
                 label="Hikâyemiz ne zaman başladı?"
                 variant="date"
+                scopeKey={scope}
                 value={startDate}
                 onChange={setStartDate}
               />

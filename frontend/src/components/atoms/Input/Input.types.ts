@@ -16,4 +16,5 @@ export interface InputProps {
   rows?: number;
   maxLength?: number;
   autoFocus?: boolean;
+  scopeKey?: string;
 }

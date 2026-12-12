@@ -596,6 +596,7 @@ function CloudAccessView({
                     placeholder="Diğer güzel kalbin adı"
                     onChange={(partnerName) => setProfileDraft((draft) => ({ ...draft, partnerName }))} />
                   <Input label="Birlikte olduğunuz gün (isteğe bağlı)" variant="date"
+                    scopeKey={identity}
                     value={profileDraft.startDate}
                     onChange={(startDate) => setProfileDraft((draft) => ({ ...draft, startDate }))} />
                   <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>

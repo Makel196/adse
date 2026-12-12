@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { Squircle } from "@/components/atoms/Squircle";
 import { colors, radii } from "@/constants/theme";
 import type { InputProps } from "./Input.types";
+import { DatePicker } from "@/components/molecules/DatePicker";
 
 /**
  * Kestrim 24px squircle form giriş alanı.
@@ -21,9 +22,16 @@ export function Input({
   rows = 3,
   maxLength,
   autoFocus,
+  scopeKey,
 }: InputProps) {
   const [focused, setFocused] = useState(false);
   const fieldId = useId();
+
+  if (variant === "date") {
+    return <DatePicker key={scopeKey} id={fieldId} label={label} value={value}
+      onChange={onChange} error={error} helperText={helperText} placeholder={placeholder}
+      autoFocus={autoFocus} prefix={prefix} suffix={suffix} scopeKey={scopeKey} />;
+  }
 
   const borderColor = error
     ? colors.danger
