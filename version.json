@@ -1,6 +1,6 @@
 {
-  "version": "1.9.0",
-  "buildId": "1.9.0-20261212151409889",
-  "builtAt": "2026-12-12T15:14:09.889Z",
-  "notes": "Uygulama genelinde ortak squircle köşeler ve tutarlı yüzeyler."
+  "version": "1.9.1",
+  "buildId": "1.9.1-20261212152459412",
+  "builtAt": "2026-12-12T15:24:59.412Z",
+  "notes": "Daha düşük squircle köşeler ve dengeli Lezzet Ekle / Ne Yesek düğmeleri."
 }

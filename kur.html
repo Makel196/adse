@@ -34,21 +34,21 @@
       * { box-sizing: border-box; }
       body { margin: 0; min-height: 100vh; min-height: 100dvh; background: var(--bg); color: var(--ink); font-family: Manrope, system-ui, sans-serif; }
       main { max-width: 460px; margin: auto; padding: calc(28px + env(safe-area-inset-top,0px)) max(22px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(22px,env(safe-area-inset-left,0px)); text-align: center; }
-      .mark { display: block; width: 112px; height: 112px; border-radius: 34px; background: #FBE9E6; margin: 10px auto 22px; }
+      .mark { display: block; width: 112px; height: 112px; border-radius: 18px; background: #FBE9E6; margin: 10px auto 22px; }
       .eyebrow { color: var(--rose); font-size: 11px; font-weight: 700; letter-spacing: 2px; }
       h1 { font-size: 35px; line-height: 1.2; letter-spacing: -1.3px; margin: 12px 0; }
       p { color: var(--muted); line-height: 1.8; font-size: 14px; margin: 0; }
-      .card { --squircle-fill: var(--surface); background: var(--surface); border-radius: 32px; padding: 22px; margin-top: 26px; }
+      .card { --squircle-fill: var(--surface); background: var(--surface); border-radius: 18px; padding: 22px; margin-top: 26px; }
       a,button { font: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
       a { color: var(--rose); text-decoration: none; }
-      .primary { --squircle-fill: var(--rose); display: flex; min-height: 58px; justify-content: center; align-items: center; padding: 14px 18px; border-radius: 22px; background: var(--rose); color: var(--on-rose); font-size: 16px; font-weight: 700; }
+      .primary { --squircle-fill: var(--rose); display: flex; min-height: 58px; justify-content: center; align-items: center; padding: 14px 18px; border-radius: 12px; background: var(--rose); color: var(--on-rose); font-size: 16px; font-weight: 700; }
       .helper { font-size: 12px; margin-top: 15px; }
       .secondary { display: flex; min-height: 46px; align-items: center; justify-content: center; padding: 10px; font-size: 13px; font-weight: 700; margin-top: 9px; }
       .secondary[hidden] { display: none; }
       .theme { margin-top: 28px; }
       .theme-title { font-size: 12px; margin-bottom: 10px; }
       .options { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 7px; }
-      button { --squircle-fill: var(--surface); border: 0; min-height: 46px; padding: 10px 4px; border-radius: 17px; background: var(--surface); color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 700; }
+      button { --squircle-fill: var(--surface); border: 0; min-height: 46px; padding: 10px 4px; border-radius: 12px; background: var(--surface); color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 700; }
       button[aria-pressed="true"] { --squircle-fill: var(--soft); background: var(--soft); color: var(--ink); }
       :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
       [data-squircle-radius]:not(.mark) { position: relative; isolation: isolate; }
@@ -63,21 +63,21 @@
   </head>
   <body>
     <main>
-      <img class="mark" data-squircle-radius="34" src="./icons/icon-512.png" alt="Birbirine sarılan Adil ve Sevgi" width="112" height="112" />
+      <img class="mark" data-squircle-radius="18" src="./icons/icon-512.png" alt="Birbirine sarılan Adil ve Sevgi" width="112" height="112" />
       <span class="eyebrow">ADİL &amp; SEVGİ</span>
       <h1>İyi ki biz.<br />Hep yanında.</h1>
       <p>Filmlerimiz, şiirlerimiz ve birlikte kurduğumuz bütün küçük hayaller.</p>
-      <div class="card" data-squircle-radius="32">
-        <a id="install" class="primary" data-squircle-radius="22" href="https://github.com/Makel196/adse/releases/latest/download/ADSE.apk" referrerpolicy="no-referrer">Android’e kur / güncelle</a>
+      <div class="card" data-squircle-radius="18">
+        <a id="install" class="primary" data-squircle-radius="12" href="https://github.com/Makel196/adse/releases/latest/download/ADSE.apk" referrerpolicy="no-referrer">Android’e kur / güncelle</a>
         <p id="install-help" class="helper">APK dosyasını açıp Android’in kurulum ekranında Yükle veya Güncelle’ye dokun. Mevcut ADSE’nin üzerine kurulabilir.</p>
         <a id="open-app" class="secondary" href="adse://open" hidden>Kurulu ADSE’yi aç</a>
       </div>
       <div class="theme">
         <p class="theme-title">Hangi renklerde buluşalım?</p>
         <div class="options" role="group" aria-label="Görünüm">
-          <button type="button" data-squircle-radius="17" data-mode="light" aria-pressed="false">Açık</button>
-          <button type="button" data-squircle-radius="17" data-mode="dark" aria-pressed="false">Koyu</button>
-          <button type="button" data-squircle-radius="17" data-mode="system" aria-pressed="false">Sistem</button>
+          <button type="button" data-squircle-radius="12" data-mode="light" aria-pressed="false">Açık</button>
+          <button type="button" data-squircle-radius="12" data-mode="dark" aria-pressed="false">Koyu</button>
+          <button type="button" data-squircle-radius="12" data-mode="system" aria-pressed="false">Sistem</button>
         </div>
       </div>
       <footer><a class="secondary" href="./">Uygulamayı tarayıcıda aç</a></footer>
