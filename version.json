@@ -1,6 +1,6 @@
 {
-  "version": "1.4.0",
-  "buildId": "1.4.0-20261212122423298",
-  "builtAt": "2026-12-12T12:24:23.298Z",
-  "notes": "İsmini seçerek giriş, özel davetle eşleşme ve Android kurulumu."
+  "version": "1.4.1",
+  "buildId": "1.4.1-20261212123727352",
+  "builtAt": "2026-12-12T12:37:27.352Z",
+  "notes": "Temiz başlangıç: boş listeler, sıfır birikim ve puan; örnek kayıtlar kaldırıldı."
 }
