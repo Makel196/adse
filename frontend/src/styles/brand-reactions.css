@@ -12,7 +12,6 @@
   background: transparent;
   color: inherit;
   cursor: pointer;
-  touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
 .brand-reaction-button:focus-visible { outline: 3px solid var(--primary); outline-offset: 4px; }

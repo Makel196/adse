@@ -10,9 +10,11 @@
 
 APK'nın oturumu Chrome'dan ayrıdır; Chrome'da giriş yapılmış olması APK'da oturum açıldığı anlamına gelmez. Doğrulanmış HTTPS App Links iddiası yoktur. Dış uygulamalara kayıtlı özel şema yalnızca `adse://open` ve 64 hexadecimal karakterli `adse://join?invite=…` biçimini kabul eder; başka bir adresi uygulamanın içine taşımaz.
 
-## Açık, koyu ve sistem teması
+## Yakınlaştırma ve tema
 
-1.5.0 / versionCode 2 paketi web görünümüyle birlikte pencere arka planını, yükleme/hata alanını, yeniden deneme düğmesini ve sistem çubuğu simgelerini de temaya uyarlar. Açık/koyu tercihi sonraki açılışlarda korunur. Sistem seçeneği Android’in gece modunu izler; özel tema tercihi sistem değişince değiştirilmez. Normal APK güncellemesinde eşleşme ve uygulama verisi korunur.
+1.9.2 / versionCode 3 paketi WebView yakınlaştırma desteğini ve yakınlaştırma kontrollerini kapatır. Metin ölçeği ve başlangıç ölçeği değiştirilmez; kaydırma ve dokunma davranışları korunur.
+
+Paket web görünümüyle birlikte pencere arka planını, yükleme/hata alanını, yeniden deneme düğmesini ve sistem çubuğu simgelerini de temaya uyarlar. Açık/koyu tercihi sonraki açılışlarda korunur. Sistem seçeneği Android’in gece modunu izler; özel tema tercihi sistem değişince değiştirilmez. Normal APK güncellemesinde eşleşme ve uygulama verisi korunur.
 
 Yeni native sürüm ADSEAndroid/2.0 işaretini gönderir. Güvenilir ADSE sayfasının üst çerçevesinden gelen adse://theme mesajı yalnızca üç tercih ve iki renk modu kabul eder; dış intent filtresine kayıtlı değildir. Yanlış kaynak, alt çerçeve, ilave/tekrarlanan parametreler ve tutarsız tercihler reddedilir. JavaScript–Java nesne köprüsü eklenmez. Android’in gerçek sistem modu, güvenilir sayfaya yalnızca sabit bir boolean DOM olayıyla bildirilir; böylece WebView’ın Activity temasına bağlı renk modu sinyali sistem tercihini yanlış yönlendirmez. Otomatik renk ters çevirme kullanılmaz.
 
@@ -21,10 +23,10 @@ Yeni native sürüm ADSEAndroid/2.0 işaretini gönderir. Güvenilir ADSE sayfas
 Windows için JDK ve Android SDK kurulu olmalıdır. Bu bilgisayardaki Android Studio JBR 21, SDK 36 / Build Tools 35.0.0, Android Gradle Plugin 8.12.0 ve Gradle 8.13 kullanılmıştır. Resmî Gradle wrapper dosyaları projededir; dağıtımın SHA-256 özeti sabitlenmiştir. İlk kullanımda Gradle önbellekte yoksa resmî dağıtım indirilir ve özeti doğrulanır. Yeni SDK lisansları otomatik kabul edilmez.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Android.ps1 -VersionName 1.5.0 -VersionCode 2
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Android.ps1 -VersionName 1.9.2 -VersionCode 3
 ```
 
-APK'lar `android-app/artifacts/ADSE-1.5.0.apk` ve `android-app/artifacts/ADSE.apk` olarak hazırlanır. Script yerel URL/davet kontrollerini, release derlemesini ve lint'i çalıştırır; APK imzasını, hizalamasını ve manifest bilgisini doğrular. `build-info.json` dosyasında APK'nın SHA-256 özeti bulunur. Eksik önbellek bağımlılıklarını resmî Maven depolarından almak gerekirse `-Online` kullanılabilir; SDK paketi indirme kapalıdır. Farklı kurulumlarda `-JdkPath` ve `-SdkPath` verilebilir.
+APK'lar `android-app/artifacts/ADSE-1.9.2.apk` ve `android-app/artifacts/ADSE.apk` olarak hazırlanır. Script yerel URL/davet kontrollerini, release derlemesini ve lint'i çalıştırır; APK imzasını, hizalamasını ve manifest bilgisini doğrular. `build-info.json` dosyasında APK'nın SHA-256 özeti bulunur. Eksik önbellek bağımlılıklarını resmî Maven depolarından almak gerekirse `-Online` kullanılabilir; SDK paketi indirme kapalıdır. Farklı kurulumlarda `-JdkPath` ve `-SdkPath` verilebilir.
 
 Android kabuğu değiştiğinde aynı imza anahtarı ve artırılmış `VersionCode` ile yeni APK üretin. Yalnızca web uygulaması değiştiğinde yeniden APK kurmak gerekmez. Kaldırıp yeniden kurmak yerel WebView oturumunu silebilir; normal APK güncellemesi hesabı korur.
 

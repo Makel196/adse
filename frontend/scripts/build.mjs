@@ -150,7 +150,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         buildId: meta.buildId,
         builtAt: meta.builtAt,
         notes:
-          "Daha düşük squircle köşeler ve dengeli Lezzet Ekle / Ne Yesek düğmeleri.",
+          "Uygulamada iki parmakla ve çift dokunarak yakınlaştırma kapatıldı; kaydırma korunur.",
       },
       null,
       2,

@@ -19,7 +19,7 @@ Ortak alan özel davetle iki kişiyle sınırlıdır. Adil **Adil benim** diyere
 
 Authentication → URL Configuration içinde Site URL ve izinli Redirect URL, **https://makel196.github.io/adse/** olarak kaydedilmiştir. Yerel deneme adresleri gerekiyorsa ayrıca izinli olmalıdır. Bu sürümde parola sıfırlama arayüzü yoktur; e-posta ile sıfırlama daha sonra eklenirse uygun SMTP kurulumu da gerekir. [Supabase SMTP açıklaması](https://supabase.com/docs/guides/auth/auth-smtp).
 
-[Canlı sürüm kaydı](https://makel196.github.io/adse/version.json) HTTP 200 ile `1.4.0`, build `1.4.0-20261212122423298` döndürmüştür. [Android sürümü ve kurulum dosyası](https://github.com/Makel196/adse/releases/tag/v1.4.0) yayımlanmıştır. Sabit APK bağlantısı HTTP 200 döndürmüş; indirilen paketin SHA-256 özeti yerelde imzası doğrulanan APK ile eşleşmiştir.
+Güncel sürüm `1.9.2`'dir. [Canlı sürüm kaydı](https://makel196.github.io/adse/version.json), [Android sürümü](https://github.com/Makel196/adse/releases/tag/v1.9.2) ve ayrıntılı [doğrulama kaydı](DOGRULAMA.md) üzerinden yayın kontrol edilebilir.
 
 ## Doğrudan yayın
 
@@ -56,6 +56,8 @@ Davet tek kullanımlıktır, 7 gün geçerlidir ve diğer profili sunucu atar. U
 Karşılıklı çevrimiçi/son görülme uygulamadaki etkinliği gösterir. Ani ağ kesilmesinde durum en fazla 45 saniyede eskir. Kilitli telefona bildirim gönderme bu sürümün parçası değildir.
 
 **Açık / Koyu / Sistem:** Ayarlar içindeki Görünüm alanından seçilir. Varsayılan Sistem’dir. Tercih her cihazın kendi deposunda tutulur ve işletim sistemi değişiklikleri izlenir. Android 1.5.0 paketi bu seçimi pencere ve sistem çubuklarına da uygular; eski APK kullananlar aynı imzalı güncel paketi mevcut uygulamanın üzerine kurabilir.
+
+**Sabit telefon ölçeği:** 1.9.2 ile uygulamada iki parmakla ve çift dokunarak yakınlaştırma kapalıdır; normal kaydırma korunur. Android'in WebView kilidini almak için 1.9.2 / versionCode 3 APK'sını mevcut kurulumun üzerine güncelleyin. Uygulamayı kaldırmanız gerekmez.
 
 ## Sonraki güncellemeler
 

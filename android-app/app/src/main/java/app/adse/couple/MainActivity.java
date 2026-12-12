@@ -76,6 +76,9 @@ public final class MainActivity extends Activity {
         webView.setBackgroundColor(CREAM);
         WebView.setWebContentsDebuggingEnabled(false);
         WebSettings settings = webView.getSettings();
+        settings.setSupportZoom(false);
+        settings.setBuiltInZoomControls(false);
+        settings.setDisplayZoomControls(false);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.0");

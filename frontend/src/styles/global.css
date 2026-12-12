@@ -4,6 +4,13 @@
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
 }
+/* Keep the app at its phone layout scale while preserving both scroll axes. */
+html,
+body,
+#root,
+#root * {
+  touch-action: pan-x pan-y;
+}
 html,
 body {
   margin: 0;
@@ -43,7 +50,6 @@ button {
   background: transparent;
   cursor: pointer;
   color: inherit;
-  touch-action: manipulation;
 }
 button:disabled {
   cursor: default;
@@ -199,7 +205,6 @@ textarea::placeholder {
   border-radius: 13px;
   padding: 0;
   background: transparent;
-  touch-action: manipulation;
 }
 .sheet-close-face {
   display: inline-flex;
