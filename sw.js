@@ -1,7 +1,9 @@
-const CACHE_NAME = "adse-cache-1.7.2-20261212141442296";
+const CACHE_NAME = "adse-cache-1.8.0-20261212144336384";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
+  "./assets/app.js?v=1.8.0-20261212144336384",
+  "./assets/app.css?v=1.8.0-20261212144336384",
   "./manifest.webmanifest",
   "./icons/icon.svg",
   "./icons/icon-192.png",
@@ -19,9 +21,8 @@ self.addEventListener("install", (event) => {
     caches
       .open(CACHE_NAME)
       .then((cache) => cache.addAll(STATIC_ASSETS))
-      .catch(() => undefined),
+      .then(() => self.skipWaiting()),
   );
-  self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
@@ -62,9 +63,11 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  const isAppShell =
+  const isPageRequest =
     request.mode === "navigate" ||
-    url.pathname.endsWith(".html") ||
+    url.pathname.endsWith(".html");
+  const isAppShell =
+    isPageRequest ||
     url.pathname.endsWith("/assets/app.js") ||
     url.pathname.endsWith("/assets/app.css");
 
@@ -84,7 +87,13 @@ self.addEventListener("fetch", (event) => {
         .catch(() =>
           caches
             .match(request)
-            .then((cached) => cached ?? caches.match("./index.html")),
+            .then((cached) => {
+              if (cached) return cached;
+              if (!isPageRequest) return Response.error();
+              return caches
+                .match("./index.html")
+                .then((page) => page ?? Response.error());
+            }),
         ),
     );
     return;

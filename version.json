@@ -1,6 +1,6 @@
 {
-  "version": "1.7.2",
-  "buildId": "1.7.2-20261212141442296",
-  "builtAt": "2026-12-12T14:14:42.296Z",
-  "notes": "Özel günlerde ve kart düğmelerinde hizalama düzeltmeleri."
+  "version": "1.8.0",
+  "buildId": "1.8.0-20261212144336384",
+  "builtAt": "2026-12-12T14:43:36.384Z",
+  "notes": "Kayıtlı dünyaya doğrudan açılış, çevrimdışı kullanım ve düğmesiz splash."
 }
