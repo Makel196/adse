@@ -1,6 +1,7 @@
 ﻿[CmdletBinding()]
 param(
     [switch]$ValidateOnly,
+    [switch]$Actions,
     [string]$Message = ''
 )
 
@@ -19,7 +20,7 @@ function Invoke-CheckedNative {
 
 function Assert-PublishableFiles {
     param([string[]]$Paths)
-    $privatePath = '(?i)(^|/)(node_modules|dist|artifacts|\.git|\.cache)/|(^|/)\.env($|\.(?!example$))|\.(pem|key|p12|pfx|keystore|jks)$|(^|/)(service[-_]?account|credentials)[^/]*\.json$'
+    $privatePath = '(?i)(^|/)(node_modules|dist|artifacts|\.git|\.cache|\.local|\.gradle|build)/|(^|/)\.env($|\.(?!example$))|(^|/)(local|signing)\.properties$|\.(pem|key|p12|pfx|keystore|jks)$|(^|/)(service[-_]?account|credentials)[^/]*\.json$'
     $secretValue = '(?:sb_secret_[A-Za-z0-9_-]{16,}|sbp_[A-Za-z0-9]{25,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)'
     foreach ($relative in $Paths) {
         if ([string]::IsNullOrWhiteSpace($relative)) { continue }
@@ -50,7 +51,7 @@ try {
         Write-Host ('Yayin deposu: ' + $repository)
     }
 
-    Write-Host '[1/4] Tur kontrolu, testler ve derleme yapiliyor...'
+    Write-Host '[1/5] Tur kontrolu, testler ve derleme yapiliyor...'
     Push-Location $frontendDir
     try {
         if (-not (Test-Path -LiteralPath (Join-Path $frontendDir 'node_modules\esbuild\package.json'))) {
@@ -58,16 +59,25 @@ try {
         }
         Invoke-CheckedNative $npm @('run', 'typecheck') 'Tur kontrolu basarisiz; yayin yapilmadi.'
         Invoke-CheckedNative $npm @('test') 'Testler basarisiz; yayin yapilmadi.'
-        Invoke-CheckedNative $node @('--test', 'scripts/build.test.mjs') 'Yayin yapilandirma testleri basarisiz; yayin yapilmadi.'
-        Invoke-CheckedNative $npm @('run', 'build') 'Derleme basarisiz; yayin yapilmadi.'
+        Invoke-CheckedNative $node @('--test', 'scripts/build.test.mjs', 'scripts/publish-pages.test.mjs') 'Yayin yapilandirma testleri basarisiz; yayin yapilmadi.'
+        $previousCloudRequirement = $env:ADSE_REQUIRE_CLOUD
+        try {
+            $env:ADSE_REQUIRE_CLOUD = 'true'
+            Invoke-CheckedNative $npm @('run', 'build') 'Derleme basarisiz; yayin yapilmadi.'
+        } finally {
+            if ($null -eq $previousCloudRequirement) { Remove-Item Env:ADSE_REQUIRE_CLOUD -ErrorAction SilentlyContinue }
+            else { $env:ADSE_REQUIRE_CLOUD = $previousCloudRequirement }
+        }
     } finally { Pop-Location }
+
+    Invoke-CheckedNative $node @('frontend/scripts/publish-pages.mjs', '--dry-run') 'Statik yayin paketi dogrulanamadi.'
 
     if ($ValidateOnly) {
         Write-Host 'Yerel kontroller tamamlandi. Git index, commit ve uzak depo degistirilmedi.'
         exit 0
     }
 
-    Write-Host '[2/4] Gonderilecek dosyalar denetleniyor...'
+    Write-Host '[2/5] Gonderilecek dosyalar denetleniyor...'
     $candidatePaths = @(& $git -c core.quotepath=false ls-files --cached --others --exclude-standard)
     if ($LASTEXITCODE -ne 0) { throw 'Dosya listesi okunamadi.' }
     Assert-PublishableFiles $candidatePaths
@@ -75,7 +85,7 @@ try {
     & $git status --short
     if ($LASTEXITCODE -ne 0) { throw 'Git durumu okunamadi.' }
 
-    $allowedRoots = @('.github', 'frontend', 'shared', 'supabase', 'docs', 'scripts', 'README.md', '.gitignore')
+    $allowedRoots = @('.github', 'frontend', 'android-app', 'shared', 'supabase', 'docs', 'scripts', 'README.md', '.gitignore')
     $stagePaths = @($allowedRoots | Where-Object { Test-Path -LiteralPath (Join-Path $projectDir $_) })
     $stagePaths += @(Get-ChildItem -LiteralPath $projectDir -File -Filter 'ADSE-*.cmd' | ForEach-Object { $_.Name })
     if (Test-Path -LiteralPath (Join-Path $projectDir '.gitattributes')) { $stagePaths += '.gitattributes' }
@@ -85,7 +95,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Kaydedilecek dosyalar okunamadi.' }
     Assert-PublishableFiles $stagedPaths
     foreach ($item in $stagedPaths) {
-        if ($item -notmatch '^(\.github/|frontend/|shared/|supabase/|docs/|scripts/|README\.md$|\.gitignore$|\.gitattributes$|ADSE-[^/]+\.cmd$)') {
+        if ($item -notmatch '^(\.github/|frontend/|android-app/|shared/|supabase/|docs/|scripts/|README\.md$|\.gitignore$|\.gitattributes$|ADSE-[^/]+\.cmd$)') {
             throw ('Bu guncelleme akisina ait olmayan dosya kaydedilecek alanda: ' + $item + '. Elle inceleyin; gonderim yapilmadi.')
         }
     }
@@ -104,17 +114,25 @@ try {
         $messageFile = [System.IO.Path]::GetTempFileName()
         try {
             [System.IO.File]::WriteAllText($messageFile, $Message, [System.Text.UTF8Encoding]::new($false))
-            Write-Host '[3/4] Guncelleme kaydediliyor...'
+            Write-Host '[3/5] Guncelleme kaydediliyor...'
             Invoke-CheckedNative $git @('commit', '--file', $messageFile) 'Commit olusturulamadi; GitHub gonderimi yapilmadi.'
         } finally { Remove-Item -LiteralPath $messageFile -ErrorAction SilentlyContinue }
     } else {
-        Write-Host '[3/4] Yeni dosya degisikligi yok; mevcut main gonderilecek.'
+        Write-Host '[3/5] Yeni dosya degisikligi yok; mevcut main gonderilecek.'
     }
 
-    Write-Host '[4/4] GitHub main dalina gonderiliyor...'
+    Write-Host '[4/5] GitHub main dalina gonderiliyor...'
     Invoke-CheckedNative $git @('push', '--porcelain', 'origin', 'main') 'GitHub gonderimi basarisiz. Kimlik bilgilerini ve uzak main durumunu kontrol edin; zorla gonderim yapilmadi.'
-    Write-Host ('Gonderildi. Yayin durumunu izleyin: https://github.com/' + $repository + '/actions')
-    Write-Host 'GitHub Actions tamamlaninca telefon uygulamasi yeni surumu algilar. Yeniden kurulum gerekmez.'
+    if ($Actions) {
+        Write-Host '[5/5] Istege bagli Actions yolu secildi. Workflow otomatik baslamaz; Actions ekranindan Run workflow gerekir.'
+        Write-Host 'Bu yolu kullanmadan once Pages kaynagini GitHub Actions yapin. Hesap kilidi varsa dogrudan yayin yolunu kullanin.'
+        Write-Host ('Is akisini izleyin: https://github.com/' + $repository + '/actions')
+    } else {
+        Write-Host '[5/5] Hazir dosyalar dogrudan codex/pages yayin dalina gonderiliyor...'
+        Invoke-CheckedNative $node @('frontend/scripts/publish-pages.mjs') 'Statik yayin gonderilemedi. main kaydi korunuyor; sorunu duzeltip yeniden calistirin.'
+        Write-Host 'Pages kaynagi codex/pages / olmalidir. Dagitim tamamlaninca telefonlar yeni surumu algilar.'
+    }
+    Write-Host 'Yeniden kurulum gerekmez. GitHub Pages adresini kontrol edin.'
 } catch {
     Write-Host ('[!] ' + $_.Exception.Message) -ForegroundColor Red
     exit 1

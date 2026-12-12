@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { createInitialAppState } from "../../../shared/constants/defaults";
 import {
   normalizeInviteToken,
+  normalizeDeviceRecoveryKey,
   parseCloudRoom,
   roomPresence,
   syncWithRevision,
@@ -81,6 +82,21 @@ describe("private cloud protocol", () => {
       "https://example.org/#invite=" + "a".repeat(64),
     ]) {
       assert.throws(() => normalizeInviteToken(token));
+    }
+  });
+  it("cihaz kurtarma anahtari yalnizca tam 256-bit belirtec kabul eder", () => {
+    assert.equal(
+      normalizeDeviceRecoveryKey("  " + "AB".repeat(32) + "  "),
+      "ab".repeat(32),
+    );
+    for (const value of [
+      "adil",
+      "a".repeat(63),
+      "a".repeat(65),
+      "sb_secret_anything",
+      "https://example.org/#recover=" + "a".repeat(64),
+    ]) {
+      assert.throws(() => normalizeDeviceRecoveryKey(value), /Giriş anahtarı/);
     }
   });
   it("diger telefon once yazarsa yeni surumu okuyup yerel degisikligi yeniden birlestirir", async () => {

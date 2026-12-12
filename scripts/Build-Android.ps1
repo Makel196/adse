@@ -1,0 +1,96 @@
+﻿[CmdletBinding()]
+param(
+    [string]$VersionName = '1.4.0',
+    [ValidateRange(1, 2100000000)][int]$VersionCode = 1,
+    [string]$JdkPath = 'C:\Program Files\Android\Android Studio\jbr',
+    [string]$SdkPath = (Join-Path $env:LOCALAPPDATA 'Android\Sdk'),
+    [switch]$Online
+)
+$ErrorActionPreference = 'Stop'
+$projectDir = [IO.Path]::GetFullPath((Split-Path -Parent $PSScriptRoot))
+$androidDir = Join-Path $projectDir 'android-app'
+$privateDir = Join-Path $androidDir '.local'
+$keystorePath = Join-Path $privateDir 'adse-release.jks'
+$signingPath = Join-Path $privateDir 'signing.properties'
+$javaExe = Join-Path $JdkPath 'bin\java.exe'
+$keytoolExe = Join-Path $JdkPath 'bin\keytool.exe'
+$javacExe = Join-Path $JdkPath 'bin\javac.exe'
+$buildTools = Join-Path $SdkPath 'build-tools\35.0.0'
+$previousJavaHome = $env:JAVA_HOME
+$previousAndroidHome = $env:ANDROID_HOME
+$previousPassword = $env:ADSE_ANDROID_STORE_PASSWORD
+
+function Invoke-AndroidTool {
+    param([string]$File, [string[]]$ArgumentList)
+    & $File @ArgumentList
+    if ($LASTEXITCODE -ne 0) { throw ('Android araci basarisiz: ' + [IO.Path]::GetFileName($File)) }
+}
+try {
+    if ($VersionName -notmatch '^\d+\.\d+\.\d+(?:\.\d+)?$') { throw 'Gecerli bir surum adi gerekli.' }
+    foreach ($file in @($javaExe, $javacExe, $keytoolExe, (Join-Path $buildTools 'aapt.exe'), (Join-Path $buildTools 'apksigner.bat'), (Join-Path $SdkPath 'platforms\android-36\android.jar'))) {
+        if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw ('Kurulu Android araci bulunamadi: ' + $file) }
+    }
+    $env:JAVA_HOME = $JdkPath
+    $env:ANDROID_HOME = $SdkPath
+    New-Item -ItemType Directory -Force -Path $privateDir | Out-Null
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $userGrant = '*' + $identity + ':(OI)(CI)F'
+    Invoke-AndroidTool (Join-Path $env:WINDIR 'System32\icacls.exe') @($privateDir, '/inheritance:r', '/grant:r', $userGrant, '*S-1-5-18:(OI)(CI)F', '*S-1-5-32-544:(OI)(CI)F')
+    $hasKey = Test-Path -LiteralPath $keystorePath
+    $hasSettings = Test-Path -LiteralPath $signingPath
+    if ($hasKey -ne $hasSettings) { throw 'Imza anahtari ve yerel ayarlari birlikte gerekli. Varolan imza dosyasi degistirilmedi; yedeginizi geri yukleyin.' }
+    if (-not $hasKey) {
+        $randomBytes = [byte[]]::new(32)
+        $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+        try { $rng.GetBytes($randomBytes) } finally { $rng.Dispose() }
+        $password = -join ($randomBytes | ForEach-Object { $_.ToString('x2') })
+        $env:ADSE_ANDROID_STORE_PASSWORD = $password
+        Invoke-AndroidTool $keytoolExe @('-genkeypair', '-noprompt', '-keystore', $keystorePath, '-alias', 'adse', '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000', '-dname', 'CN=ADSE, OU=Adil ve Sevgi, O=ADSE, C=TR', '-storepass:env', 'ADSE_ANDROID_STORE_PASSWORD', '-keypass:env', 'ADSE_ANDROID_STORE_PASSWORD')
+        $settings = 'storeFile=' + $keystorePath.Replace('\', '/').Replace(':', '\:') + "`nstorePassword=" + $password + "`nkeyAlias=adse`nkeyPassword=" + $password + "`n"
+        [IO.File]::WriteAllText($signingPath, $settings, [Text.UTF8Encoding]::new($false))
+        $password = $null
+    }
+    [IO.File]::WriteAllText((Join-Path $androidDir 'local.properties'), ('sdk.dir=' + $SdkPath.Replace('\', '/').Replace(':', '\:') + "`n"), [Text.UTF8Encoding]::new($false))
+    $classes = Join-Path $androidDir 'build\navigation-checks'
+    New-Item -ItemType Directory -Force -Path $classes | Out-Null
+    Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\TrustedNavigation.java'), (Join-Path $androidDir 'tests\NavigationChecks.java'))
+    Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.NavigationChecks')
+    $javaHomeArgument = '-Dorg.gradle.java.home=' + $JdkPath
+    $wrapperJar = Join-Path $androidDir 'gradle\wrapper\gradle-wrapper.jar'
+    if (Test-Path -LiteralPath $wrapperJar -PathType Leaf) {
+        $arguments = @($javaHomeArgument, '-classpath', $wrapperJar, 'org.gradle.wrapper.GradleWrapperMain', '--no-daemon', '-p', $androidDir)
+    } else {
+        $gradleRoot = Join-Path $env:USERPROFILE '.gradle\wrapper\dists\gradle-8.13-bin'
+        $launcher = Get-ChildItem -LiteralPath $gradleRoot -Filter 'gradle-launcher-8.13.jar' -Recurse -File | Select-Object -First 1 -ExpandProperty FullName
+        if (-not $launcher) { throw 'Gradle 8.13 kurulu degil ve proje wrapper dosyasi bulunamadi.' }
+        $arguments = @($javaHomeArgument, '-classpath', $launcher, 'org.gradle.launcher.GradleMain', '--no-daemon', '-p', $androidDir)
+    }
+    if (-not $Online) { $arguments += '--offline' }
+    $versionNameArgument = '-PappVersionName=' + $VersionName
+    $versionCodeArgument = '-PappVersionCode=' + $VersionCode
+    $arguments += @($versionNameArgument, $versionCodeArgument, ':app:assembleRelease', ':app:lintRelease')
+    Invoke-AndroidTool $javaExe $arguments
+    $apk = Join-Path $androidDir 'app\build\outputs\apk\release\app-release.apk'
+    if (-not (Test-Path -LiteralPath $apk)) { throw 'Imzali APK olusmadi.' }
+    $outDir = Join-Path $androidDir 'artifacts'
+    New-Item -ItemType Directory -Force -Path $outDir | Out-Null
+    $versioned = Join-Path $outDir ('ADSE-' + $VersionName + '.apk')
+    Copy-Item -LiteralPath $apk -Destination $versioned -Force
+    Copy-Item -LiteralPath $apk -Destination (Join-Path $outDir 'ADSE.apk') -Force
+    Invoke-AndroidTool (Join-Path $buildTools 'apksigner.bat') @('verify', '--verbose', '--print-certs', $versioned)
+    Invoke-AndroidTool (Join-Path $buildTools 'zipalign.exe') @('-c', '4', $versioned)
+    Invoke-AndroidTool (Join-Path $buildTools 'aapt.exe') @('dump', 'badging', $versioned)
+    $digest = (Get-FileHash -LiteralPath $versioned -Algorithm SHA256).Hash.ToLowerInvariant()
+    $record = @{ applicationId='app.adse.couple'; versionName=$VersionName; versionCode=$VersionCode; sha256=$digest; url='https://makel196.github.io/adse/'; builtAt=[DateTime]::UtcNow.ToString('o') }
+    [IO.File]::WriteAllText((Join-Path $outDir 'build-info.json'), ($record | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
+    Write-Output ('APK hazir: ' + $versioned)
+    Write-Output ('SHA256: ' + $digest)
+} catch {
+    Write-Error $_.Exception.Message
+    exit 1
+} finally {
+    foreach ($item in @(@('JAVA_HOME', $previousJavaHome), @('ANDROID_HOME', $previousAndroidHome), @('ADSE_ANDROID_STORE_PASSWORD', $previousPassword))) {
+        if ($null -eq $item[1]) { [Environment]::SetEnvironmentVariable($item[0], $null, 'Process') }
+        else { [Environment]::SetEnvironmentVariable($item[0], $item[1], 'Process') }
+    }
+}

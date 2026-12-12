@@ -13,6 +13,7 @@ import { PoetryCorner } from "@/components/organisms/PoetryCorner";
 import { isPoemText } from "@/utils/poetry";
 import type { TabId } from "@/constants/navigation";
 import { useAppStore } from "@/hooks/useAppStore";
+import { useCloudAccount } from "@/hooks/useCloudAccount";
 import {
   daysBetween,
   daysUntilNextOccurrence,
@@ -22,6 +23,7 @@ import {
 } from "@/utils/format";
 
 export function HomeScreen() {
+  const cloud = useCloudAccount();
   const {
     state,
     activePartner,
@@ -157,6 +159,17 @@ export function HomeScreen() {
           })}
         </span>
       </div>
+      {cloud.room && cloud.room.members.length < 2 && (
+        <Surface background="#EDE8FB" padding={18}>
+          <p style={{ margin: "0 0 12px", fontSize: 13, lineHeight: 1.7 }}>
+            {me === "adil" ? "Sevgi" : "Adil"} de geldiğinde filmleriniz,
+            şiirleriniz ve bütün planlarınız burada buluşacak.
+          </p>
+          <Button fullWidth icon="gift" variant="secondary" onClick={() => setSyncSheetOpen(true)}>
+            {me === "adil" ? "Sevgi’yi davet et" : "Adil’i davet et"}
+          </Button>
+        </Surface>
+      )}
       <Surface
         background="#FBE4DF"
         padding={22}

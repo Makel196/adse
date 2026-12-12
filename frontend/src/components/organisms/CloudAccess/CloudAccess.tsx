@@ -1,15 +1,15 @@
-import { useEffect, useId, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PARTNERS } from "@shared/constants";
-import type { PartnerId } from "@shared/types";
 import { BrandLogo } from "@/components/atoms/BrandLogo";
+import { CoupleArt } from "@/components/atoms/CoupleArt";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
-import { Pill } from "@/components/atoms/Pill";
 import { Surface } from "@/components/atoms/Surface";
 import { Input } from "@/components/atoms/Input";
 import { useAppStore } from "@/hooks/useAppStore";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { colors } from "@/constants/theme";
+import { getCloudUser } from "@/services/cloudService";
 
 const PENDING_KEY = "adse_pending_invite_v1";
 const CREATED_KEY = "adse_created_invite_v1";
@@ -109,70 +109,6 @@ function tokenFromInput(input: string): string {
   );
 }
 
-function AuthField({
-  label,
-  type,
-  value,
-  onChange,
-  signup,
-  disabled,
-}: {
-  label: string;
-  type: "email" | "password";
-  value: string;
-  onChange: (value: string) => void;
-  signup: boolean;
-  disabled: boolean;
-}) {
-  const id = useId();
-  return (
-    <label
-      htmlFor={id}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: 7,
-        fontSize: 13,
-        fontWeight: 700,
-      }}
-    >
-      {label}
-      <input
-        id={id}
-        type={type}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        disabled={disabled}
-        required
-        minLength={type === "password" && signup ? 8 : undefined}
-        maxLength={type === "email" ? 254 : 256}
-        autoComplete={
-          type === "email"
-            ? "email"
-            : signup
-              ? "new-password"
-              : "current-password"
-        }
-        inputMode={type === "email" ? "email" : undefined}
-        autoCapitalize="none"
-        spellCheck={false}
-        style={{
-          width: "100%",
-          minWidth: 0,
-          minHeight: 54,
-          borderRadius: 22,
-          padding: "13px 16px",
-          border: `1px solid ${colors.border}`,
-          background: colors.surface,
-          color: colors.ink,
-          fontSize: 16,
-          fontWeight: 500,
-        }}
-      />
-    </label>
-  );
-}
-
 interface CloudAccessProps {
   embedded?: boolean;
   onDone?: () => void;
@@ -180,121 +116,219 @@ interface CloudAccessProps {
 
 export function CloudAccess(props: CloudAccessProps) {
   const cloud = useCloudAccount();
-  const scope = JSON.stringify([
-    cloud.config?.url ?? null,
-    cloud.user?.id ?? null,
-    cloud.room?.id ?? null,
-  ]);
-  // A new account/project/room must never inherit another view's credential drafts.
-  return <CloudAccessView key={scope} {...props} />;
+  // Device sign-in changes user/room during the same tap. Keep that flow mounted.
+  return <CloudAccessView key={cloud.config?.url ?? "local"} {...props} />;
 }
 
 function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
   const cloud = useCloudAccount();
-  const { state, activePartner, notify } = useAppStore();
+  const { state, notify } = useAppStore();
+  const project = cloud.config?.url ?? "";
+  const identity = JSON.stringify([project, cloud.user?.id ?? null]);
+  const identityRef = useRef(identity);
+  identityRef.current = identity;
+  const previousIdentity = useRef(identity);
+  const mounted = useRef(true);
+  const operation = useRef(false);
   const [pending, setPending] = useState(capturePendingCloudInvite);
-  const [mode, setMode] = useState<"signin" | "signup">("signin");
-  const [roomMode, setRoomMode] = useState<"create" | "join">(
-    pending ? "join" : "create",
-  );
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmationEmail, setConfirmationEmail] = useState<string | null>(
-    null,
-  );
+  const [inviteDraft, setInviteDraft] = useState({
+    identity,
+    text: pending ?? "",
+  });
+  const inviteInput =
+    inviteDraft.identity === identity ? inviteDraft.text : (pending ?? "");
+  const [showInvite, setShowInvite] = useState(!!pending);
   const [localError, setLocalError] = useState<string | null>(
     invalidInvitation
-      ? "Bu davet bağlantısı geçerli görünmüyor. Sevgilinden yeni bir davet iste."
+      ? "Davet bağlantısını okuyamadık. Adil’den yeni bir bağlantı iste."
       : null,
   );
   const [busy, setBusy] = useState(false);
-  const [partner, setPartner] = useState<PartnerId>(activePartner ?? "adil");
-  const [inviteInput, setInviteInput] = useState(pending ?? "");
-  const [createdToken, setCreatedToken] = useState<string | null>(
-    cloud.user ? readCreated(cloud.config?.url ?? "", cloud.user.id) : null,
-  );
-  const [projectUrl, setProjectUrl] = useState(cloud.config?.url ?? "");
+  const [createdDraft, setCreatedDraft] = useState({
+    identity,
+    token: cloud.user ? readCreated(project, cloud.user.id) : null,
+  });
+  const createdToken =
+    createdDraft.identity === identity ? createdDraft.token : null;
+  const [projectUrl, setProjectUrl] = useState(project);
+  const [recoveryDraft, setRecoveryDraft] = useState({ identity, text: "" });
+  const recoveryKey =
+    recoveryDraft.identity === identity ? recoveryDraft.text : "";
+  const [recoveryInputDraft, setRecoveryInputDraft] = useState({
+    identity,
+    text: "",
+  });
+  const recoveryInput =
+    recoveryInputDraft.identity === identity ? recoveryInputDraft.text : "";
   const [publishableKey, setPublishableKey] = useState(
     cloud.config?.publishableKey ?? "",
   );
   const disabled = busy || cloud.loading;
   const error = localError ?? cloud.error;
+  const invitedName = cloud.room?.partner === "sevgi" ? "Adil" : "Sevgi";
+  const androidBrowser =
+    typeof navigator !== "undefined" &&
+    /Android/i.test(navigator.userAgent) &&
+    !/ADSEAndroid\//i.test(navigator.userAgent);
 
   useEffect(() => {
-    setCreatedToken(
-      cloud.user ? readCreated(cloud.config?.url ?? "", cloud.user.id) : null,
-    );
-    setPassword("");
-    if (cloud.user) setConfirmationEmail(null);
-  }, [cloud.config?.url, cloud.user?.id]);
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    const changedIdentity = previousIdentity.current !== identity;
+    previousIdentity.current = identity;
+    const token = capturePendingCloudInvite();
+    setPending(token);
+    setInviteDraft({ identity, text: token ?? "" });
+    setCreatedDraft({
+      identity,
+      token: cloud.user ? readCreated(project, cloud.user.id) : null,
+    });
+    setRecoveryDraft({ identity, text: "" });
+    setRecoveryInputDraft({ identity, text: "" });
+    if (changedIdentity && !operation.current) setLocalError(null);
+  }, [identity]);
+
+  function setInviteInput(text: string) {
+    setInviteDraft({ identity, text });
+  }
 
   async function run(action: () => Promise<void>) {
+    if (operation.current || cloud.loading) return;
+    operation.current = true;
     setBusy(true);
     setLocalError(null);
     try {
       await action();
     } catch (cause) {
-      setLocalError(
-        cause instanceof Error
-          ? cause.message
-          : "İşlem tamamlanamadı. Bir daha deneyelim.",
-      );
+      if (mounted.current)
+        setLocalError(
+          cause instanceof Error
+            ? cause.message
+            : "Dünyamıza ulaşamadık. Bir daha deneyelim.",
+        );
     } finally {
-      setBusy(false);
+      operation.current = false;
+      if (mounted.current) setBusy(false);
     }
   }
 
-  function submitAuth(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function continueAsAdil() {
     void run(async () => {
-      if (mode === "signin") {
-        await cloud.signIn(email.trim(), password);
-        setPassword("");
-      } else {
-        const requiresConfirmation = await cloud.signUp(email.trim(), password);
-        setPassword("");
-        if (requiresConfirmation) {
-          setConfirmationEmail(email.trim());
-          setMode("signin");
-        }
+      const existing = await cloud.signInDevice();
+      if (existing) {
+        if (mounted.current) onDone?.();
+        return;
       }
-    });
-  }
-
-  function createRoom() {
-    void run(async () => {
-      const userId = cloud.user?.id;
-      if (!userId) return;
-      const token = await cloud.createRoom(partner, state);
-      rememberCreated(cloud.config?.url ?? "", userId, token);
-      setCreatedToken(token);
+      if (!mounted.current) return;
+      const owner = await getCloudUser();
+      if (!owner || !mounted.current) return;
+      const token = await cloud.createRoom("adil", state);
+      rememberCreated(project, owner.id, token);
+      if (mounted.current)
+        setCreatedDraft({
+          identity: JSON.stringify([project, owner.id]),
+          token,
+        });
       notify(
-        "Ortak alanınız hazır. Ayarlar’dan davet bağlantını kopyalayabilirsin.",
+        "Dünyanız hazır. Şimdi Sevgi’yi davet et. 💗",
         "success",
+        "welcome",
       );
     });
   }
 
-  function joinRoom() {
+  function continueAsSevgi() {
+    let token: string;
+    try {
+      token = tokenFromInput(inviteInput || pending || "");
+    } catch {
+      setShowInvite(true);
+      setLocalError("Adil’in davet bağlantısıyla gel.");
+      return;
+    }
+    rememberPending(token);
+    setPending(token);
     void run(async () => {
-      const token = tokenFromInput(inviteInput);
+      const existing = await cloud.signInDevice();
+      if (existing) {
+        if (mounted.current) onDone?.();
+        return;
+      }
+      if (!mounted.current) return;
       await cloud.joinRoom(token);
       if (capturePendingCloudInvite() === token) rememberPending(null);
-      setPending(null);
-      setInviteInput("");
       invalidInvitation = false;
-      notify("Artık aynı dünyadasınız. Hoş geldin!", "success", "welcome");
-      onDone?.();
+      if (mounted.current) {
+        setPending(null);
+        setInviteDraft({ identity: identityRef.current, text: "" });
+        onDone?.();
+      }
+      notify(
+        "Hoş geldin Sevgi. Artık aynı dünyadasınız. 💗",
+        "success",
+        "welcome",
+      );
     });
   }
 
   function generateInvite() {
     void run(async () => {
-      if (!cloud.user) return;
+      if (!cloud.user || !cloud.room) return;
+      const owner = cloud.user.id;
       const token = await cloud.rotateInvite();
-      rememberCreated(cloud.config?.url ?? "", cloud.user.id, token);
-      setCreatedToken(token);
+      rememberCreated(project, owner, token);
+      if (mounted.current && identityRef.current === identity)
+        setCreatedDraft({ identity, token });
     });
+  }
+
+  function makeRecoveryKey() {
+    void run(async () => {
+      const owner = identity;
+      const key = await cloud.makeRecoveryKey();
+      if (mounted.current && identityRef.current === owner)
+        setRecoveryDraft({ identity: owner, text: key });
+    });
+  }
+
+  function recoverDevice() {
+    let key: string;
+    try {
+      key = tokenFromInput(recoveryInput);
+    } catch {
+      setLocalError("Sakladığın 64 karakterli giriş anahtarını yapıştır.");
+      return;
+    }
+    void run(async () => {
+      const existing = await cloud.signInDevice();
+      if (existing) {
+        if (mounted.current) onDone?.();
+        return;
+      }
+      if (!mounted.current) return;
+      await cloud.recoverDevice(key);
+      if (mounted.current) {
+        setRecoveryInputDraft({ identity: identityRef.current, text: "" });
+        onDone?.();
+      }
+      notify("Profilin bu telefonda açıldı. Hoş geldin!", "success", "welcome");
+    });
+  }
+
+  async function copyRecoveryKey() {
+    if (!recoveryKey || recoveryDraft.identity !== identity) return;
+    try {
+      await navigator.clipboard.writeText(recoveryKey);
+      if (mounted.current && identityRef.current === identity)
+        notify("Giriş anahtarın kopyalandı. Yalnızca kendin sakla.", "success");
+    } catch {
+      if (mounted.current && identityRef.current === identity)
+        notify("Anahtarı aşağıdaki alandan seçip kopyalayabilirsin.");
+    }
   }
 
   const inviteUrl =
@@ -302,12 +336,14 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
       ? `${window.location.origin}${window.location.pathname}#invite=${createdToken}`
       : "";
   async function copyInvite() {
-    if (!inviteUrl) return;
+    if (!inviteUrl || createdDraft.identity !== identity) return;
     try {
       await navigator.clipboard.writeText(inviteUrl);
-      notify("Davet bağlantısı kopyalandı.", "success");
+      if (mounted.current && identityRef.current === identity)
+        notify("Davet bağlantısı kopyalandı.", "success");
     } catch {
-      notify("Bağlantıyı aşağıdaki alandan seçip kopyalayabilirsin.");
+      if (mounted.current && identityRef.current === identity)
+        notify("Bağlantıyı aşağıdaki alandan seçip kopyalayabilirsin.");
     }
   }
 
@@ -322,20 +358,13 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
           ? {}
           : {
               padding:
-                "calc(24px + var(--safe-top)) 20px calc(28px + var(--safe-bottom))",
+                "calc(24px + var(--safe-top)) 22px calc(28px + var(--safe-bottom))",
             }),
       }}
     >
       {!embedded && (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 10,
-            marginBottom: 6,
-          }}
-        >
-          <BrandLogo size={44} />
+        <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+          <BrandLogo size={42} />
           <span
             style={{ fontSize: 25, fontWeight: 800, letterSpacing: "-1px" }}
           >
@@ -343,335 +372,392 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
           </span>
         </div>
       )}
-      <div>
-        <span className="eyebrow">SEN, BEN & AYNI DÜNYA</span>
-        <h1
-          style={{
-            margin: "7px 0 10px",
-            fontSize: embedded ? 23 : 31,
-            fontWeight: 800,
-            letterSpacing: "-1px",
-            lineHeight: 1.25,
-          }}
-        >
-          {cloud.room
-            ? "Artık aynı dünyadayız."
-            : cloud.user
-              ? "İkimiz için bir yer."
-              : "İyi ki buradasın."}
-        </h1>
-        <p
-          style={{
-            margin: 0,
-            fontSize: 13,
-            lineHeight: 1.8,
-            color: colors.textSecondary,
-          }}
-        >
-          {cloud.room
-            ? "Ortak planlarınız ve çevrimiçi durumunuz burada buluşuyor."
-            : "Kendi hesabınla gir; planlarınız, küçük notlarınız ve güzel anlarınız iki telefonda da birlikte olsun."}
-        </p>
-      </div>
-      {error && (
-        <Surface background={colors.dangerSoft} padding={15}>
-          <p
-            role="alert"
-            style={{
-              color: colors.danger,
-              fontSize: 13,
-              lineHeight: 1.7,
-              margin: 0,
-              overflowWrap: "anywhere",
-            }}
-          >
-            {error}
-          </p>
-        </Surface>
-      )}
-      {!cloud.configured ? (
+      {!cloud.room ? (
         <>
-          <Surface background={colors.primarySoft} padding={18}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <Icon name="heart" size={27} />
-              <strong style={{ fontSize: 14 }}>
-                Ortak alanımız hazırlanıyor.
-              </strong>
+          {!embedded && (
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "center",
+                margin: "12px 0 0",
+              }}
+            >
+              <CoupleArt size={240} />
             </div>
+          )}
+          <div style={{ textAlign: embedded ? "left" : "center" }}>
+            <span className="eyebrow" style={{ color: colors.primary }}>
+              ADİL & SEVGİ
+            </span>
+            <h1
+              style={{
+                margin: "7px 0 10px",
+                fontSize: embedded ? 24 : 34,
+                fontWeight: 800,
+                letterSpacing: "-1.2px",
+                lineHeight: 1.25,
+              }}
+            >
+              İyi ki biz.
+            </h1>
             <p
               style={{
+                margin: 0,
                 fontSize: 13,
                 lineHeight: 1.8,
                 color: colors.textSecondary,
-                marginBottom: 0,
               }}
             >
-              Yayın bağlantısı hazır olduğunda kendi hesabınızla buradan giriş
-              yapabileceksiniz.
+              Kendi adına dokun.
+              <br />
+              İkimizin küçük dünyasında buluşalım.
             </p>
-          </Surface>
-          <details className="settings-details">
-            <summary>Kurulum bilgileri</summary>
-            <div>
-              <Input
-                label="Proje adresi"
-                value={projectUrl}
-                onChange={setProjectUrl}
-                placeholder="https://…supabase.co"
-              />
-              <Input
-                label="Yayın anahtarı"
-                value={publishableKey}
-                onChange={setPublishableKey}
-                placeholder="sb_publishable_…"
-                helperText="Projenin herkese açık publishable anahtarı."
-              />
-              <Button
-                fullWidth
-                loading={disabled}
-                icon="check"
-                onClick={() =>
-                  void run(async () => {
-                    await cloud.saveConfig({ url: projectUrl, publishableKey });
-                  })
-                }
-              >
-                Ortak alanı hazırla
-              </Button>
-            </div>
-          </details>
-        </>
-      ) : !cloud.user ? (
-        <>
-          {pending && (
-            <Surface background={colors.mintSoft} padding={15}>
-              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                <Icon name="gift" size={24} />
-                <span style={{ fontSize: 13, fontWeight: 700 }}>
-                  Seni bekleyen bir davet var.
-                </span>
-              </div>
-              <p
-                style={{
-                  fontSize: 12,
-                  lineHeight: 1.7,
-                  color: colors.textSecondary,
-                  marginBottom: 0,
-                }}
-              >
-                Önce hesabınla giriş yap. Daveti kabul etmek sana kalmış.
-              </p>
-            </Surface>
-          )}
-          {confirmationEmail && (
-            <Surface background={colors.mintSoft} padding={17}>
-              <p
-                role="status"
-                style={{ fontSize: 13, lineHeight: 1.8, margin: 0 }}
-              >
-                <strong>E-postanı doğrulayalım.</strong>
-                <br />
-                <span style={{ overflowWrap: "anywhere" }}>
-                  {confirmationEmail}
-                </span>{" "}
-                adresindeki doğrulama bağlantısını aç, ardından buradan giriş
-                yap.
-              </p>
-            </Surface>
-          )}
-          <div style={{ display: "flex", gap: 8 }}>
-            <Pill
-              label="Giriş yap"
-              selected={mode === "signin"}
-              onClick={() => {
-                setMode("signin");
-                setLocalError(null);
-              }}
-            />
-            <Pill
-              label="Hesap oluştur"
-              selected={mode === "signup"}
-              onClick={() => {
-                setMode("signup");
-                setLocalError(null);
-              }}
-            />
           </div>
-          <form
-            onSubmit={submitAuth}
-            style={{ display: "flex", flexDirection: "column", gap: 15 }}
-          >
-            <AuthField
-              label="E-posta adresin"
-              type="email"
-              value={email}
-              onChange={setEmail}
-              signup={mode === "signup"}
-              disabled={disabled}
-            />
-            <AuthField
-              label="Şifren"
-              type="password"
-              value={password}
-              onChange={setPassword}
-              signup={mode === "signup"}
-              disabled={disabled}
-            />
-            {mode === "signup" && (
+          {error && (
+            <Surface background={colors.dangerSoft} padding={15}>
               <p
+                role="alert"
                 style={{
-                  margin: "-6px 0 0",
-                  fontSize: 12,
-                  color: colors.textSecondary,
-                }}
-              >
-                En az 8 karakterli bir şifre seç.
-              </p>
-            )}
-            <Button fullWidth type="submit" icon="heart" loading={disabled}>
-              {mode === "signin" ? "Dünyamıza giriş yap" : "Hesabımı oluştur"}
-            </Button>
-          </form>
-        </>
-      ) : !cloud.room ? (
-        <>
-          <Surface background={colors.mintSoft} padding={14}>
-            <p
-              style={{
-                fontSize: 12,
-                lineHeight: 1.7,
-                margin: 0,
-                overflowWrap: "anywhere",
-              }}
-            >
-              Giriş yaptın:{" "}
-              <strong>{cloud.user.email ?? "Hesabın hazır"}</strong>
-            </p>
-          </Surface>
-          <div style={{ display: "flex", gap: 8 }}>
-            <Pill
-              label="Yeni alan"
-              selected={roomMode === "create"}
-              onClick={() => setRoomMode("create")}
-            />
-            <Pill
-              label="Davetim var"
-              selected={roomMode === "join"}
-              onClick={() => setRoomMode("join")}
-            />
-          </div>
-          {roomMode === "create" ? (
-            <>
-              <p
-                style={{
+                  color: colors.danger,
                   fontSize: 13,
-                  lineHeight: 1.8,
-                  color: colors.textSecondary,
+                  lineHeight: 1.7,
                   margin: 0,
+                  overflowWrap: "anywhere",
                 }}
               >
-                İlk alanı biriniz oluştursun. Diğeriniz kendi hesabıyla davet
-                bağlantısına katılsın.
+                {error}
               </p>
+            </Surface>
+          )}
+          {cloud.configured ? (
+            <>
+              {pending && (
+                <Surface background={colors.mintSoft} padding={14}>
+                  <p
+                    style={{
+                      margin: 0,
+                      fontSize: 12,
+                      lineHeight: 1.7,
+                      textAlign: "center",
+                    }}
+                  >
+                    <strong>Davetin hazır, Sevgi.</strong>
+                    <br />
+                    Kendi adına dokunman yeterli.
+                  </p>
+                  {androidBrowser && (
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: 6,
+                        marginTop: 10,
+                      }}
+                    >
+                      <p
+                        style={{
+                          fontSize: 12,
+                          lineHeight: 1.7,
+                          margin: 0,
+                          color: colors.textSecondary,
+                          textAlign: "center",
+                        }}
+                      >
+                        ADSE’yi kurduysan uygulamada aç.
+                      </p>
+                      <a
+                        href={`adse://join?invite=${pending}`}
+                        style={{
+                          minHeight: 44,
+                          display: "flex",
+                          alignItems: "center",
+                          justifyContent: "center",
+                          padding: "10px 12px",
+                          borderRadius: 17,
+                          background: colors.primary,
+                          color: colors.white,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          textAlign: "center",
+                        }}
+                      >
+                        Android uygulamasında aç
+                      </a>
+                    </div>
+                  )}
+                </Surface>
+              )}
               <div
                 style={{
                   display: "grid",
-                  gridTemplateColumns: "1fr 1fr",
-                  gap: 10,
+                  gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)",
+                  gap: 12,
                 }}
               >
                 {(["adil", "sevgi"] as const).map((id) => (
                   <button
                     key={id}
                     type="button"
-                    aria-pressed={partner === id}
                     disabled={disabled}
-                    onClick={() => setPartner(id)}
+                    onClick={id === "adil" ? continueAsAdil : continueAsSevgi}
                     style={{
-                      minHeight: 64,
-                      borderRadius: 23,
+                      minWidth: 0,
+                      minHeight: 154,
+                      padding: "20px 9px",
+                      borderRadius: 31,
                       background:
-                        partner === id ? colors.primarySoft : colors.surface,
+                        id === "adil" ? colors.lavenderSoft : "#FBE3E8",
+                      display: "flex",
+                      flexDirection: "column",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 12,
+                      opacity: disabled ? 0.55 : 1,
                       color: colors.ink,
-                      fontSize: 14,
-                      fontWeight: 800,
-                      outline:
-                        partner === id
-                          ? `2px solid ${colors.primary}`
-                          : "2px solid transparent",
-                      outlineOffset: -2,
                     }}
                   >
-                    Ben {PARTNERS[id].name}
+                    <span
+                      className={`profile-avatar ${id}`}
+                      style={{ flexShrink: 0 }}
+                    >
+                      {PARTNERS[id].initial}
+                      <i />
+                    </span>
+                    <strong style={{ fontSize: 16 }}>
+                      {PARTNERS[id].name} benim
+                    </strong>
+                    <span
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: 4,
+                        fontSize: 10,
+                        color: colors.textSecondary,
+                      }}
+                    >
+                      Hadi başlayalım <Icon name="chevron-right" size={13} />
+                    </span>
                   </button>
                 ))}
               </div>
-              <Button
-                fullWidth
-                loading={disabled}
-                icon="heart"
-                onClick={createRoom}
-              >
-                İkimizin alanını oluştur
-              </Button>
+              {disabled && (
+                <p
+                  role="status"
+                  style={{
+                    margin: 0,
+                    fontSize: 12,
+                    color: colors.textSecondary,
+                    textAlign: "center",
+                  }}
+                >
+                  Dünyamız açılıyor…
+                </p>
+              )}
+              {showInvite && (
+                <Surface background={colors.mintSoft} padding={17}>
+                  <div
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 13,
+                    }}
+                  >
+                    <p
+                      style={{
+                        fontSize: 13,
+                        lineHeight: 1.8,
+                        color: colors.textSecondary,
+                        margin: 0,
+                      }}
+                    >
+                      Adil, kendi telefonundan{" "}
+                      <strong>Sevgi’yi davet et</strong> bölümündeki bağlantıyı
+                      sana göndersin. Bağlantıyı açabilir ya da buraya
+                      yapıştırabilirsin.
+                    </p>
+                    <Input
+                      label="Davet bağlantın"
+                      value={inviteInput}
+                      onChange={setInviteInput}
+                      placeholder="Adil’den gelen bağlantı"
+                    />
+                    <Button
+                      fullWidth
+                      loading={disabled}
+                      disabled={!inviteInput.trim()}
+                      icon="heart"
+                      onClick={continueAsSevgi}
+                    >
+                      Sevgi olarak devam et
+                    </Button>
+                  </div>
+                </Surface>
+              )}
+              <details className="settings-details">
+                <summary>Cihazımı değiştirdim</summary>
+                <div>
+                  <p
+                    style={{
+                      fontSize: 12,
+                      lineHeight: 1.8,
+                      color: colors.textSecondary,
+                      margin: 0,
+                    }}
+                  >
+                    Önceki telefonunda sakladığın giriş anahtarıyla aynı
+                    profiline geçebilirsin.
+                  </p>
+                  <Input
+                    label="Giriş anahtarın"
+                    variant="password"
+                    value={recoveryInput}
+                    onChange={(text) =>
+                      setRecoveryInputDraft({ identity, text })
+                    }
+                    placeholder="Sakladığın anahtarı yapıştır"
+                  />
+                  <Button
+                    fullWidth
+                    loading={disabled}
+                    disabled={!recoveryInput.trim()}
+                    icon="heart"
+                    onClick={recoverDevice}
+                  >
+                    Profilimi bu telefonda aç
+                  </Button>
+                </div>
+              </details>
             </>
           ) : (
             <>
-              <Input
-                label="Davet bağlantısı ya da kodu"
-                value={inviteInput}
-                onChange={setInviteInput}
-                placeholder="Sevgilinden gelen bağlantıyı yapıştır"
-              />
-              <p
-                style={{
-                  fontSize: 12,
-                  lineHeight: 1.8,
-                  color: colors.textSecondary,
-                  margin: 0,
-                }}
-              >
-                Bu daveti kabul ettiğinde kendi hesabınla ortak alana
-                katılacaksın.
-              </p>
-              <Button
-                fullWidth
-                loading={disabled}
-                disabled={!inviteInput.trim()}
-                icon="heart"
-                onClick={joinRoom}
-              >
-                Daveti kabul et ve katıl
-              </Button>
-              {pending && (
-                <button
-                  type="button"
-                  disabled={disabled}
-                  className="text-link"
-                  style={{ minHeight: 44, justifyContent: "center" }}
-                  onClick={() => {
-                    rememberPending(null);
-                    setPending(null);
-                    setInviteInput("");
-                    setRoomMode("create");
+              <Surface background={colors.primarySoft} padding={18}>
+                <p
+                  style={{
+                    margin: 0,
+                    fontSize: 13,
+                    lineHeight: 1.8,
+                    color: colors.textSecondary,
                   }}
                 >
-                  Bu davetten vazgeç
-                </button>
+                  Ortak alanımız hazırlanıyor. Birazdan iki telefonda da burada
+                  buluşacağız.
+                </p>
+              </Surface>
+              {embedded && (
+                <details className="settings-details">
+                  <summary>Kurulum bilgileri</summary>
+                  <div>
+                    <Input
+                      label="Proje adresi"
+                      value={projectUrl}
+                      onChange={setProjectUrl}
+                      placeholder="https://…supabase.co"
+                    />
+                    <Input
+                      label="Yayın anahtarı"
+                      value={publishableKey}
+                      onChange={setPublishableKey}
+                      placeholder="sb_publishable_…"
+                    />
+                    <Button
+                      fullWidth
+                      loading={disabled}
+                      icon="check"
+                      onClick={() =>
+                        void run(async () => {
+                          await cloud.saveConfig({
+                            url: projectUrl,
+                            publishableKey,
+                          });
+                        })
+                      }
+                    >
+                      Ortak alanı hazırla
+                    </Button>
+                  </div>
+                </details>
               )}
             </>
           )}
-          <Button
-            fullWidth
-            variant="ghost"
-            loading={disabled}
-            onClick={() => void run(cloud.signOut)}
-          >
-            Başka hesapla giriş yap
-          </Button>
+          {!embedded && (
+            <a
+              href="https://github.com/Makel196/adse/releases/latest/download/ADSE.apk"
+              style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 7,
+                minHeight: 44,
+                fontSize: 12,
+                color: colors.primary,
+                fontWeight: 700,
+                textAlign: "center",
+              }}
+            >
+              <Icon name="gift" size={18} />
+              Android uygulamasını indir
+            </a>
+          )}
+          {!embedded && androidBrowser && !pending && (
+            <a
+              href="adse://open"
+              style={{
+                minHeight: 44,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontSize: 12,
+                color: colors.textSecondary,
+                textAlign: "center",
+              }}
+            >
+              Kurulu ADSE uygulamasını aç
+            </a>
+          )}
         </>
       ) : (
         <>
+          <div>
+            <span className="eyebrow">İKİMİZİN YERİ</span>
+            <h2
+              style={{
+                margin: "7px 0 10px",
+                fontSize: 25,
+                fontWeight: 800,
+                letterSpacing: "-.7px",
+              }}
+            >
+              {cloud.room.members.length < 2
+                ? `${invitedName}’yi davet et`
+                : "Artık aynı dünyadayız."}
+            </h2>
+            <p
+              style={{
+                margin: 0,
+                fontSize: 13,
+                lineHeight: 1.8,
+                color: colors.textSecondary,
+              }}
+            >
+              Ortak planlarımız ve küçük anılarımız hep yanımızda.
+            </p>
+          </div>
+          {error && (
+            <Surface background={colors.dangerSoft} padding={15}>
+              <p
+                role="alert"
+                style={{
+                  color: colors.danger,
+                  fontSize: 13,
+                  lineHeight: 1.7,
+                  margin: 0,
+                  overflowWrap: "anywhere",
+                }}
+              >
+                {error}
+              </p>
+            </Surface>
+          )}
           <Surface background={colors.mintSoft} padding={18}>
             <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
               {(["adil", "sevgi"] as const).map((id) => {
@@ -734,18 +820,18 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
               })}
             </div>
           </Surface>
-          {cloud.room.members.length < 2 ? (
+          {cloud.room.members.length < 2 && (
             <>
               <p
                 style={{
+                  margin: 0,
                   fontSize: 13,
                   lineHeight: 1.8,
                   color: colors.textSecondary,
-                  margin: 0,
                 }}
               >
-                Davet bağlantını yalnızca sevgilinle paylaş. O da kendi
-                hesabıyla girip daveti kabul etsin.
+                {invitedName}, bu bağlantıyı kendi telefonunda açıp kendi adına
+                dokunsun.
               </p>
               {inviteUrl && (
                 <>
@@ -793,7 +879,9 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
                 icon="gift"
                 onClick={generateInvite}
               >
-                {inviteUrl ? "Yeni davet oluştur" : "Davet bağlantımı hazırla"}
+                {inviteUrl
+                  ? "Yeni davet oluştur"
+                  : "Davet bağlantısını hazırla"}
               </Button>
               {inviteUrl && (
                 <p
@@ -808,18 +896,84 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
                 </p>
               )}
             </>
-          ) : (
-            <p
-              style={{
-                fontSize: 13,
-                lineHeight: 1.8,
-                color: colors.textSecondary,
-                margin: 0,
-              }}
-            >
-              İkiniz de buradasınız. Güzel planlar biriktirmeye devam.
-            </p>
           )}
+          <details className="settings-details">
+            <summary>Telefon değiştirirken</summary>
+            <div>
+              <p
+                style={{
+                  fontSize: 12,
+                  lineHeight: 1.8,
+                  color: colors.textSecondary,
+                  margin: 0,
+                }}
+              >
+                Bu anahtarı yalnızca kendin sakla; yeni telefonda profilini
+                açar.
+              </p>
+              <Button
+                fullWidth
+                variant="secondary"
+                loading={disabled}
+                icon="gift"
+                onClick={makeRecoveryKey}
+              >
+                {recoveryKey
+                  ? "Yeni giriş anahtarı oluştur"
+                  : "Giriş anahtarımı oluştur"}
+              </Button>
+              {recoveryKey && (
+                <>
+                  <label
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: 8,
+                      fontSize: 12,
+                      color: colors.textSecondary,
+                    }}
+                  >
+                    Saklayacağın giriş anahtarı
+                    <input
+                      type="text"
+                      value={recoveryKey}
+                      readOnly
+                      onFocus={(event) => event.currentTarget.select()}
+                      style={{
+                        minWidth: 0,
+                        width: "100%",
+                        minHeight: 48,
+                        padding: "11px 12px",
+                        border: `1px solid ${colors.border}`,
+                        borderRadius: 18,
+                        fontSize: 16,
+                        color: colors.ink,
+                        background: colors.surface,
+                      }}
+                    />
+                  </label>
+                  <Button
+                    fullWidth
+                    icon="copy"
+                    onClick={() => void copyRecoveryKey()}
+                  >
+                    Giriş anahtarımı kopyala
+                  </Button>
+                  <p
+                    style={{
+                      fontSize: 11,
+                      lineHeight: 1.7,
+                      color: colors.textSecondary,
+                      margin: 0,
+                    }}
+                  >
+                    Yeni anahtar oluşturduğunda önceki geçersiz olur. Anahtarı
+                    kullandığında profilin yeni telefonuna taşınır.
+                  </p>
+                </>
+              )}
+            </div>
+          </details>
           {onDone && (
             <Button fullWidth icon="heart" onClick={onDone}>
               Dünyamıza dön
@@ -833,14 +987,6 @@ function CloudAccessView({ embedded = false, onDone }: CloudAccessProps) {
             onClick={() => void run(cloud.refresh)}
           >
             Bağlantıyı yenile
-          </Button>
-          <Button
-            fullWidth
-            variant="link"
-            loading={disabled}
-            onClick={() => void run(cloud.signOut)}
-          >
-            Hesabımdan çıkış yap
           </Button>
         </>
       )}

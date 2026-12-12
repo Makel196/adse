@@ -148,7 +148,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         buildId: meta.buildId,
         builtAt: meta.builtAt,
         notes:
-          "Ortak alan, karşılıklı çevrimiçi durumu ve yumuşak ses temaları.",
+          "İsmini seçerek giriş, özel davetle eşleşme ve Android kurulumu.",
       },
       null,
       2,

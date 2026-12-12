@@ -23,7 +23,8 @@ export function useAppUpdates() {
 
   const isStandalone =
     typeof window !== "undefined" &&
-    (window.matchMedia?.("(display-mode: standalone)").matches ||
+    (/ADSEAndroid\//.test(window.navigator.userAgent) ||
+      window.matchMedia?.("(display-mode: standalone)").matches ||
       (window.navigator as Navigator & { standalone?: boolean }).standalone === true);
 
   const isIos =

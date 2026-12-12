@@ -1,35 +1,54 @@
 # ADSE'yi yayınlama, telefona kurma ve güncelleme
 
-Uygulama telefona eklenebilen bir PWA'dır. Domain satın almak gerekmez. Telefonlara kurulacak adres, GitHub Pages'in HTTPS yayın adresidir; bilgisayarın `127.0.0.1` önizleme adresi değildir.
+Uygulama Android APK olarak kurulabilir; tarayıcıda PWA olarak da çalışır. Domain satın almak gerekmez. Android paketi GitHub Pages'teki HTTPS uygulamasını açar; bilgisayarın `127.0.0.1` önizleme adresine bağlanmaz.
 
 ## Hazırlanan bağlantılar
 
 - GitHub deposu: [Makel196/adse](https://github.com/Makel196/adse). Yerel `origin` bu depoya bağlıdır; depo herkese açıktır.
-- Pages kaynağı GitHub Actions olarak seçilmiş ve yayın değişkenleri eklenmiştir. Canlı Pages dağıtımı henüz doğrulanmamıştır.
-- Hedef telefon adresi: [https://makel196.github.io/adse/](https://makel196.github.io/adse/).
+- Actions işi, GitHub hesabındaki faturalama kilidi nedeniyle başlayamadı. Hazır dosyalar `codex/pages` dalına gönderildi ve Pages kaynağı **Deploy from a branch → codex/pages → / (root)** olarak kaydedildi. Canlı yayın HTTPS üzerinden doğrulanmıştır: **[ADSE’yi aç](https://makel196.github.io/adse/)**.
+- Telefon uygulamasının adresi: [https://makel196.github.io/adse/](https://makel196.github.io/adse/).
 - Supabase ADSE proje adresi: [https://kyohigqvchetmnijjpuh.supabase.co](https://kyohigqvchetmnijjpuh.supabase.co). Bu bir uygulama giriş sayfası değildir.
 
 Supabase organizasyonunun adının Kestrim olması, uygulamaların aynı veritabanını kullandığı anlamına gelmez. ADSE için ayrı proje oluşturulmuş, oda şeması ve cihaz bazlı çevrimiçi migration'ı bu projeye uygulanmıştır. Kestrim uygulamasının projesi değiştirilmez.
 
 ## Hesap açma ayarı
 
-Kullanıcının açık tercihiyle **Confirm email kapatılmış ve kaydedilmiştir**. E-posta/şifre girişi açık, anonim giriş kapalıdır. Sen ve Sevgi kendi e-posta adresiniz ve şifrenizle kayıt olup doğrudan giriş yapabilirsiniz; doğrulama e-postası veya özel SMTP kurulumu bu kayıt akışı için gerekmez.
+Kullanıcının açık tercihiyle **Allow anonymous sign-ins açılmış ve API üzerinden doğrulanmıştır**. Uygulama e-posta veya şifre istemez. Profil seçimi sırasında Supabase cihaza özel kimlik üretir; veriler yine oda üyeliğiyle korunur. E-posta doğrulaması önceki açık onayla kapalıdır; yeni akış e-posta sağlayıcısını kullanmaz.
 
-Ortak alan özel davetle iki kişiyle sınırlıdır. İlk kişi oluştururken profilini seçer; daveti kabul eden kişinin diğer profili sunucu tarafından atanır. Şifreler repository'ye veya proje dosyalarına eklenmez.
+Ortak alan özel davetle iki kişiyle sınırlıdır. Adil **Adil benim** diyerek oluşturur; Sevgi daveti açıp **Sevgi benim** der. Diğer profil sunucu tarafından atanır. Her iki telefon aynı ortak kayıtları görür ve kendi profilinde kalır. Gizli oturum ve giriş anahtarları repository'ye eklenmez.
 
 Authentication → URL Configuration içinde Site URL ve izinli Redirect URL, **https://makel196.github.io/adse/** olarak kaydedilmiştir. Yerel deneme adresleri gerekiyorsa ayrıca izinli olmalıdır. Bu sürümde parola sıfırlama arayüzü yoktur; e-posta ile sıfırlama daha sonra eklenirse uygun SMTP kurulumu da gerekir. [Supabase SMTP açıklaması](https://supabase.com/docs/guides/auth/auth-smtp).
 
-## Yayının tamamlanması
+İlk doğrulanan Pages dağıtımı `built` durumundadır: commit `e719f68e0c72bf56a38e0700f642341295ca0a0e`. [Canlı sürüm kaydı](https://makel196.github.io/adse/version.json) HTTP 200 ile `1.3.0`, build `1.3.0-20261212115040640` döndürmüştür.
 
-1. `main` dalına değişiklikleri gönderin. Alternatif olarak [Actions](https://github.com/Makel196/adse/actions) altında **ADSE yayinla → Run workflow** seçin.
-2. İş akışı paket kurulumu, tür kontrolü, birim testleri, yayın yapılandırma testleri ve derlemeyi çalıştırır. Ardından Pages dağıtımı yapılır.
-3. Actions sayfasında dağıtım adımının başarılı olduğunu ve **Settings → Pages** altında adresin hazır olduğunu kontrol edin. Git gönderimi tek başına yayın tamamlandı anlamına gelmez.
-4. HTTPS adresini iki telefonda açın. Önce biriniz hesap oluşturup giriş yapsın ve ortak alanı oluştursun. **Ayarlar → Ortak alanımız** içinden daveti paylaşsın. Diğeriniz kendi hesabıyla daveti kabul etsin.
+## Doğrudan yayın
 
-Davet tek kullanımlıktır, 7 gün geçerlidir ve diğer profili sunucu atar. Uygulama GitHub erişim anahtarı istemez. Ortak listeler, birikim ve notlar oda üyeliğiyle korunur; anonim istekler bu tablolara erişemez.
+Varsayılan yol, uygulamayı bilgisayarda derleyip yalnızca hazır dosyaları `codex/pages` dalına göndermektir. Böylece yayın için kullanıcı Actions iş akışı başlatılmaz. İş akışının `main` push tetikleyicisi kaldırılmıştır; isteğe bağlı manuel workflow saklanır.
+
+1. `ADSE-Guncelle-Yayinla.cmd` dosyasını açın. Tür kontrolü, testler ve üretim derlemesi yerelde çalışır; public Supabase bağlantısı eksikse işlem durur.
+2. Kaynak kod normal commit/push ile `main` dalına gönderilir. Sonra `frontend/dist` içindeki izinli statik dosyalar, `.nojekyll` dosyasıyla birlikte `codex/pages` dalına gönderilir. Çalışma dalı, çalışma dosyaları ve index bu statik adımda değiştirilmez; yayın geçmişi korunur ve zorla push yapılmaz.
+3. **Settings → Pages** içinde kaynak **Deploy from a branch**, dal **codex/pages**, klasör **/ (root)** olmalıdır. Git gönderimi başarılı olsa da dağıtım tamamlanana kadar site eski sürümde kalabilir. HTTPS adresinden yeni sürümü kontrol edin.
+4. İki telefona da APK’yi kurun. Adil **Adil benim** ile başlasın; ana ekrandaki **Sevgi’yi davet et** üzerinden bağlantıyı kopyalasın. Sevgi bağlantıyı açsın, tarayıcıdaysa **Android uygulamasında aç** desin ve **Sevgi benim** düğmesine dokunsun. Davet APK içindeki alana yapıştırılarak da kullanılabilir.
+
+Yalnızca hazır yayını doğrulamak için (ağ/ref/index/push değiştirmez; yerel Git nesneleri oluşturur):
+
+```powershell
+node frontend/scripts/publish-pages.mjs --dry-run
+```
+
+Hazır derlemeyi açıkça göndermek için:
+
+```powershell
+node frontend/scripts/publish-pages.mjs
+```
+
+Bu komut yalnızca `github.com/Makel196/adse` origin deposuna ve sabit `codex/pages` dalına gönderir. Derleme sürümü ile HTML/bundle uyumu kontrol edilir; `.env`, kaynak dosyalar ve source map'ler statik yayına alınmaz.
+
+Davet tek kullanımlıktır, 7 gün geçerlidir ve diğer profili sunucu atar. Uygulama GitHub erişim anahtarı istemez. Ortak listeler, birikim ve notlar oda üyeliğiyle korunur; oturumsuz istekler ve oda dışındaki cihaz kimlikleri bu verilere erişemez.
 
 ## Telefona ekleme
 
+- **Android APK:** [ADSE.apk indir](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk). İndirilen dosyayı açın. Android bu kaynaktan kuruluma izin isterse, kurulum için ilgili tarayıcıya izin vermeniz gerekir. Paket aynı imzayla güncellendiğinde mevcut cihaz oturumu korunur.
 - **Android:** HTTPS adresini Chrome'da açın; menüden **Yükle / Ana ekrana ekle** seçin.
 - **iPhone:** HTTPS adresini Safari'de açın; **Paylaş → Ana Ekrana Ekle** seçin ve varsa **Web Uygulaması Olarak Aç** açık kalsın.
 
@@ -37,11 +56,11 @@ Karşılıklı çevrimiçi/son görülme uygulamadaki etkinliği gösterir. Ani 
 
 ## Sonraki güncellemeler
 
-[ADSE-Guncelle-Yayinla.cmd](../ADSE-Guncelle-Yayinla.cmd) dosyasını çift tıklayın. `main` ve GitHub `origin` kontrol edilir; testler ve derleme çalışır. Dosya listesi ve değişiklik özeti görünür. Kısa açıklama yazabilir veya boş bırakabilirsiniz. Başarılı commit ardından normal push yapılır. Hata varsa işlem durur; zorla push yapılmaz. Yeni dosya değişikliği yoksa mevcut `main` gönderilir.
+[ADSE-Guncelle-Yayinla.cmd](../ADSE-Guncelle-Yayinla.cmd) dosyasını çift tıklayın. `main` ve GitHub `origin` kontrol edilir; testler ve derleme çalışır. Dosya listesi ve değişiklik özeti görünür. Kısa açıklama yazabilir veya boş bırakabilirsiniz. Başarılı commit ardından kaynak `main`, hazır uygulama `codex/pages` dalına gönderilir. Hata varsa işlem durur; zorla push yapılmaz. Yeni kaynak değişikliği yoksa mevcut `main` gönderilir; statik dalda da aynı içerik varsa yeni yayın commit'i yapılmaz.
 
 Telefon uygulaması açılışta, öne gelince ve açıkken üç dakikada bir sürüm denetler. Yeni sürüm bildirimi geldiğinde **Güncelle** seçilir. Aynı yayın adresi ve hesap kullanıldığı sürece yeniden kurulum gerekmez. Güncelleme yerel kayıtları silmez ve yalnızca ADSE önbelleğini temizler; Kestrim veya diğer uygulamaların cache'lerine dokunmaz.
 
-Cihaz veya adres değiştirmeden önce **Ayarlar → Yedekle & taşı** ile yedek alın. Yedekler kişisel veri içerir. Aynı kaydın aynı anda düzenlenmesi zaman damgasıyla çözülür; ortak belge sürüm kontrolü bu alanları ayrı ayrı birleştirme garantisi vermez.
+Cihaz değiştirmeden veya uygulama verilerini silmeden önce **Ayarlar → Birlikte kullanalım → Telefon değiştirirken** içinden giriş anahtarınızı oluşturup yalnızca kendiniz saklayın. Yeni telefonda **Cihazımı değiştirdim** alanına yapıştırın. Anahtar tek kullanımlıktır; aynı profil yeni telefona taşınır, eski kimliğin oda erişimi kaldırılır. **Yedekle & taşı** kişisel veri yedeğidir, oturum anahtarı yerine geçmez. Aynı kaydın aynı anda düzenlenmesi zaman damgasıyla çözülür; ortak belge sürüm kontrolü bu alanları ayrı ayrı birleştirme garantisi vermez.
 
 ## Yayın yapılandırması
 
@@ -52,12 +71,14 @@ GitHub **Settings → Secrets and variables → Actions → Variables** altında
 | `ADSE_SUPABASE_URL`             | ADSE projesinin HTTPS adresi         |
 | `ADSE_SUPABASE_PUBLISHABLE_KEY` | Projenin `sb_publishable_…` anahtarı |
 
-Anahtarın gerçek değeri bu kılavuza yazılmaz. Gizli/`service_role` anahtarı veya veritabanı parolası tarayıcıya konmaz. Yayın bu iki ayar eksikse durur. Yerelde `frontend/.env.example` dosyasını `.env.local` olarak kopyalayıp aynı iki public değeri doldurabilirsiniz; ortam değişkenleri dosyadan önceliklidir. Sunucu yapılandırması değişince önizlemeyi yeniden başlatın.
+Anahtarın gerçek değeri bu kılavuza yazılmaz. Gizli/`service_role` anahtarı veya veritabanı parolası tarayıcıya konmaz. Manuel Actions iş akışı bu iki repository variable'ı kullanır. Günlük doğrudan yayın yereldeki public yapılandırmayı kullanır ve bu iki değer eksikse durur. Yerelde `frontend/.env.example` dosyasını `.env.local` olarak kopyalayıp aynı iki public değeri doldurabilirsiniz; ortam değişkenleri dosyadan önceliklidir. Sunucu yapılandırması değişince önizlemeyi yeniden başlatın.
 
 Yalnızca yerel doğrulama; commit, index veya push yapmaz:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Publish-ADSE.ps1 -ValidateOnly
 ```
+
+GitHub hesabındaki Actions kilidi çözüldükten sonra isteğe bağlı workflow kullanılabilir: Pages kaynağını **GitHub Actions** seçip **Actions → ADSE yayinla → Run workflow** çalıştırın. `Publish-ADSE.ps1 -Actions` yalnızca bu manuel yolu seçer ve kaynağı gönderir; workflow'u otomatik başlatmaz. Normal çift tıklama yolu doğrudan yayın dalını kullanır.
 
 Kaynaklar: [GitHub Pages workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages), [Supabase anahtar türleri](https://supabase.com/docs/guides/getting-started/api-keys), [Android kurulum](https://support.google.com/chrome/answer/9658361?hl=tr&co=GENIE.Platform%3DAndroid), [iPhone kurulum](https://support.apple.com/guide/iphone/bookmark-a-website-iph42ab2f3a7/ios).

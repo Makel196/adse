@@ -1,8 +1,7 @@
 name: ADSE yayinla
 
+# Optional manual workflow. Daily releases use the prebuilt codex/pages branch.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

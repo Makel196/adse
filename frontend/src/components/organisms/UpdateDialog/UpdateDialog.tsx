@@ -111,6 +111,14 @@ export function UpdateDialog() {
 
       <Surface radius={radii.card} padding={16}>
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <a
+            href="https://github.com/Makel196/adse/releases/latest/download/ADSE.apk"
+            target="_blank"
+            rel="noopener noreferrer"
+            style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 48, padding: "12px 16px", borderRadius: 22, background: colors.primary, color: "white", textDecoration: "none", fontSize: 14, fontWeight: 800 }}
+          >
+            Android kurulum dosyasını indir
+          </a>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <Squircle
               radius={radii.sm}

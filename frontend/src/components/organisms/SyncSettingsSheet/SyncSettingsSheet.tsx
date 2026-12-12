@@ -155,7 +155,13 @@ export function SyncSettingsSheet() {
             <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
               <Icon name="heart" size={25} />
               <span style={{ flex: 1, minWidth: 0 }}>
-                <strong style={{ fontSize: 14 }}>Ortak alanımız</strong>
+                <strong style={{ fontSize: 14 }}>
+                  {cloud.room && cloud.room.members.length < 2
+                    ? cloud.room.partner === "adil"
+                      ? "Sevgi’yi davet et"
+                      : "Adil’i davet et"
+                    : "Ortak alanımız"}
+                </strong>
                 <span
                   style={{
                     display: "block",
@@ -168,7 +174,7 @@ export function SyncSettingsSheet() {
                   {cloud.room
                     ? "İki kalp, aynı planlar."
                     : cloud.user
-                      ? "İkiniz için bir alan açın."
+                      ? "İkimizin dünyasında buluşalım."
                       : "İki telefondan birlikte kullan."}
                 </span>
               </span>
@@ -258,7 +264,7 @@ export function SyncSettingsSheet() {
           role="status"
           style={{ fontSize: 13, lineHeight: 1.8, color: colors.textSecondary }}
         >
-          Yedeğini açmak için kendi hesabınla ortak alanına giriş yap.
+          Yedeğini açmak için kendi profilinle ortak alanına geç.
         </p>
       )}
     </BottomSheet>

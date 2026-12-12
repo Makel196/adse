@@ -14,12 +14,15 @@ import {
   getCloudUser,
   subscribeCloudAuth,
   signInCloud,
+  signInDeviceCloud,
   signUpCloud,
   signOutCloud,
   getMyRoom,
   createCloudRoom,
   joinCloudRoom,
   rotateCloudInvite,
+  makeRecoveryKeyCloud,
+  recoverDeviceCloud,
   subscribeRoomPresence,
   type CloudConfig,
   type CloudRoom,
@@ -27,7 +30,11 @@ import {
   type CloudPresence,
 } from "@/services/cloudService";
 import { playSound } from "@/services/soundService";
-import { createCloudEpoch } from "@/utils/cloudEpoch";
+import {
+  createCloudEpoch,
+  matchesCloudAuth,
+  type CloudAuthKind,
+} from "@/utils/cloudEpoch";
 
 declare const __ADSE_SUPABASE_URL__: string;
 declare const __ADSE_SUPABASE_PUBLISHABLE_KEY__: string;
@@ -50,12 +57,15 @@ interface CloudAccount {
   remoteChange: number;
   saveConfig: (config: CloudConfig) => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
+  signInDevice: () => Promise<CloudRoom | null>;
   signUp: (email: string, password: string) => Promise<boolean>;
   signOut: () => Promise<void>;
   refresh: () => Promise<void>;
   createRoom: (partner: PartnerId, state: CoupleAppState) => Promise<string>;
   joinRoom: (inviteToken: string) => Promise<void>;
   rotateInvite: () => Promise<string>;
+  makeRecoveryKey: () => Promise<string>;
+  recoverDevice: (key: string) => Promise<void>;
 }
 const CloudContext = createContext<CloudAccount | null>(null);
 function initialConfig(): CloudConfig | null {
@@ -86,7 +96,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
   const operations = useRef(0);
   const accountEpoch = useRef(createCloudEpoch());
   const pendingAuth = useRef<{
-    kind: "signin" | "signup" | "signout";
+    kind: CloudAuthKind;
     email?: string;
   } | null>(null);
   const roomRef = useRef(room);
@@ -97,12 +107,13 @@ export function CloudProvider({ children }: { children: ReactNode }) {
   configRef.current = config;
   const acceptUser = useCallback((nextUser: CloudUser | null) => {
     if (accountEpoch.current.observe(nextUser?.id ?? null)) {
-      const expected =
-        pendingAuth.current?.kind === "signout"
-          ? nextUser === null
-          : !!nextUser &&
-            !!pendingAuth.current?.email &&
-            nextUser.email?.toLowerCase() === pendingAuth.current.email;
+      const expected = pendingAuth.current
+        ? matchesCloudAuth(
+            pendingAuth.current.kind,
+            nextUser,
+            pendingAuth.current.email,
+          )
+        : false;
       if (!expected) operations.current += 1;
       roomRef.current = null;
       setRoom(null);
@@ -204,6 +215,33 @@ export function CloudProvider({ children }: { children: ReactNode }) {
   }, []);
   const staleAction = () =>
     new Error("Hesap veya bağlantı değişti. Ortak alanı yeniden aç.");
+  const signInDevice = useCallback(async (): Promise<CloudRoom | null> => {
+    const action = ++operations.current;
+    generation.current += 1;
+    const expectedConfig = configRef.current;
+    pendingAuth.current = { kind: "device" };
+    const current = () =>
+      action === operations.current && expectedConfig === configRef.current;
+    setLoading(true);
+    setError(null);
+    try {
+      await signInDeviceCloud();
+      if (!current()) throw staleAction();
+      await refresh();
+      if (!current()) throw staleAction();
+      return roomRef.current;
+    } catch (cause) {
+      const message =
+        cause instanceof Error ? cause.message : "Cihaz bağlanamadı.";
+      if (current()) setError(message);
+      throw new Error(message);
+    } finally {
+      if (current()) {
+        pendingAuth.current = null;
+        setLoading(false);
+      }
+    }
+  }, [refresh]);
   const signIn = useCallback(
     async (email: string, password: string) => {
       const action = ++operations.current;
@@ -376,6 +414,60 @@ export function CloudProvider({ children }: { children: ReactNode }) {
       if (current()) setLoading(false);
     }
   }, []);
+  const makeRecoveryKey = useCallback(async () => {
+    const action = ++operations.current;
+    generation.current += 1;
+    const owner = accountEpoch.current.capture();
+    const expectedConfig = configRef.current;
+    const current = () =>
+      action === operations.current &&
+      expectedConfig === configRef.current &&
+      accountEpoch.current.current(owner);
+    setLoading(true);
+    setError(null);
+    try {
+      const key = await makeRecoveryKeyCloud();
+      if (!current()) throw staleAction();
+      return key;
+    } catch (cause) {
+      const message =
+        cause instanceof Error
+          ? cause.message
+          : "Giriş anahtarı oluşturulamadı.";
+      if (current()) setError(message);
+      throw new Error(message);
+    } finally {
+      if (current()) setLoading(false);
+    }
+  }, []);
+  const recoverDevice = useCallback(async (key: string) => {
+    const action = ++operations.current;
+    generation.current += 1;
+    const owner = accountEpoch.current.capture();
+    const expectedConfig = configRef.current;
+    const current = () =>
+      action === operations.current &&
+      expectedConfig === configRef.current &&
+      accountEpoch.current.current(owner);
+    setLoading(true);
+    setError(null);
+    try {
+      const next = await recoverDeviceCloud(key);
+      if (!current()) throw staleAction();
+      generation.current += 1;
+      roomRef.current = next;
+      setRoom(next);
+    } catch (cause) {
+      const message =
+        cause instanceof Error
+          ? cause.message
+          : "Bu cihaz ortak alanına bağlanamadı.";
+      if (current()) setError(message);
+      throw new Error(message);
+    } finally {
+      if (current()) setLoading(false);
+    }
+  }, []);
   return (
     <CloudContext.Provider
       value={{
@@ -389,12 +481,15 @@ export function CloudProvider({ children }: { children: ReactNode }) {
         remoteChange,
         saveConfig,
         signIn,
+        signInDevice,
         signUp,
         signOut,
         refresh,
         createRoom,
         joinRoom,
         rotateInvite,
+        makeRecoveryKey,
+        recoverDevice,
       }}
     >
       {children}

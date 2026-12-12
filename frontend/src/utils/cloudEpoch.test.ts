@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createCloudEpoch, newPresenceInstanceId } from "./cloudEpoch";
+import {
+  createCloudEpoch,
+  newPresenceInstanceId,
+  matchesCloudAuth,
+} from "./cloudEpoch";
 
 describe("cloud async ownership", () => {
   it("eski hesabin geciken oda cevabini yeni hesabin onbellegine uygulamaz", async () => {
@@ -31,6 +35,28 @@ describe("cloud async ownership", () => {
     const next = epoch.capture();
     epoch.observe(null);
     assert.equal(epoch.current(next), false);
+  });
+  it("sifresiz cihaz girisi e-posta aramadan anonim kimligi kabul eder, baska giris turunu kabul etmez", () => {
+    const device = { id: "device-user", email: null, isAnonymous: true };
+    assert.equal(matchesCloudAuth("device", device), true);
+    assert.equal(
+      matchesCloudAuth("device", {
+        id: "mail-user",
+        email: "adil@example.com",
+        isAnonymous: false,
+      }),
+      false,
+    );
+    assert.equal(matchesCloudAuth("device", null), false);
+    assert.equal(
+      matchesCloudAuth(
+        "signin",
+        { id: "mail-user", email: "ADIL@example.com" },
+        "adil@example.com",
+      ),
+      true,
+    );
+    assert.equal(matchesCloudAuth("signout", null), true);
   });
   it("her canli abonelik ayri bir sekme cihaz kimligi alir", () => {
     const first = newPresenceInstanceId();

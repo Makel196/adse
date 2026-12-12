@@ -8,10 +8,13 @@ import { parseAppStateBackup } from "@/utils/validateBackup";
 import {
   createCloudEpoch,
   newPresenceInstanceId,
+  matchesCloudAuth,
+  type CloudAuthKind,
   type CloudEpochTicket,
 } from "@/utils/cloudEpoch";
 import {
   normalizeInviteToken,
+  normalizeDeviceRecoveryKey,
   parseCloudRoom,
   roomPresence,
   syncWithRevision,
@@ -42,7 +45,7 @@ let internalAuthCleanup: (() => void) | null = null;
 let authActionId = 0;
 let activeAuth: {
   id: number;
-  kind: "signin" | "signup" | "signout";
+  kind: CloudAuthKind;
   email?: string;
 } | null = null;
 let defaultPresenceInstance: string | null = null;
@@ -75,7 +78,7 @@ async function cloudRequest(): Promise<CloudRequest> {
   if (owner.userId !== user.id) throw staleRequest();
   return { client: requestClient, owner };
 }
-function beginAuth(kind: "signin" | "signup" | "signout", email?: string) {
+function beginAuth(kind: CloudAuthKind, email?: string) {
   const requestClient = requireClient();
   const id = ++authActionId;
   activeAuth = { id, kind, email: email?.trim().toLowerCase() };
@@ -190,11 +193,11 @@ function requireClient(): SupabaseClient {
       if (client !== created) return;
       const nextId = session?.user.id ?? null;
       if (activeAuth && (event === "SIGNED_IN" || event === "SIGNED_OUT")) {
-        const expected =
-          activeAuth.kind === "signout"
-            ? nextId === null
-            : !!nextId &&
-              session?.user.email?.toLowerCase() === activeAuth.email;
+        const expected = matchesCloudAuth(
+          activeAuth.kind,
+          userInfo(session?.user ?? null),
+          activeAuth.email,
+        );
         if (!expected) {
           authActionId += 1;
           activeAuth = null;
@@ -210,12 +213,30 @@ function requireClient(): SupabaseClient {
   return client;
 }
 function userInfo(user: User | null): CloudUser | null {
-  return user ? { id: user.id, email: user.email ?? null } : null;
+  return user
+    ? {
+        id: user.id,
+        email: user.email ?? null,
+        isAnonymous: user.is_anonymous === true,
+      }
+    : null;
 }
 function cloudError(
   error: { message?: string; code?: string } | null | undefined,
 ): Error {
   const code = error?.code;
+  if (code === "anonymous_provider_disabled")
+    return new Error(
+      "Şifresiz cihaz bağlantısı henüz etkin değil. Birazdan yeniden dene.",
+    );
+  if (code === "captcha_failed")
+    return new Error(
+      "Cihaz bağlantısı doğrulanamadı. Biraz bekleyip yeniden dene.",
+    );
+  if (code === "session_not_found" || code === "refresh_token_not_found")
+    return new Error(
+      "Bu cihazın oturumu bulunamadı. Mevcut uygulama verilerini silmeden bağlantını kontrol edelim.",
+    );
   if (code === "invalid_credentials")
     return new Error("E-posta veya şifre eşleşmedi.");
   if (code === "email_not_confirmed")
@@ -283,6 +304,29 @@ export function subscribeCloudAuth(
     data.subscription.unsubscribe();
   };
 }
+/** Reuse this device's authenticated identity; create a new anonymous identity only when absent. */
+export async function signInDeviceCloud(): Promise<CloudUser> {
+  const requestClient = requireClient();
+  const previousAction = authActionId;
+  const existing = await getCloudUser();
+  if (client !== requestClient || previousAction !== authActionId)
+    throw staleRequest();
+  if (existing) return existing;
+  const action = beginAuth("device");
+  try {
+    const { data, error } = await action.client.auth.signInAnonymously();
+    assertAuth(action);
+    if (error) throw cloudError(error);
+    const user = userInfo(data.user);
+    if (!data.session || !user || !user.isAnonymous)
+      throw new Error("Cihazın ortak alanınıza bağlanamadı. Yeniden dene.");
+    if (identityEpoch.observe(user.id)) clearRoomCache();
+    return user;
+  } finally {
+    if (activeAuth?.id === action.id) activeAuth = null;
+  }
+}
+
 export async function signInCloud(
   email: string,
   password: string,
@@ -383,6 +427,26 @@ export async function joinCloudRoom(inviteToken: string): Promise<CloudRoom> {
   if (error) throw cloudError(error);
   return cacheRoom(request, parseCloudRoom(data))!;
 }
+export async function makeRecoveryKeyCloud(): Promise<string> {
+  const request = await cloudRequest();
+  const { data, error } = await request.client.rpc("adse_make_recovery_key");
+  assertRequest(request);
+  if (error) throw cloudError(error);
+  return normalizeDeviceRecoveryKey(data as string);
+}
+export async function recoverDeviceCloud(
+  recoveryKey: string,
+): Promise<CloudRoom> {
+  const key = normalizeDeviceRecoveryKey(recoveryKey);
+  const request = await cloudRequest();
+  const { data, error } = await request.client.rpc("adse_recover_device", {
+    p_recovery_token: key,
+  });
+  assertRequest(request);
+  if (error) throw cloudError(error);
+  return cacheRoom(request, parseCloudRoom(data))!;
+}
+
 export async function syncCloudState(
   state: CoupleAppState,
   getCurrent: () => CoupleAppState = () => state,

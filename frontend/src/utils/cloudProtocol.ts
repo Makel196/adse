@@ -4,6 +4,7 @@ import { mergeAppState } from "./mergeState";
 export interface CloudUser {
   id: string;
   email: string | null;
+  isAnonymous?: boolean;
 }
 export interface CloudMember {
   userId: string;
@@ -160,4 +161,11 @@ export function parseCloudRoom(value: unknown): CloudRoom {
   if (!roles.has(String(value.partner)))
     throw new Error("Bu hesabın ortak alan üyeliği bulunamadı.");
   return value as unknown as CloudRoom;
+}
+
+export function normalizeDeviceRecoveryKey(value: string): string {
+  const key = value.trim().toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(key))
+    throw new Error("Giriş anahtarı geçerli değil.");
+  return key;
 }

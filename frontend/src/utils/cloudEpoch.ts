@@ -35,3 +35,18 @@ export function newPresenceInstanceId(): string {
     .join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
+
+export type CloudAuthKind = "signin" | "signup" | "signout" | "device";
+export function matchesCloudAuth(
+  kind: CloudAuthKind,
+  user: { id: string; email: string | null; isAnonymous?: boolean } | null,
+  expectedEmail?: string,
+): boolean {
+  if (kind === "signout") return user === null;
+  if (kind === "device") return !!user?.id && user.isAnonymous === true;
+  return (
+    !!user?.id &&
+    !!expectedEmail &&
+    user.email?.toLowerCase() === expectedEmail.toLowerCase()
+  );
+}
