@@ -63,3 +63,5 @@ Son yayın kontrolünde 57 birim testi, 7 yayın/Git testi, tür kontrolü ve ü
 Ortak BottomSheet kapatma düğmesi 52 × 52 px, SVG alanı 28 × 28 px oldu. Önceki küçük X ve iç daire yerine daha büyük, yuvarlatılmış dolu X kullanılır. Başlık dar ekranda sarılır; diğer ikon düğmelerinin boyutları değişmez.
 
 Gerçek bileşenle izole yerel tarayıcı kontrolünde 320 ve 390 px ekranlarda düğme 52 × 52, ikon 28 × 28 ölçüldü. Uzun başlık düğmeyle çakışmadı, yatay taşma görülmedi; tıklayarak kapatma, yeniden açma ve Escape ile kapatma çalıştı. Bu kontrol gerçek hesap veya oda oluşturmadı. Android paketi değişmedi; mevcut uygulama web güncellemesini alır.
+
+Son yayın: kaynak commit `9de2d65`, sürüm `1.4.2`, build `1.4.2-20261212124559508`. Tür kontrolü, 57 birim ve 7 yayın/Git testi başarılıdır. Canlı sürüm kaydı, index, JS ve CSS HTTP 200 döndürdü; içerikleri yerel derlemeyle eşleşti.
