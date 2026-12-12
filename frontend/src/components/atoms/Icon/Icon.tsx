@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
+import { registerIconMotion } from "@/services/iconMotion";
 import { renderSoftIcon } from "./iconRegistry";
 import type { IconProps } from "./Icon.types";
 
@@ -11,34 +12,41 @@ export function Icon({
   size = 22,
   color,
   muted = false,
-  animate = "none",
+  animate = "auto",
   trigger,
   style,
   className,
 }: IconProps) {
-  const [playCount, setPlayCount] = useState(() => (animate === "once" ? 1 : 0));
+  const elementRef = useRef<HTMLSpanElement>(null);
+  const motionRef = useRef<ReturnType<typeof registerIconMotion> | null>(null);
   const prevTriggerRef = useRef(trigger);
+
+  useEffect(() => {
+    if (!elementRef.current) return;
+    const motion = registerIconMotion(elementRef.current, animate);
+    motionRef.current = motion;
+    return () => {
+      motion.dispose();
+      if (motionRef.current === motion) motionRef.current = null;
+    };
+  }, [animate, name]);
 
   useEffect(() => {
     if (trigger !== undefined && trigger !== prevTriggerRef.current) {
       prevTriggerRef.current = trigger;
-      setPlayCount((c) => c + 1);
+      motionRef.current?.replay();
     }
   }, [trigger]);
 
-  const animClass =
-    animate === "loop"
-      ? "adse-icon adse-icon-loop"
-      : playCount > 0
-        ? "adse-icon adse-icon-play"
-        : "adse-icon";
-
-  const combinedClass = className ? `${animClass} ${className}` : animClass;
+  const baseClass = `adse-icon adse-icon-${name}`;
+  const combinedClass = className ? `${baseClass} ${className}` : baseClass;
 
   return (
     <span
-      key={animate === "loop" ? "loop" : playCount}
+      ref={elementRef}
       className={combinedClass}
+      data-adse-icon={name}
+      data-icon-motion={animate}
       style={{
         display: "inline-flex",
         alignItems: "center",

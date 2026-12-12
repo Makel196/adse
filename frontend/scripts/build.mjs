@@ -148,7 +148,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         buildId: meta.buildId,
         builtAt: meta.builtAt,
         notes:
-          "Açık, koyu ve sistem teması; tek bağlantıdan Android kurulumu.",
+          "Her ikona özel hareketler ve ADSE’ye özel animasyonlu açılış.",
       },
       null,
       2,

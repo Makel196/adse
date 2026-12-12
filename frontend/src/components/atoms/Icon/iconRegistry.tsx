@@ -561,7 +561,10 @@ export function renderSoftIcon(name: IconName, tint?: string): React.ReactNode {
     case "settings":
       return (
         <g className="ip ip-settings-gear">
-          <circle cx="12" cy="12" r="8.5" fill={c("#DCE5FF")} />
+          {[0, 45, 90, 135].map((angle) => (
+            <rect key={angle} x="10" y="2.5" width="4" height="19" rx="2" transform={`rotate(${angle} 12 12)`} fill={c("#9AB6FF")} />
+          ))}
+          <circle cx="12" cy="12" r="7.4" fill={c("#DCE5FF")} />
           <circle cx="12" cy="12" r="5" fill={c("#315EF5")} />
           <circle cx="12" cy="12" r="2.2" fill="#FFFFFF" />
         </g>

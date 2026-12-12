@@ -1,110 +1,59 @@
-import { useId } from "react";
-import { colors, cornerSmoothing, radii } from "@/constants/theme";
-import { getSquircleGeometry } from "@/utils/squircleGeometry";
+import { colors } from "@/constants/theme";
 
-const cardPath = (w: number, h: number, r: number = radii.sm) =>
-  getSquircleGeometry(w, h, r, cornerSmoothing)?.path ?? "";
-
-const ticketCard = cardPath(68, 52, radii.sm);
-const piggyCard = cardPath(64, 54, radii.sm);
-const noteCard = cardPath(66, 52, radii.sm);
-const placeCard = cardPath(62, 54, radii.sm);
-
-/**
- * Kestrim IntroBackdrop estetiğinden esinlenen Adil & Sevgi sahne arka planı.
- * Path: src/components/organisms/SplashScreen/IntroBackdrop.tsx
- */
 export function IntroBackdrop({ size = 320 }: { size?: number }) {
-  const uid = `intro${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-
   return (
     <svg
+      className="entrance-backdrop"
       width={size}
       height={size}
       viewBox="0 0 320 320"
       fill="none"
       aria-hidden="true"
-      style={{ pointerEvents: "none", display: "block" }}
     >
-      <defs>
-        <radialGradient id={`${uid}Glow`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={colors.mint} stopOpacity={0.42} />
-          <stop offset="55%" stopColor={colors.coralSoft} stopOpacity={0.22} />
-          <stop offset="100%" stopColor={colors.background} stopOpacity={0} />
-        </radialGradient>
-        <radialGradient id={`${uid}Ground`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={colors.brandInk} stopOpacity={0.09} />
-          <stop offset="100%" stopColor={colors.brandInk} stopOpacity={0} />
-        </radialGradient>
-        <linearGradient id={`${uid}Paper`} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor={colors.surfaceRaised} />
-          <stop offset="100%" stopColor={colors.surface} />
-        </linearGradient>
-      </defs>
+      <circle className="entrance-halo" cx="160" cy="160" r="134" fill={colors.primarySoft} />
+      <circle className="entrance-halo-inner" cx="160" cy="160" r="110" fill={colors.cardLavender} />
 
-      <ellipse cx={160} cy={160} rx={148} ry={142} fill={`url(#${uid}Glow)`} />
-      <ellipse cx={160} cy={272} rx={76} ry={13} fill={`url(#${uid}Ground)`} />
-
-      {/* Kesikli yörünge yayları */}
-      <g
-        stroke={colors.border}
-        strokeWidth={1.6}
-        strokeDasharray="4 8"
-        strokeLinecap="round"
-        opacity={0.85}
-      >
-        <path d="M84 64 C126 32 198 34 238 62" />
-        <path d="M274 114 C298 148 296 196 270 226" />
-        <path d="M236 272 C192 296 128 296 84 270" />
-        <path d="M42 214 C20 180 24 140 46 112" />
+      {/* Position stays on the outer group while the inner group enters. */}
+      <g transform="translate(12 52) rotate(-12 28 23)">
+        <g className="entrance-token entrance-token-film">
+          <rect width="56" height="46" rx="17" fill={colors.cardLavender} />
+          <rect x="10" y="10" width="36" height="26" rx="8" fill={colors.lavender} />
+          <path d="M25 17L35 23L25 29Z" fill={colors.onPrimary} />
+          <rect x="13" y="13" width="3" height="4" rx="1.5" fill={colors.onPrimary} />
+          <rect x="13" y="29" width="3" height="4" rx="1.5" fill={colors.onPrimary} />
+        </g>
+      </g>
+      <g transform="translate(251 66) rotate(10 25 23)">
+        <g className="entrance-token entrance-token-savings">
+          <rect width="50" height="46" rx="17" fill={colors.cardMint} />
+          <ellipse cx="24" cy="26" rx="14" ry="10" fill={colors.mint} />
+          <rect x="15" y="32" width="5" height="5" rx="2.5" fill={colors.mint} />
+          <rect x="29" y="32" width="5" height="5" rx="2.5" fill={colors.mint} />
+          <circle cx="26" cy="12" r="7" fill={colors.gold} />
+          <rect x="24.5" y="8" width="3" height="8" rx="1.5" fill={colors.onPrimary} />
+          <circle cx="32" cy="24" r="1.7" fill={colors.secondary} />
+        </g>
+      </g>
+      <g transform="translate(22 236) rotate(-9 26 23)">
+        <g className="entrance-token entrance-token-poem">
+          <rect width="52" height="46" rx="17" fill={colors.cardRose} />
+          <rect x="12" y="12" width="28" height="5" rx="2.5" fill={colors.rose} />
+          <rect x="12" y="21" width="22" height="4" rx="2" fill={colors.coral} />
+          <rect x="12" y="29" width="26" height="4" rx="2" fill={colors.rose} />
+        </g>
+      </g>
+      <g transform="translate(250 232) rotate(12 25 24)">
+        <g className="entrance-token entrance-token-place">
+          <rect width="50" height="48" rx="17" fill={colors.cardGold} />
+          <path d="M25 36S13 25 13 18.5C13 12.2 18.1 8 25 8S37 12.2 37 18.5C37 25 25 36 25 36Z" fill={colors.gold} />
+          <circle cx="25" cy="19" r="4.5" fill={colors.onPrimary} />
+        </g>
       </g>
 
-      {/* Soft parıltı damlaları */}
-      <circle cx={110} cy={42} r={5} fill={colors.mint} />
-      <circle cx={284} cy={176} r={5} fill={colors.peach} />
-      <circle cx={102} cy={280} r={4.5} fill={colors.primarySoft} />
-      <circle cx={232} cy={46} r={4} fill={colors.roseSoft} />
-
-      {/* Sol Üst Kart: Sinema Gecesi */}
-      <g className="splash-card-a" transform="translate(18 48)">
-        <path d={ticketCard} transform="translate(0 5)" fill={colors.ink} opacity={0.04} />
-        <path d={ticketCard} fill={`url(#${uid}Paper)`} />
-        <rect x={10} y={10} width={48} height={14} rx={6} fill={colors.primarySoft} />
-        <path d="M31 14L38 17L31 20Z" fill={colors.primary} />
-        <rect x={10} y={30} width={34} height={5} rx={2.5} fill={colors.lavenderSoft} />
-        <rect x={10} y={39} width={22} height={4} rx={2} fill={colors.coralSoft} />
-      </g>
-
-      {/* Sağ Üst Kart: Ortak Kumbara */}
-      <g className="splash-card-b" transform="translate(238 56)">
-        <path d={piggyCard} transform="translate(0 5)" fill={colors.ink} opacity={0.04} />
-        <path d={piggyCard} fill={`url(#${uid}Paper)`} />
-        <circle cx={32} cy={21} r={11} fill={colors.mintSoft} />
-        <circle cx={32} cy={21} r={5.5} fill={colors.gold} />
-        <rect x={14} y={38} width={36} height={6} rx={3} fill={colors.mint} />
-      </g>
-
-      {/* Sol Alt Kart: Aşk Notu */}
-      <g className="splash-card-b" transform="translate(22 204)">
-        <path d={noteCard} transform="translate(0 5)" fill={colors.ink} opacity={0.04} />
-        <path d={noteCard} fill={`url(#${uid}Paper)`} />
-        <path
-          d="M24 27C24 27 16 21.5 16 16.8C16 14.3 18 12.5 20.4 12.5C21.8 12.5 23 13.2 24 14.3C25 13.2 26.2 12.5 27.6 12.5C30 12.5 32 14.3 32 16.8C32 21.5 24 27 24 27Z"
-          fill={colors.rose}
-        />
-        <rect x={38} y={16} width={18} height={4.5} rx={2.25} fill={colors.roseSoft} />
-        <rect x={38} y={24} width={14} height={4.5} rx={2.25} fill={colors.peach} />
-        <rect x={14} y={36} width={38} height={5} rx={2.5} fill={colors.surfaceAlt} />
-      </g>
-
-      {/* Sağ Alt Kart: Gezi & Pusula */}
-      <g className="splash-card-a" transform="translate(236 206)">
-        <path d={placeCard} transform="translate(0 5)" fill={colors.ink} opacity={0.04} />
-        <path d={placeCard} fill={`url(#${uid}Paper)`} />
-        <circle cx={31} cy={22} r={11} fill={colors.coralSoft} />
-        <path d="M36 17L32.5 24.5L26 27L29.5 19.5L36 17Z" fill={colors.coral} />
-        <rect x={14} y={39} width={34} height={5} rx={2.5} fill={colors.primarySoft} />
-      </g>
+      <circle className="entrance-light entrance-light-one" cx="102" cy="28" r="5" fill={colors.gold} />
+      <circle className="entrance-light entrance-light-two" cx="287" cy="167" r="4" fill={colors.mint} />
+      <circle className="entrance-light entrance-light-three" cx="113" cy="293" r="4" fill={colors.rose} />
+      <path className="entrance-light entrance-light-four" d="M209 19C210 26 212 28 219 29C212 30 210 32 209 39C208 32 206 30 199 29C206 28 208 26 209 19Z" fill={colors.lavender} />
     </svg>
   );
 }

@@ -1,139 +1,237 @@
 /* Parçalarına ayrılmış SVG ikon animasyonları (24x24 viewBox koordinat sisteminde) */
 .adse-icon svg .ip {
   transform-box: view-box;
-  will-change: transform, opacity;
 }
 
 /* Home */
-.adse-icon-play .ip-home-roof { transform-origin: 12px 9px; animation: ipHomeRoof 620ms cubic-bezier(0.22, 1.25, 0.36, 1); }
-.adse-icon-play .ip-home-door { transform-origin: 10px 17px; animation: ipHomeDoor 620ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-home-roof { transform-origin: 12px 9px; animation: ipHomeRoof 620ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-home-door { transform-origin: 10px 17px; animation: ipHomeDoor 620ms cubic-bezier(0.22, 1.25, 0.36, 1); }
 .adse-icon-loop .ip-home-roof { transform-origin: 12px 9px; animation: ipGentleBob 2.6s ease-in-out infinite; }
 
 /* Film */
-.adse-icon-play .ip-film-play { transform-origin: 12.5px 12px; animation: ipPopSpin 580ms cubic-bezier(0.22, 1.25, 0.36, 1); }
-.adse-icon-play .ip-film-holes { transform-origin: 12px 12px; animation: ipShiftY 580ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-film-play { transform-origin: 12.5px 12px; animation: ipFilmPlay 580ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-film-holes { transform-origin: 12px 12px; animation: ipShiftY 580ms ease-in-out; }
 .adse-icon-loop .ip-film-play { transform-origin: 12.5px 12px; animation: ipSoftPulse 2.4s ease-in-out infinite; }
 
 /* Piggy: düşen bozuk para + esneyen kumbara */
-.adse-icon-play .ip-piggy-coin { transform-origin: 12px 5px; animation: ipCoinDrop 680ms cubic-bezier(0.22, 1.2, 0.36, 1); }
-.adse-icon-play .ip-piggy-body { transform-origin: 12px 16px; animation: ipSquash 680ms cubic-bezier(0.22, 1.2, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-piggy-coin { transform-origin: 12px 5px; animation: ipCoinDrop 680ms cubic-bezier(0.22, 1.2, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-piggy-body { transform-origin: 12px 16px; animation: ipSquash 680ms cubic-bezier(0.22, 1.2, 0.36, 1); }
 .adse-icon-loop .ip-piggy-coin { transform-origin: 12px 5px; animation: ipCoinFloat 2.4s ease-in-out infinite; }
 
 /* Trophy: sallanan kupa + açılan kulplar + parlayan çekirdek */
-.adse-icon-play .ip-trophy-cup { transform-origin: 12px 17px; animation: ipTiltWiggle 640ms cubic-bezier(0.22, 1.25, 0.36, 1); }
-.adse-icon-play .ip-trophy-handles { transform-origin: 12px 10px; animation: ipSpreadX 640ms ease-out; }
-.adse-icon-play .ip-trophy-gem { transform-origin: 12px 8.5px; animation: ipPopBright 640ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-trophy-cup { transform-origin: 12px 17px; animation: ipTiltWiggle 640ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-trophy-handles { transform-origin: 12px 10px; animation: ipSpreadX 640ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-trophy-gem { transform-origin: 12px 8.5px; animation: ipPopBright 640ms ease-out; }
 .adse-icon-loop .ip-trophy-gem { transform-origin: 12px 8.5px; animation: ipSoftPulse 2s ease-in-out infinite; }
 
 /* Compass: dönen ibre */
-.adse-icon-play .ip-compass-needle { transform-origin: 12px 12px; animation: ipCompassSpin 720ms cubic-bezier(0.22, 1.22, 0.36, 1); }
-.adse-icon-play .ip-compass-ring { transform-origin: 12px 12px; animation: ipScalePop 600ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-compass-needle { transform-origin: 12px 12px; animation: ipCompassSpin 720ms cubic-bezier(0.22, 1.22, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-compass-ring { transform-origin: 12px 12px; animation: ipScalePop 600ms ease-out; }
 .adse-icon-loop .ip-compass-needle { transform-origin: 12px 12px; animation: ipCompassSwing 3s ease-in-out infinite; }
 
 /* Heart: çift atış + iç parlaklık */
-.adse-icon-play .ip-heart-main { transform-origin: 12px 12px; animation: ipDoubleBeat 680ms cubic-bezier(0.22, 1.2, 0.36, 1); }
-.adse-icon-play .ip-heart-glow { transform-origin: 8.5px 8.5px; animation: ipPopBright 680ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-heart-main { transform-origin: 12px 12px; animation: ipDoubleBeat 680ms cubic-bezier(0.22, 1.2, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-heart-glow { transform-origin: 8.5px 8.5px; animation: ipPopBright 680ms ease-out; }
 .adse-icon-loop .ip-heart-main { transform-origin: 12px 12px; animation: ipSoftPulse 1.8s ease-in-out infinite; }
 
 /* Dice */
-.adse-icon-play .ip-dice-body { transform-origin: 12px 12px; animation: ipSpinQuarter 620ms cubic-bezier(0.22, 1.25, 0.36, 1); }
-.adse-icon-play .ip-dice-dots { transform-origin: 12px 12px; animation: ipScalePop 620ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-dice-body { transform-origin: 12px 12px; animation: ipDiceRoll 620ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-dice-dots { transform-origin: 12px 12px; animation: ipScalePop 620ms ease-out; }
 
 /* Calendar */
-.adse-icon-play .ip-cal-ring-l { transform-origin: 8.2px 5px; animation: ipHopUp 560ms ease-out; }
-.adse-icon-play .ip-cal-ring-r { transform-origin: 15.8px 5px; animation: ipHopUp 560ms 80ms ease-out; }
-.adse-icon-play .ip-cal-dots { transform-origin: 12px 14px; animation: ipScalePop 560ms 60ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-cal-ring-l { transform-origin: 8.2px 5px; animation: ipHopUp 560ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-cal-ring-r { transform-origin: 15.8px 5px; animation: ipHopUp 560ms 80ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-cal-dots { transform-origin: 12px 14px; animation: ipCalendarReveal 560ms 60ms ease-out; }
 
 /* Map Pin */
-.adse-icon-play .ip-pin-drop { transform-origin: 12px 20px; animation: ipPinBounce 640ms cubic-bezier(0.22, 1.25, 0.36, 1); }
-.adse-icon-play .ip-pin-core { transform-origin: 12px 10px; animation: ipPopBright 640ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-pin-drop { transform-origin: 12px 20px; animation: ipPinBounce 640ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-pin-core { transform-origin: 12px 10px; animation: ipPopBright 640ms ease-out; }
 .adse-icon-loop .ip-pin-drop { transform-origin: 12px 20px; animation: ipGentleBob 2.4s ease-in-out infinite; }
 
 /* Utensils */
-.adse-icon-play .ip-utensils-l { transform-origin: 8px 16px; animation: ipSwingLeft 600ms ease-in-out; }
-.adse-icon-play .ip-utensils-r { transform-origin: 15.5px 16px; animation: ipSwingRight 600ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-utensils-l { transform-origin: 8px 16px; animation: ipSwingLeft 600ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-utensils-r { transform-origin: 15.5px 16px; animation: ipSwingRight 600ms ease-in-out; }
 
 /* Spark */
-.adse-icon-play .ip-spark-main { transform-origin: 12px 12px; animation: ipSparkMain 660ms cubic-bezier(0.22, 1.25, 0.36, 1); }
-.adse-icon-play .ip-spark-sub { transform-origin: 18px 6px; animation: ipPopBright 660ms 90ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-spark-main { transform-origin: 12px 12px; animation: ipSparkMain 660ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-spark-sub { transform-origin: 18px 6px; animation: ipPopBright 660ms 90ms ease-out; }
 .adse-icon-loop .ip-spark-sub { transform-origin: 18px 6px; animation: ipSoftPulse 1.9s ease-in-out infinite; }
 
 /* Gift: kapak açılır, fiyonk zıplar */
-.adse-icon-play .ip-gift-lid { transform-origin: 12px 9px; animation: ipGiftLid 660ms cubic-bezier(0.22, 1.25, 0.36, 1); }
-.adse-icon-play .ip-gift-box { transform-origin: 12px 19px; animation: ipSquash 660ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-gift-lid { transform-origin: 12px 9px; animation: ipGiftLid 660ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-gift-box { transform-origin: 12px 19px; animation: ipSquash 660ms ease-out; }
 
 /* Camera */
-.adse-icon-play .ip-cam-lens { transform-origin: 12px 12.8px; animation: ipScalePop 580ms cubic-bezier(0.22, 1.25, 0.36, 1); }
-.adse-icon-play .ip-cam-flash { transform-origin: 17.5px 9.2px; animation: ipPopBright 580ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-cam-lens { transform-origin: 12px 12.8px; animation: ipCameraShutter 580ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-cam-flash { transform-origin: 17.5px 9.2px; animation: ipPopBright 580ms ease-out; }
 
 /* Star */
-.adse-icon-play .ip-star-body { transform-origin: 12px 12px; animation: ipPopSpin 600ms cubic-bezier(0.22, 1.25, 0.36, 1); }
-.adse-icon-play .ip-star-shine { transform-origin: 10.5px 9.5px; animation: ipPopBright 600ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-star-body { transform-origin: 12px 12px; animation: ipPopSpin 600ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-star-shine { transform-origin: 10.5px 9.5px; animation: ipPopBright 600ms ease-out; }
 
 /* Crown */
-.adse-icon-play .ip-crown-body { transform-origin: 12px 16px; animation: ipTiltWiggle 620ms cubic-bezier(0.22, 1.25, 0.36, 1); }
-.adse-icon-play .ip-crown-gem { transform-origin: 12px 14px; animation: ipPopBright 620ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-crown-body { transform-origin: 12px 16px; animation: ipCrownSettle 620ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-crown-gem { transform-origin: 12px 14px; animation: ipPopBright 620ms ease-out; }
 
 /* Bolt */
-.adse-icon-play .ip-bolt-zap { transform-origin: 12px 12px; animation: ipBoltZap 540ms cubic-bezier(0.22, 1.3, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-bolt-zap { transform-origin: 12px 12px; animation: ipBoltZap 540ms cubic-bezier(0.22, 1.3, 0.36, 1); }
 .adse-icon-loop .ip-bolt-zap { transform-origin: 12px 12px; animation: ipSoftPulse 2s ease-in-out infinite; }
 
 /* Sun */
-.adse-icon-play .ip-sun-rays { transform-origin: 12px 12px; animation: ipRotateHalf 760ms cubic-bezier(0.22, 1.1, 0.36, 1); }
-.adse-icon-play .ip-sun-core { transform-origin: 12px 12px; animation: ipScalePop 600ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-sun-rays { transform-origin: 12px 12px; animation: ipRotateHalf 760ms cubic-bezier(0.22, 1.1, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-sun-core { transform-origin: 12px 12px; animation: ipScalePop 600ms ease-out; }
 .adse-icon-loop .ip-sun-rays { transform-origin: 12px 12px; animation: ipSlowSpin 14s linear infinite; }
 
 /* Moon */
-.adse-icon-play .ip-moon-body { transform-origin: 13px 12px; animation: ipTiltWiggle 620ms ease-in-out; }
-.adse-icon-play .ip-moon-stars { transform-origin: 12px 8px; animation: ipPopBright 620ms 80ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-moon-body { transform-origin: 13px 12px; animation: ipMoonRock 620ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-moon-stars { transform-origin: 12px 8px; animation: ipPopBright 620ms 80ms ease-out; }
 
 /* Coffee: buhar yükselir */
-.adse-icon-play .ip-coffee-s1 { transform-origin: 9.2px 5px; animation: ipSteamRise 660ms ease-out; }
-.adse-icon-play .ip-coffee-s2 { transform-origin: 13px 4.5px; animation: ipSteamRise 660ms 90ms ease-out; }
-.adse-icon-play .ip-coffee-cup { transform-origin: 11px 16px; animation: ipTiltWiggle 600ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-coffee-s1 { transform-origin: 9.2px 5px; animation: ipSteamRise 660ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-coffee-s2 { transform-origin: 13px 4.5px; animation: ipSteamRise 660ms 90ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-coffee-cup { transform-origin: 11px 16px; animation: ipTiltWiggle 600ms ease-in-out; }
 .adse-icon-loop .ip-coffee-s1 { transform-origin: 9.2px 5px; animation: ipGentleBob 2.2s ease-in-out infinite; }
 .adse-icon-loop .ip-coffee-s2 { transform-origin: 13px 4.5px; animation: ipGentleBob 2.2s 450ms ease-in-out infinite; }
 
 /* Flame */
-.adse-icon-play .ip-flame-outer { transform-origin: 12px 19px; animation: ipFlameDance 640ms ease-in-out; }
-.adse-icon-play .ip-flame-inner { transform-origin: 12px 18px; animation: ipFlameDance 640ms 80ms ease-in-out reverse; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-flame-outer { transform-origin: 12px 19px; animation: ipFlameDance 640ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-flame-inner { transform-origin: 12px 18px; animation: ipFlameDance 640ms 80ms ease-in-out reverse; }
 .adse-icon-loop .ip-flame-inner { transform-origin: 12px 18px; animation: ipSoftPulse 1.6s ease-in-out infinite; }
 
 /* Note & Music */
-.adse-icon-play .ip-note-l1 { transform-origin: 7px 9px; animation: ipWriteBar 540ms ease-out; }
-.adse-icon-play .ip-note-l2 { transform-origin: 7px 13px; animation: ipWriteBar 540ms 80ms ease-out; }
-.adse-icon-play .ip-note-dot { transform-origin: 16.5px 16.5px; animation: ipPopBright 540ms 120ms ease-out; }
-.adse-icon-play .ip-music-n1 { transform-origin: 10px 15px; animation: ipHopUp 560ms ease-out; }
-.adse-icon-play .ip-music-n2 { transform-origin: 16px 14px; animation: ipHopUp 560ms 90ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-note-l1 { transform-origin: 7px 9px; animation: ipWriteBar 540ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-note-l2 { transform-origin: 7px 13px; animation: ipWriteBar 540ms 80ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-note-dot { transform-origin: 16.5px 16.5px; animation: ipPopBright 540ms 120ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-music-n1 { transform-origin: 10px 15px; animation: ipMusicFloat 560ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-music-n2 { transform-origin: 16px 14px; animation: ipMusicFloat 560ms 90ms ease-out; }
 
 /* Sync & Cloud */
-.adse-icon-play .ip-sync-arrows { transform-origin: 12px 12px; animation: ipRotateFull 700ms cubic-bezier(0.22, 1.1, 0.36, 1); }
-.adse-icon-play .ip-cloud-body { transform-origin: 12px 13px; animation: ipGentleBob 640ms ease-in-out; }
-.adse-icon-play .ip-cloud-glow { transform-origin: 15px 14px; animation: ipPopBright 640ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-sync-arrows { transform-origin: 12px 12px; animation: ipRotateFull 700ms cubic-bezier(0.22, 1.1, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-cloud-body { transform-origin: 12px 13px; animation: ipGentleBob 640ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-cloud-glow { transform-origin: 15px 14px; animation: ipPopBright 640ms ease-out; }
 
 /* Check, Target, Smile, Plus */
-.adse-icon-play .ip-check-ring { transform-origin: 12px 12px; animation: ipScalePop 560ms ease-out; }
-.adse-icon-play .ip-check-mark { transform-origin: 12px 12px; animation: ipCheckSnap 580ms cubic-bezier(0.22, 1.28, 0.36, 1); }
-.adse-icon-play .ip-target-mid { transform-origin: 12px 12px; animation: ipScalePop 580ms ease-out; }
-.adse-icon-play .ip-target-core { transform-origin: 12px 12px; animation: ipPopBright 580ms 80ms ease-out; }
-.adse-icon-play .ip-smile-eyes { transform-origin: 12px 10.2px; animation: ipBlink 580ms ease-in-out; }
-.adse-icon-play .ip-smile-mouth { transform-origin: 12px 14.5px; animation: ipScalePop 580ms ease-out; }
-.adse-icon-play .ip-plus-arms { transform-origin: 12px 12px; animation: ipPopSpin 540ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-check-ring { transform-origin: 12px 12px; animation: ipScalePop 560ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-check-mark { transform-origin: 12px 12px; animation: ipCheckSnap 580ms cubic-bezier(0.22, 1.28, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-target-mid { transform-origin: 12px 12px; animation: ipTargetRipple 580ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-target-core { transform-origin: 12px 12px; animation: ipPopBright 580ms 80ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-smile-eyes { transform-origin: 12px 10.2px; animation: ipBlink 580ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-smile-mouth { transform-origin: 12px 14.5px; animation: ipScalePop 580ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-plus-arms { transform-origin: 12px 12px; animation: ipPlusOpen 540ms cubic-bezier(0.22, 1.25, 0.36, 1); }
 
 /* Utility icons */
-.adse-icon-play .ip-trash-lid { transform-origin: 6px 8px; animation: ipTrashLid 560ms ease-in-out; }
-.adse-icon-play .ip-edit-pen { transform-origin: 8px 16px; animation: ipTiltWiggle 560ms ease-in-out; }
-.adse-icon-play .ip-ticket-body { transform-origin: 12px 12px; animation: ipTiltWiggle 580ms ease-in-out; }
-.adse-icon-play .ip-clock-min { transform-origin: 12px 12px; animation: ipRotateFull 700ms cubic-bezier(0.22, 1.1, 0.36, 1); }
-.adse-icon-play .ip-clock-hour { transform-origin: 12px 12px; animation: ipSwingRight 660ms ease-in-out; }
-.adse-icon-play .ip-shuffle-a { transform-origin: 12px 12px; animation: ipShiftX 560ms ease-in-out; }
-.adse-icon-play .ip-shuffle-b { transform-origin: 12px 12px; animation: ipShiftXRev 560ms ease-in-out; }
-.adse-icon-play .ip-share-nodes { transform-origin: 12px 12px; animation: ipScalePop 560ms ease-out; }
-.adse-icon-play .ip-copy-top { transform-origin: 10px 10px; animation: ipHopUp 540ms ease-out; }
-.adse-icon-play .ip-settings-gear { transform-origin: 12px 12px; animation: ipRotateHalf 680ms cubic-bezier(0.22, 1.15, 0.36, 1); }
-.adse-icon-play .ip-user-head { transform-origin: 12px 10px; animation: ipTiltWiggle 580ms ease-in-out; }
-.adse-icon-play .ip-close-x { transform-origin: 12px 12px; animation: ipPopSpin 500ms ease-out; }
-.adse-icon-play .ip-chevron-nudge { transform-origin: 12px 12px; animation: ipShiftX 480ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-trash-lid { transform-origin: 6px 8px; animation: ipTrashLid 560ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-edit-pen { transform-origin: 8px 16px; animation: ipPenWrite 560ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-ticket-body { transform-origin: 12px 12px; animation: ipTicketSlide 580ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-clock-min { transform-origin: 12px 12px; animation: ipRotateFull 700ms cubic-bezier(0.22, 1.1, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-clock-hour { transform-origin: 12px 12px; animation: ipSwingRight 660ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-shuffle-a { transform-origin: 12px 12px; animation: ipShiftX 560ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-shuffle-b { transform-origin: 12px 12px; animation: ipShiftXRev 560ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-share-nodes { transform-origin: 12px 12px; animation: ipShareSpread 560ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-copy-top { transform-origin: 10px 10px; animation: ipCopySlide 540ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-settings-gear { transform-origin: 12px 12px; animation: ipRotateHalf 680ms cubic-bezier(0.22, 1.15, 0.36, 1); }
+:is(.adse-icon-play, .adse-icon-loop) .ip-user-head { transform-origin: 12px 10px; animation: ipUserNod 580ms ease-in-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-close-x { transform-origin: 12px 12px; animation: ipCloseFold 500ms ease-out; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-chevron-nudge { transform-origin: 12px 12px; animation: ipShiftX 480ms ease-in-out; }
+
+/* Every explicit loop keeps its icon's own part choreography. Normal auto plays remain finite. */
+.adse-icon-loop .ip { animation-duration: 2.8s; animation-iteration-count: infinite; }
+.adse-icon-loop .ip-sync-arrows { animation: ipRotateFull 1.9s linear infinite; }
+.adse-icon-loop .ip-sun-rays { animation-duration: 14s; }
+:is(.adse-icon-play, .adse-icon-loop).adse-icon-chevron-left .ip-chevron-nudge { animation-name: ipShiftXRev; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-film-frame { transform-origin: 12px 12px; animation: ipFilmProject 580ms ease-out; }
+.adse-icon-loop .ip-film-frame { animation-duration: 2.8s; animation-iteration-count: infinite; }
+/* Invisible/background loops pause without allocating layers to resting icons. */
+.adse-icon[data-motion-active="false"] svg .ip { animation-play-state: paused !important; }
+.adse-icon[data-motion-active="true"] svg .ip { will-change: transform, opacity; }
+@media (prefers-reduced-motion: reduce) {
+  .adse-icon svg .ip { animation: none !important; will-change: auto !important; }
+}
+
+@keyframes ipFilmPlay {
+  0%, 100% { transform: translateX(0) scale(1); }
+  35% { transform: translateX(1px) scale(1.18); }
+  65% { transform: translateX(-0.3px) scale(0.96); }
+}
+@keyframes ipFilmProject {
+  0%, 100% { transform: scaleY(1); }
+  35% { transform: scaleY(1.05); }
+  65% { transform: scaleY(0.98); }
+}
+@keyframes ipDiceRoll {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  25% { transform: translateX(-1.2px) rotate(-18deg); }
+  55% { transform: translateX(1px) rotate(14deg); }
+  80% { transform: translateX(-0.3px) rotate(-5deg); }
+}
+@keyframes ipCalendarReveal {
+  0% { transform: translateY(-1px) scaleY(0.35); opacity: 0.4; }
+  60% { transform: translateY(0.4px) scaleY(1.1); opacity: 1; }
+  100% { transform: translateY(0) scaleY(1); opacity: 1; }
+}
+@keyframes ipCameraShutter {
+  0%, 100% { transform: scale(1); }
+  28% { transform: scale(0.65); }
+  54% { transform: scale(1.12); }
+  76% { transform: scale(0.98); }
+}
+@keyframes ipCrownSettle {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  32% { transform: translateY(-2px) rotate(-5deg); }
+  65% { transform: translateY(0.7px) rotate(3deg); }
+  84% { transform: translateY(-0.3px) rotate(-1deg); }
+}
+@keyframes ipMoonRock {
+  0%, 100% { transform: rotate(0deg) translateY(0); }
+  45% { transform: rotate(-10deg) translateY(-0.8px); }
+  75% { transform: rotate(3deg) translateY(0); }
+}
+@keyframes ipMusicFloat {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  40% { transform: translateY(-2px) rotate(-8deg); }
+  70% { transform: translateY(0.4px) rotate(4deg); }
+}
+@keyframes ipTargetRipple {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  28% { transform: scale(0.85); opacity: 1; }
+  62% { transform: scale(1.2); opacity: 0.65; }
+}
+@keyframes ipPlusOpen {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  35% { transform: scale(0.75) rotate(-18deg); }
+  68% { transform: scale(1.15) rotate(6deg); }
+}
+@keyframes ipPenWrite {
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  22% { transform: translate(-1px, -0.6px) rotate(-5deg); }
+  45% { transform: translate(1px, 0.4px) rotate(3deg); }
+  68% { transform: translate(-0.6px, 0.2px) rotate(-3deg); }
+}
+@keyframes ipTicketSlide {
+  0%, 100% { transform: translateX(0) rotate(0deg); }
+  36% { transform: translateX(-2px) rotate(-4deg); }
+  70% { transform: translateX(0.7px) rotate(2deg); }
+}
+@keyframes ipShareSpread {
+  0%, 100% { transform: scale(1); }
+  35% { transform: scale(0.88); }
+  70% { transform: scale(1.12); }
+}
+@keyframes ipCopySlide {
+  0%, 100% { transform: translate(0, 0); }
+  42% { transform: translate(-1.7px, -1.7px); }
+  74% { transform: translate(0.4px, 0.4px); }
+}
+@keyframes ipUserNod {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  38% { transform: translateY(1.1px) scaleY(0.92); }
+  70% { transform: translateY(-0.5px) scaleY(1.02); }
+}
+@keyframes ipCloseFold {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  38% { transform: scale(0.78) rotate(-12deg); }
+  72% { transform: scale(1.05) rotate(4deg); }
+}
 
 @keyframes ipHomeRoof {
   0% { transform: translateY(0) rotate(0deg); }
@@ -321,12 +419,14 @@
 
 @keyframes ipRotateHalf {
   0% { transform: rotate(0deg); }
-  100% { transform: rotate(90deg); }
+  55% { transform: rotate(74deg); }
+  80% { transform: rotate(-8deg); }
+  100% { transform: rotate(0deg); }
 }
 
 @keyframes ipRotateFull {
   0% { transform: rotate(0deg); }
-  100% { transform: rotate(180deg); }
+  100% { transform: rotate(360deg); }
 }
 
 @keyframes ipSlowSpin {

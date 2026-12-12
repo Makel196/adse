@@ -1,6 +1,7 @@
 import { ToastBanner } from "@/components/molecules/ToastBanner";
 import { SyncSettingsSheet } from "@/components/organisms/SyncSettingsSheet";
 import { TransitionSplash } from "@/components/organisms/TransitionSplash";
+import { SplashScreen } from "@/components/organisms/SplashScreen";
 import { UpdateDialog } from "@/components/organisms/UpdateDialog";
 import { ExploreScreen } from "@/components/screens/ExploreScreen";
 import { GamesScreen } from "@/components/screens/GamesScreen";
@@ -18,9 +19,11 @@ import {
   CloudAccess,
   capturePendingCloudInvite,
 } from "@/components/organisms/CloudAccess";
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 function AppShell() {
+  const [showEntrance, setShowEntrance] = useState(true);
+  const finishEntrance = useCallback(() => setShowEntrance(false), []);
   useSoundInteractions();
   const cloud = useCloudAccount();
   useEffect(() => {
@@ -29,23 +32,29 @@ function AppShell() {
   const { activePartner, activeTab, toast, updates } = useAppStore();
   return (
     <div className="app-phone-shell">
-      {cloud.configured && (!cloud.user || !cloud.room) ? (
-        <CloudAccess />
-      ) : activePartner ? (
-        <MobileAppLayout>
-          {activeTab === "home" && <HomeScreen />}
-          {activeTab === "movies" && <MoviesScreen />}
-          {activeTab === "savings" && <SavingsScreen />}
-          {activeTab === "games" && <GamesScreen />}
-          {activeTab === "explore" && <ExploreScreen />}
-        </MobileAppLayout>
+      {showEntrance ? (
+        <SplashScreen onDone={finishEntrance} />
       ) : (
-        <OnboardingScreen />
+        <>
+          {cloud.configured && (!cloud.user || !cloud.room) ? (
+            <CloudAccess />
+          ) : activePartner ? (
+            <MobileAppLayout>
+              {activeTab === "home" && <HomeScreen />}
+              {activeTab === "movies" && <MoviesScreen />}
+              {activeTab === "savings" && <SavingsScreen />}
+              {activeTab === "games" && <GamesScreen />}
+              {activeTab === "explore" && <ExploreScreen />}
+            </MobileAppLayout>
+          ) : (
+            <OnboardingScreen />
+          )}
+          <ToastBanner toast={toast} />
+          <SyncSettingsSheet />
+          <UpdateDialog />
+          <TransitionSplash visible={updates.applying} variant="updating" />
+        </>
       )}
-      <ToastBanner toast={toast} />
-      <SyncSettingsSheet />
-      <UpdateDialog />
-      <TransitionSplash visible={updates.applying} variant="updating" />
     </div>
   );
 }
