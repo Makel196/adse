@@ -21,6 +21,7 @@ let context: AudioContext | null = null;
 let master: GainNode | null = null;
 let unlocked = false;
 let resuming: Promise<void> | null = null;
+let resumeAttempt = 0;
 let generation = 0;
 let pendingCue: { cue: SoundCue; time: number; generation: number } | null =
   null;
@@ -151,6 +152,7 @@ export function unlockSounds(): void {
   if (!enabled() || typeof window === "undefined") return;
   try {
     if (!context || context.state === "closed") {
+      if (context) stopSounds();
       const AudioContextClass =
         window.AudioContext ??
         (window as Window & { webkitAudioContext?: typeof AudioContext })
@@ -169,13 +171,19 @@ export function unlockSounds(): void {
       master.connect(context.destination);
     }
     unlocked = true;
-    if (context.state === "running" || resuming) return;
+    if (context.state === "running") return;
     const thisContext = context;
     const thisGeneration = generation;
-    resuming = thisContext
-      .resume()
+    const thisAttempt = ++resumeAttempt;
+    // A touch pointerdown can leave resume pending before activation. Retry from
+    // the next trusted gesture instead of letting that promise lock audio forever.
+    resuming = null;
+    const attempt = thisContext.resume();
+    resuming = attempt;
+    void attempt
       .then(() => {
         if (
+          thisAttempt !== resumeAttempt ||
           thisContext !== context ||
           thisContext.state !== "running" ||
           thisGeneration !== generation
@@ -193,13 +201,14 @@ export function unlockSounds(): void {
         }
       })
       .catch(() => {
-        pendingCue = null;
+        if (thisAttempt === resumeAttempt) pendingCue = null;
       })
       .finally(() => {
-        resuming = null;
+        if (thisAttempt === resumeAttempt) resuming = null;
       });
   } catch {
     pendingCue = null;
+    resuming = null;
   }
 }
 
@@ -368,6 +377,8 @@ export function playSound(cue: SoundCue): boolean {
 
 export function stopSounds(): void {
   generation += 1;
+  resumeAttempt += 1;
+  resuming = null;
   pendingCue = null;
   lastAccepted = null;
   lastPlayed.clear();

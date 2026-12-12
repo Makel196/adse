@@ -154,7 +154,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Uygulama güncellemeleri açılışta ve uygulamaya dönünce kontrol edilir. Android kurulum sürümü ayrıca denetlenir; yeni sürümde kurulum bağlantısı gösterilir.",
+          "Düğme, alt menü ve kapatma sesleri tamamlandı. Telefon ses başlatmayı beklettiğinde sonraki dokunuş yeniden dener; uygulamaya döndükten sonra sesler devam eder.",
       },
       null,
       2,

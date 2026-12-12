@@ -1,35 +1,26 @@
 import { useEffect } from "react";
-import { stopSounds, unlockSounds } from "@/services/soundService";
+import { playSound, stopSounds, unlockSounds } from "@/services/soundService";
+import { getInteractionSound } from "@/utils/soundInteraction";
 
-/** Unlock mobile audio from a real gesture; typing and mounting never make noise. */
+/** A completed, trusted click covers touch, keyboard and assistive activation. */
 export function useSoundInteractions(): void {
   useEffect(() => {
-    const onPointer = (event: PointerEvent) => {
-      if (event.isTrusted && event.button === 0) unlockSounds();
-    };
-    const onKey = (event: KeyboardEvent) => {
-      if (
-        !event.isTrusted ||
-        event.repeat ||
-        (event.key !== "Enter" && event.key !== " ")
-      )
-        return;
-      const target = event.target;
-      if (
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          target.closest("input, textarea, select, [contenteditable='true']"))
-      )
-        return;
+    const onClick = (event: MouseEvent) => {
+      if (!event.isTrusted || event.button !== 0) return;
+      const cue = getInteractionSound(event.target);
+      if (!cue) return;
       unlockSounds();
+      playSound(cue);
     };
-    document.addEventListener("pointerdown", onPointer, true);
-    document.addEventListener("keydown", onKey, true);
+    // Capture runs before component handlers, so success/preview cues can replace
+    // the generic tap and stopPropagation cannot silence a real control.
+    document.addEventListener("click", onClick, true);
     window.addEventListener("pagehide", stopSounds);
+    window.addEventListener("adse-app-hidden", stopSounds);
     return () => {
-      document.removeEventListener("pointerdown", onPointer, true);
-      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("click", onClick, true);
       window.removeEventListener("pagehide", stopSounds);
+      window.removeEventListener("adse-app-hidden", stopSounds);
     };
   }, []);
 }

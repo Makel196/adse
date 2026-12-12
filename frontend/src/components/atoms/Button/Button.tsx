@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Icon } from "@/components/atoms/Icon";
 import { Squircle } from "@/components/atoms/Squircle";
 import { radii } from "@/constants/theme";
-import { playSound, unlockSounds } from "@/services/soundService";
 import { BUTTON_PALETTES, BUTTON_RADIUS, BUTTON_SIZES } from "./Button.styles";
 import type { ButtonProps } from "./Button.types";
 
@@ -35,10 +34,8 @@ export function Button({
       type={type}
       disabled={isDisabled}
       onClick={(e) => {
-        if (e.isTrusted) unlockSounds();
         setTap((v) => v + 1);
         onClick?.(e as React.MouseEvent<HTMLButtonElement>);
-        if (e.isTrusted) playSound("tap");
       }}
       radius={variant === "link" ? radii.xs : BUTTON_RADIUS}
       background={palette.bg}

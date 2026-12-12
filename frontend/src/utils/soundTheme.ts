@@ -41,7 +41,7 @@ type NoteDefinition = readonly [
 
 /** One original D-major pentatonic family; the quieter controls have shorter tails. */
 const CUES: Record<SoundCue, readonly NoteDefinition[]> = {
-  tap: [[69, 0, 0.12, 0.25]],
+  tap: [[69, 0, 0.12, 0.4]],
   success: [
     [74, 0, 0.24, 0.52],
     [81, 0.105, 0.32, 0.42],

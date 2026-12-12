@@ -123,9 +123,16 @@ export function SoundSettings() {
           <button
             type="button"
             role="switch"
+            data-sound="off"
             aria-label="Uygulama sesleri"
             aria-checked={settings.enabled}
-            onClick={() => updateSoundSettings({ enabled: !settings.enabled })}
+            onClick={(event) => {
+              const next = updateSoundSettings({ enabled: !settings.enabled });
+              if (event.isTrusted && next.enabled) {
+                unlockSounds();
+                playSound("tap");
+              }
+            }}
             style={{
               display: "flex",
               alignItems: "center",
@@ -223,6 +230,7 @@ export function SoundSettings() {
               borderWidth={2}
               key={theme.id}
               type="button"
+              data-sound="off"
               aria-pressed={settings.theme === theme.id}
               disabled={!settings.enabled}
               onClick={(event) => {
@@ -257,6 +265,7 @@ export function SoundSettings() {
           radius={17}
           background={colors.primary}
           type="button"
+          data-sound="off"
           disabled={!canPreview}
           onClick={(event) => preview(event, "welcome")}
           style={{
@@ -288,6 +297,7 @@ export function SoundSettings() {
               background={colors.surfaceAlt}
               key={item.cue}
               type="button"
+              data-sound="off"
               aria-label={`${item.title} sesini dinle`}
               disabled={!canPreview}
               onClick={(event) => preview(event, item.cue)}
