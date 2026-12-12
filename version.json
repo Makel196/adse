@@ -1,11 +1,11 @@
 {
-  "version": "2.1.1",
-  "buildId": "2.1.1-20261212170315155",
-  "builtAt": "2026-12-12T17:03:15.155Z",
+  "version": "2.1.2",
+  "buildId": "2.1.2-20261212172247557",
+  "builtAt": "2026-12-12T17:22:47.557Z",
   "android": {
     "runtimeVersion": "2.1",
     "version": "2.1.0",
     "versionCode": 4
   },
-  "notes": "Uygulama güncellemeleri açılışta ve uygulamaya dönünce kontrol edilir. Android kurulum sürümü ayrıca denetlenir; yeni sürümde kurulum bağlantısı gösterilir."
+  "notes": "Düğme, alt menü ve kapatma sesleri tamamlandı. Telefon ses başlatmayı beklettiğinde sonraki dokunuş yeniden dener; uygulamaya döndükten sonra sesler devam eder."
 }
