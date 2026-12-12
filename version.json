@@ -1,11 +1,11 @@
 {
-  "version": "2.3.1",
-  "buildId": "2.3.1-20261212175628584",
-  "builtAt": "2026-12-12T17:56:28.584Z",
+  "version": "2.3.2",
+  "buildId": "2.3.2-20261212181126858",
+  "builtAt": "2026-12-12T18:11:26.858Z",
   "android": {
     "runtimeVersion": "2.3",
     "version": "2.3.0",
     "versionCode": 5
   },
-  "notes": "Alt menü sayfanın üzerinde durur; içerik ve arka plan menünün arkasından kesintisiz devam eder. Son kartlar ve düğmeler menünün üstüne kaydırılabilir."
+  "notes": "Tarih alanlarına ADSE’ye özel, temaya uyumlu bir takvim eklendi. Ay ve yıl seçimiyle önemli günlerinizi daha rahat seçebilirsiniz."
 }
