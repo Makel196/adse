@@ -1,5 +1,6 @@
 import type {
   ActivityItem,
+  ChallengeItem,
   CoupleAppState,
   MoodType,
   PartnerId,
@@ -9,6 +10,7 @@ import type {
 export const APP_STATE_VERSION = 1;
 export const PERSONAL_DATES_VERSION = 1;
 export const PERSONAL_RELATIONSHIP_START_DATE = "2025-10-25";
+export const LEGACY_STARTER_TIMESTAMP = 1765500000000;
 
 /** Dates supplied by Adil; birthday years are recurrence anchors, not birth years. */
 export const PERSONAL_SPECIAL_DATES: Omit<SpecialDateItem, "updatedAt">[] = [
@@ -133,8 +135,9 @@ export const MOOD_OPTIONS: {
 
 export const QUICK_SAVING_AMOUNTS = [100, 250, 500, 1000] as const;
 
-export const DEFAULT_MONTHLY_TARGET = 5000;
+export const DEFAULT_MONTHLY_TARGET = 0;
 
+/** Legacy catalogue, retained only to recognise untouched starter records on old devices. */
 export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   {
     id: "act-1",
@@ -390,8 +393,40 @@ export const DEFAULT_ACTIVITIES: Omit<ActivityItem, "updatedAt">[] = [
   },
 ];
 
+/** Legacy catalogue; new couples create their own challenges. */
+export const LEGACY_DEFAULT_CHALLENGES: Omit<ChallengeItem, "updatedAt">[] = [
+  {
+    id: "chl-1",
+    title: "İlk Günaydın Mesajı",
+    description:
+      "Sabah uyandığında karşı tarafa ilk günaydını atan +1 puan alır.",
+    icon: "sun",
+    scores: { adil: 0, sevgi: 0 },
+    targetScore: 15,
+    createdBy: "sevgi",
+  },
+  {
+    id: "chl-2",
+    title: "Su İçme Hatırlatma Düellosu",
+    description: "Günlük su hedefini tamamlayıp kanıtlayan puanı kapar.",
+    icon: "spark",
+    scores: { adil: 0, sevgi: 0 },
+    targetScore: 10,
+    createdBy: "adil",
+  },
+  {
+    id: "chl-3",
+    title: "Online Kelime / Bilmece Turu",
+    description: "Gün içindeki mini oyunlarda kazanan skoru yazar.",
+    icon: "trophy",
+    scores: { adil: 0, sevgi: 0 },
+    targetScore: 10,
+    createdBy: "adil",
+  },
+];
+
 export function createInitialAppState(): CoupleAppState {
-  const baseTs = 1765500000000;
+  const baseTs = LEGACY_STARTER_TIMESTAMP;
 
   return {
     version: APP_STATE_VERSION,
@@ -405,48 +440,13 @@ export function createInitialAppState(): CoupleAppState {
     savingEntries: [],
     savingGoals: [],
     monthlyTargets: {},
-    challenges: [
-      {
-        id: "chl-1",
-        title: "İlk Günaydın Mesajı",
-        description:
-          "Sabah uyandığında karşı tarafa ilk günaydını atan +1 puan alır.",
-        icon: "sun",
-        scores: { adil: 0, sevgi: 0 },
-        targetScore: 15,
-        createdBy: "sevgi",
-        updatedAt: baseTs,
-      },
-      {
-        id: "chl-2",
-        title: "Su İçme Hatırlatma Düellosu",
-        description: "Günlük su hedefini tamamlayıp kanıtlayan puanı kapar.",
-        icon: "spark",
-        scores: { adil: 0, sevgi: 0 },
-        targetScore: 10,
-        createdBy: "adil",
-        updatedAt: baseTs,
-      },
-      {
-        id: "chl-3",
-        title: "Online Kelime / Bilmece Turu",
-        description: "Gün içindeki mini oyunlarda kazanan skoru yazar.",
-        icon: "trophy",
-        scores: { adil: 0, sevgi: 0 },
-        targetScore: 10,
-        createdBy: "adil",
-        updatedAt: baseTs,
-      },
-    ],
+    challenges: [],
     reflexRecords: {},
     quizRounds: [],
     bonusPoints: { adil: 0, sevgi: 0 },
     places: [],
     foods: [],
-    activities: DEFAULT_ACTIVITIES.map((item) => ({
-      ...item,
-      updatedAt: baseTs,
-    })),
+    activities: [],
     specialDates: PERSONAL_SPECIAL_DATES.map((item) => ({
       ...item,
       updatedAt: baseTs,

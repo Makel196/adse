@@ -1,7 +1,15 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { createInitialAppState, DEFAULT_ACTIVITIES } from "../../../shared/constants/defaults";
-import { applyPersonalDatesMigration, mergeAppState, restoreAppState, updateRelationshipDate } from "./mergeState";
+import { readFileSync } from "node:fs";
+import { createInitialAppState, DEFAULT_ACTIVITIES, DEFAULT_MONTHLY_TARGET, LEGACY_DEFAULT_CHALLENGES, LEGACY_STARTER_TIMESTAMP } from "../../../shared/constants/defaults";
+import type { CoupleAppState } from "../../../shared/types/domain";
+import { applyPersonalDatesMigration, mergeAppState, removeUntouchedStarterContent, restoreAppState, updateRelationshipDate } from "./mergeState";
+import { parseAppStateBackup } from "./validateBackup";
+
+// Actual pre-release payload from 10c7c3d, captured with a fixed calendar date.
+function legacyStarterState(): CoupleAppState {
+  return JSON.parse(readFileSync(new URL("./fixtures/legacyStarterState.json", import.meta.url), "utf8"));
+}
 
 describe("createInitialAppState", () => {
   it("yeni kurulumda kullanicinin verdigi tarihler disinda sahte birikim veya kisisel gecmis bulunmaz", () => {
@@ -18,15 +26,15 @@ describe("createInitialAppState", () => {
     assert.ok(state.specialDates.every((item) => item.repeatYearly));
     assert.ok(state.specialDates.filter((item) => item.id.startsWith("birthday-")).every((item) => item.omitYear === true));
     for (const records of [state.movies, state.savingEntries, state.savingGoals,
-      state.places, state.foods, state.loveNotes]) {
+      state.places, state.foods, state.loveNotes, state.activities, state.challenges,
+      state.quizRounds]) {
       assert.deepEqual(records, []);
     }
     assert.deepEqual(state.monthlyTargets, {});
     assert.deepEqual(state.bonusPoints, { adil: 0, sevgi: 0 });
-    assert.ok(state.challenges.every((item) => item.scores.adil === 0 && item.scores.sevgi === 0));
+    assert.equal(DEFAULT_MONTHLY_TARGET, 0);
+    assert.deepEqual(state.reflexRecords, {});
     assert.ok(Object.values(state.partnerStatuses).every((status) => status.mood === "sakin" && status.message === ""));
-    assert.equal(state.activities.length, DEFAULT_ACTIVITIES.length);
-    assert.ok(state.activities.every((item) => !item.completed));
   });
 
   it("yeni baslangic ayarlari mevcut kullanici verilerini degistirmez", () => {
@@ -42,6 +50,90 @@ describe("createInitialAppState", () => {
     const restored = restoreAppState(defaults, stored);
     assert.equal(restored.relationshipStartDate, "2026-02-14");
     assert.deepEqual(restored.savingEntries, stored.savingEntries);
+  });
+});
+
+describe("untouched starter content cleanup", () => {
+  it("eski ornek listeleri, sahte birikimi ve skor kartlarini temizler; verilen tarihleri korur", () => {
+    const cleaned = restoreAppState(createInitialAppState(), legacyStarterState());
+    for (const records of [cleaned.movies, cleaned.savingEntries, cleaned.savingGoals,
+      cleaned.challenges, cleaned.places, cleaned.foods, cleaned.activities, cleaned.loveNotes]) {
+      assert.ok(records.length > 0, "eski kayitlar esitleme icin silinme izi olarak kalir");
+      assert.ok(records.every((item) => item.deleted));
+      assert.ok(records.every((item) => item.updatedAt === LEGACY_STARTER_TIMESTAMP + 1));
+    }
+    assert.equal(cleaned.specialDates.filter((item) => !item.deleted).length, 5);
+    assert.equal(cleaned.specialDates.find((item) => item.id === "spd-2")?.deleted, true);
+    assert.equal(cleaned.relationshipStartDate, "2025-10-25");
+    assert.equal(cleaned.specialDates.find((item) => item.id === "birthday-sevgi")?.date, "2026-11-28");
+    assert.equal(cleaned.monthlyTargets["2026-12"].amount, 0);
+    assert.deepEqual(cleaned.bonusPoints, { adil: 0, sevgi: 0 });
+    for (const status of Object.values(cleaned.partnerStatuses)) {
+      assert.equal(status.message, "");
+      assert.equal(status.mood, "sakin");
+      assert.equal(status.updatedAt, LEGACY_STARTER_TIMESTAMP + 1);
+    }
+    assert.deepEqual(parseAppStateBackup(JSON.stringify(cleaned)), cleaned);
+  });
+
+  it("kullanilan veya duzenlenen eski ornekleri ve kisisel hedefleri korur", () => {
+    const legacy = legacyStarterState();
+    legacy.movies[0].ratings = { adil: 4 };
+    legacy.savingEntries[0].note = "Kendi kaydımız";
+    legacy.savingGoals[0].targetAmount = 30000;
+    legacy.challenges[0].scores.adil += 1;
+    legacy.challenges[1].updatedAt += 50;
+    legacy.challenges[2].title = "Kendi yarışmamız";
+    legacy.activities[0].completed = true;
+    legacy.activities[1].description = "Kendi etkinliğimiz";
+    legacy.activities[2].updatedAt += 50;
+    legacy.places[0].visited = true;
+    legacy.foods[0].tried = true;
+    legacy.loveNotes[0].text = "Kendi notumuz";
+    legacy.specialDates[1].title = "Kendi özel günümüz";
+    legacy.monthlyTargets["2026-11"] = { monthKey: "2026-11", amount: 5000, updatedAt: LEGACY_STARTER_TIMESTAMP + 50 };
+    legacy.partnerStatuses.adil.message = "Kendi mesajım";
+    const cleaned = removeUntouchedStarterContent(legacy);
+    for (const key of ["movies", "savingEntries", "savingGoals", "places", "foods", "loveNotes"] as const) {
+      assert.equal(cleaned[key][0], legacy[key][0]);
+      assert.equal(cleaned[key][1].deleted, true);
+    }
+    assert.ok(cleaned.challenges.every((item) => !item.deleted));
+    assert.ok(cleaned.activities.slice(0, 3).every((item) => !item.deleted));
+    assert.equal(cleaned.specialDates[1], legacy.specialDates[1]);
+    assert.equal(cleaned.monthlyTargets["2026-11"], legacy.monthlyTargets["2026-11"]);
+    assert.equal(cleaned.partnerStatuses.adil, legacy.partnerStatuses.adil);
+  });
+
+  it("yeni eklenen sifir skorlu baslangic kartlarini da temizler ve tekrar calismada degismez", () => {
+    const defaults = createInitialAppState();
+    const starter = {
+      ...defaults,
+      activities: DEFAULT_ACTIVITIES.map((item) => ({ ...item, updatedAt: LEGACY_STARTER_TIMESTAMP })),
+      challenges: LEGACY_DEFAULT_CHALLENGES.map((item) => ({ ...item, updatedAt: LEGACY_STARTER_TIMESTAMP })),
+    };
+    const cleaned = removeUntouchedStarterContent(starter);
+    assert.equal(cleaned.activities.filter((item) => !item.deleted).length, 0);
+    assert.equal(cleaned.challenges.filter((item) => !item.deleted).length, 0);
+    assert.equal(removeUntouchedStarterContent(cleaned), cleaned);
+    assert.deepEqual(restoreAppState(defaults, cleaned), cleaned);
+    assert.equal(removeUntouchedStarterContent(defaults), defaults);
+  });
+
+  it("eski bulut kaydi iki birlestirme yonunde de ornekleri ve hedefi geri getiremez", () => {
+    const oldCloud = legacyStarterState();
+    const clean = restoreAppState(createInitialAppState(), oldCloud);
+    for (const [local, remote] of [[clean, oldCloud], [oldCloud, clean]]) {
+      const merged = mergeAppState(local, remote);
+      for (const records of [merged.movies, merged.savingEntries, merged.savingGoals,
+        merged.challenges, merged.places, merged.foods, merged.activities, merged.loveNotes]) {
+        assert.ok(records.every((item) => item.deleted));
+      }
+      assert.equal(merged.monthlyTargets["2026-12"].amount, 0);
+      assert.equal(merged.partnerStatuses.adil.message, "");
+      assert.equal(merged.specialDates.filter((item) => !item.deleted).length, 5);
+      assert.deepEqual(mergeAppState(merged, oldCloud), merged);
+    }
   });
 });
 

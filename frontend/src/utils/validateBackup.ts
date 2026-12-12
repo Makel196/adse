@@ -169,7 +169,7 @@ const schema: Fields = {
   ),
   monthlyTargets: (value, path) => {
     map(
-      object({ monthKey: month, amount: positive, updatedAt: timestamp }),
+      object({ monthKey: month, amount: number(0), updatedAt: timestamp }),
       (key) => /^\d{4}-(0[1-9]|1[0-2])$/.test(key),
     )(value, path);
     for (const [key, target] of Object.entries(

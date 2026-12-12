@@ -12,14 +12,7 @@ import {
   MAX_POEM_LENGTH,
   parsePoem,
   serializePoem,
-  type PoemContent,
 } from "@/utils/poetry";
-
-const ORIGINAL_POEM: PoemContent = {
-  title: "İki pencere",
-  body: "Uzak dediğin, iki pencere arası;\nBir gülüşünle kısalır bütün yollar.\nAynı göğe bırakırız akşamı,\nSeninle her gün yeniden bahar.",
-  poet: "",
-};
 
 export function PoetryCorner() {
   const { state, activePartner, addLoveNote, deleteLoveNote } = useAppStore();
@@ -41,7 +34,7 @@ export function PoetryCorner() {
     [state.loveNotes],
   );
   const latest = poems[0];
-  const featured = latest?.poem ?? ORIGINAL_POEM;
+  const featured = latest?.poem;
 
   function savePoem(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -119,7 +112,7 @@ export function PoetryCorner() {
                 color: colors.ink,
               }}
             >
-              {featured.title || "Kalbinden birkaç dize"}
+              {featured?.title || (latest ? "Kalbinden birkaç dize" : "İlk şiiriniz sizi bekliyor")}
             </h3>
             <p
               style={{
@@ -135,7 +128,7 @@ export function PoetryCorner() {
                 overflow: "hidden",
               }}
             >
-              {featured.body}
+              {featured?.body ?? "Bu defter henüz boş. Birbirinize bırakacağınız ilk dizelerle başlayın."}
             </p>
             <span
               style={{
@@ -148,11 +141,11 @@ export function PoetryCorner() {
             >
               {latest ? (
                 <>
-                  {featured.poet ? `${featured.poet} · ` : ""}
+                  {featured?.poet ? `${featured.poet} · ` : ""}
                   {PARTNERS[latest.note.author].name} bıraktı
                 </>
               ) : (
-                "ADSE’den küçük bir şiir"
+                "Yalnızca sizin eklediğiniz şiirler burada görünür."
               )}
             </span>
           </div>

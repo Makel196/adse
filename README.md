@@ -1,6 +1,6 @@
 # ADSE — Adil & Sevgi
 
-ADSE 1.4.0; ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defteri için telefona odaklanan bir uygulama. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
+ADSE 1.4.1; ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defteri için telefona odaklanan bir uygulama. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
 
 ## Şu anki durum
 
@@ -23,6 +23,8 @@ Kullanıcı tercihiyle **e-postasız cihaz girişi açıktır**. Adil kendi prof
 | Sesler      | Minik Kalpler ve Ay Işığı temaları; ses açma/kapatma, seviye ve dinleme örnekleri                     |
 
 İlk görme **11.10.2025**, ilk konuşma **14.10.2025**, sevgili olma **25.10.2025** olarak kayıtlıdır. Doğum günleri Adil için **21 Şubat**, Sevgi için **28 Kasım**; doğum yılı gösterilmez. Tarih düzeltmesi eski kurulumlara bir kez uygulanır, diğer kayıtlar korunur.
+
+Başlangıçta listeler boştur; birikimler ve oyun puanları sıfırdır. Hazır yarışma, aktivite, şiir ve 5.000 TL aylık hedef eklenmez. Şiir ve birikim alanları ilk kaydınızı bekler; paylaşılmamış ruh halleri seçilmiş gibi gösterilmez. Eski sürümlerin dokunulmamış örnekleri tam içerik ve ilk zaman damgasıyla tanınarak temizlenir; kullanıcı düzenlemeleri, gerçek kayıtlar ve cihaz eşleşmesi korunur. Temizlenen örnekler eski bulut kaydından geri gelmez.
 
 ## İki telefondan birlikte kullanım
 

@@ -54,9 +54,7 @@ export function SavingsScreen() {
   const [amountInput, setAmountInput] = useState("");
   const [noteInput, setNoteInput] = useState("");
   const [goalIdInput, setGoalIdInput] = useState("");
-  const [targetInput, setTargetInput] = useState(
-    String(DEFAULT_MONTHLY_TARGET),
-  );
+  const [targetInput, setTargetInput] = useState("");
   const [goalTitle, setGoalTitle] = useState("");
   const [goalTarget, setGoalTarget] = useState("");
 
@@ -260,7 +258,7 @@ export function SavingsScreen() {
             <button
               type="button"
               onClick={() => {
-                setTargetInput(String(monthlyTarget));
+                setTargetInput(monthlyTarget > 0 ? String(monthlyTarget) : "");
                 setTargetSheetOpen(true);
               }}
               style={{
@@ -276,7 +274,7 @@ export function SavingsScreen() {
                 borderRadius: 16,
               }}
             >
-              <span>Hedef: {formatCurrencyTRY(monthlyTarget)}</span>
+              <span>{monthlyTarget > 0 ? `Hedef: ${formatCurrencyTRY(monthlyTarget)}` : "Hedef belirle"}</span>
               <Icon name="edit" size={15} />
             </button>
           </div>
@@ -303,17 +301,17 @@ export function SavingsScreen() {
             <span
               style={{ fontSize: 14, fontWeight: 800, color: colors.green }}
             >
-              %{pct}
+              {monthlyTarget > 0 ? `%${pct}` : "Henüz hedef yok"}
             </span>
           </div>
 
-          <ProgressBar
+          {monthlyTarget > 0 && <ProgressBar
             value={monthTotal}
             max={monthlyTarget}
             color={colors.green}
             trackColor={colors.surface}
             height={11}
-          />
+          />}
 
           <div
             style={{
@@ -647,7 +645,7 @@ export function SavingsScreen() {
         <Input
           variant="number"
           label="Aylık Hedef Tutar (TL)"
-          placeholder="5000"
+          placeholder="Hedef tutarınızı yazın"
           value={targetInput}
           onChange={setTargetInput}
         />

@@ -18,6 +18,16 @@ const movie = {
 } satisfies MovieItem;
 
 describe("parseAppStateBackup", () => {
+  it("kaldirilan aylik hedefin sifir degerini kabul eder fakat negatif hedefi reddeder", () => {
+    const current = createInitialAppState();
+    current.monthlyTargets["2026-12"] = { monthKey: "2026-12", amount: 0, updatedAt: 123 };
+    assert.equal(parseAppStateBackup(JSON.stringify(current)).monthlyTargets["2026-12"].amount, 0);
+    current.monthlyTargets["2026-12"].amount = -1;
+    assert.throws(() => parseAppStateBackup(JSON.stringify(current)), /monthlyTargets/);
+    current.monthlyTargets["2026-12"] = { monthKey: "2026-11", amount: 0, updatedAt: 123 };
+    assert.throws(() => parseAppStateBackup(JSON.stringify(current)), /monthKey/);
+  });
+
   it("guncel uygulamanin tam yedegini oldugu gibi kabul eder", () => {
     const current = createInitialAppState();
     assert.deepEqual(parseAppStateBackup(JSON.stringify(current)), current);
@@ -188,7 +198,8 @@ describe("parseAppStateBackup", () => {
       /tekrar/,
     );
     const challenge = {
-      ...createInitialAppState().challenges[0],
+      id: "our-challenge", title: "Kendi yarışmamız", description: "",
+      icon: "trophy", targetScore: 10, createdBy: "adil", updatedAt: 123,
       scores: { adil: 1 },
     };
     assert.throws(

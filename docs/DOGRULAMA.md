@@ -8,7 +8,7 @@ Chromium ile 320, 360, 390 ve 430 px genişliklerde kontrol yapıldı. Ana ekran
 
 Tarihler: ilk görme 11.10.2025, ilk konuşma 14.10.2025, sevgili olma 25.10.2025. Adil'in doğum günü 21 Şubat, Sevgi'nin 28 Kasım; doğum yılı gösterilmez. Eski örnek tarih bir kez düzeltilir ve diğer kayıtlar korunur.
 
-Şiir köşesi başlık, dizeler ve isteğe bağlı şair alanını mevcut ortak notlar içinde saklar. Başlangıçtaki dört dize açıkça **ADSE’den küçük bir şiir** olarak etiketlidir. **Minik Kalpler** ve **Ay Işığı** ses temaları, açma/kapatma, seviye ve dinleme örnekleri bulunur. Ses motoru görünür kullanıcı etkileşimini bekler; cihazın sistem sesini değiştirmez.
+Şiir köşesi başlık, dizeler ve isteğe bağlı şair alanını mevcut ortak notlar içinde saklar. 1.4.1 temiz başlangıç sürümünde başlangıç şiiri kaldırılmıştır; alan ilk kullanıcı şiirine kadar boştur. **Minik Kalpler** ve **Ay Işığı** ses temaları, açma/kapatma, seviye ve dinleme örnekleri bulunur. Ses motoru görünür kullanıcı etkileşimini bekler; cihazın sistem sesini değiştirmez.
 
 1366 × 768 masaüstünde dört cihaz önizlemesi pencereye sığdı. Kısayol, sunucu tekrar kullanımı, otomatik yenileme ve yayın/önizleme çıktılarının ayrılması kontrol edildi. Service worker ve elle güncelleme testleri yalnızca `adse-cache-` kayıtlarını temizledi; Kestrim ve diğer cache'ler korundu. Yerel ekran görüntüleri `artifacts/` içindedir ve Git'e dahil edilmez.
 
@@ -47,3 +47,11 @@ Fiziksel Android testi henüz yapılmadı. Kilitli telefon bildirimi ve mağaza 
 APK SHA-256: `798b8817c112411ce3d0358b468b5c083a0efb4e889d66ab51337643e2b9636a`. İmza sertifikası SHA-256: `dff6f317d30337ccc76efbca74e42bd9ee617d2f8fbe6b6ee632f0852cf6f76d`. İmza anahtarı ve ayarları yerelde, Git dışında tutulur. Mevcut Android 16 emülatörüne normal kurulum ve aynı imzayla güncelleme başarılı oldu; Activity soğuk başlangıcı `Status: ok` döndürdü. Uygulamanın AndroidRuntime/chromium hata kayıtlarında hata görülmedi. Bu, fiziksel telefon veya tüm ekranların Android WebView görsel testi değildir.
 
 [v1.4.0 Android sürümü](https://github.com/Makel196/adse/releases/tag/v1.4.0) yayımlandı. [Sabit APK indirme bağlantısı](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) HTTP 200 döndürdü; indirilen 45.210 baytlık dosyanın SHA-256 özeti yerel imzalı paketle birebir eşleşti.
+
+## 1.4.1 temiz başlangıç
+
+Yeni durumda tüm kullanıcı listeleri boş, birikim ve puanlar sıfırdır; varsayılan aylık hedef yoktur. Hazır şiir kaldırıldı, henüz paylaşılmamış ruh halleri bu şekilde etiketlenir. Birikim yokken grafik dolu sütun göstermez. İlişki tarihleri, doğum günleri ve cihaz/oda eşleşmesi korunur.
+
+Eski sürümün bilinen örnekleri, sabit ilk zaman damgası ve tam içerik eşleşmesiyle ayırt edilip deterministik silinmiş kayıtlarla temizlenir. Kullanıcı düzenlemeleri ve yeni kayıtlar korunur. Tarihî başlangıç JSON fikstürüyle eski örneklerin temizlenmesi, iki yönde eski bulut birleştirmesinde geri gelmemesi ve tekrarın değişiklik oluşturmaması doğrulandı. Sıfır aylık hedef içeren yedeğin kabulü, negatif hedefin ve ay uyuşmazlığının reddi de kontrol edildi. İlgili 26 test ve tür kontrolü geçti.
+
+Yerel izole React SSR kontrolü; boş ana sayfa, sıfır birikim/puan, boş yarışma/aktivite/şiir alanları ile gerçek kullanıcı katkısı, hedefi, şiiri ve seçilmiş ruh halinin korunmasını doğruladı. Bu kontrol yeni Supabase hesabı veya oda oluşturmadı. Android kabuğu değişmedi; mevcut APK yeni HTTPS sürümünü açar.

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { MOOD_OPTIONS, PARTNERS } from "@shared/constants";
+import { LEGACY_STARTER_TIMESTAMP, MOOD_OPTIONS, PARTNERS } from "@shared/constants";
 import type { MoodType } from "@shared/types";
 import { Button } from "@/components/atoms/Button";
 import { CoupleArt } from "@/components/atoms/CoupleArt";
@@ -220,6 +220,7 @@ export function HomeScreen() {
         <div className="moods-row">
           {(["adil", "sevgi"] as const).map((id) => {
             const status = state.partnerStatuses[id];
+            const hasMood = status.updatedAt > LEGACY_STARTER_TIMESTAMP + 1 || status.message.trim() !== "";
             const mood =
               MOOD_OPTIONS.find((m) => m.id === status.mood) ?? MOOD_OPTIONS[0];
             return (
@@ -254,7 +255,7 @@ export function HomeScreen() {
                         ""
                       )}
                     </strong>
-                    <span>{mood.label}</span>
+                    <span>{hasMood ? mood.label : "Henüz paylaşılmadı"}</span>
                   </span>
                   {id === me && <Icon name="edit" size={14} muted />}
                 </span>

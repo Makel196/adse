@@ -8,7 +8,7 @@ import type { MonthlySavingsChartProps } from "./MonthlySavingsChart.types";
  * Path: src/components/organisms/MonthlySavingsChart/MonthlySavingsChart.tsx
  */
 export function MonthlySavingsChart({ points }: MonthlySavingsChartProps) {
-  const maxVal = Math.max(1000, ...points.map((p) => p.total));
+  const maxVal = Math.max(1, ...points.map((p) => p.total));
 
   return (
     <Surface radius={radii.card} padding={18}>
@@ -22,7 +22,11 @@ export function MonthlySavingsChart({ points }: MonthlySavingsChartProps) {
           </span>
         </div>
 
-        <div
+        {points.every((point) => point.total === 0) ? (
+          <p style={{ margin: 0, padding: "22px 6px", textAlign: "center", color: colors.textSecondary, fontSize: 13, lineHeight: 1.8 }}>
+            Henüz birikim kaydı yok. İlk katkınızdan sonra aylık birikimleriniz burada görünecek.
+          </p>
+        ) : <div
           style={{
             display: "grid",
             gridTemplateColumns: `repeat(${points.length}, 1fr)`,
@@ -33,7 +37,7 @@ export function MonthlySavingsChart({ points }: MonthlySavingsChartProps) {
           }}
         >
           {points.map((point) => {
-            const pct = Math.max(10, Math.round((point.total / maxVal) * 100));
+            const pct = point.total > 0 ? Math.max(2, Math.round((point.total / maxVal) * 100)) : 0;
             return (
               <div
                 key={point.monthKey}
@@ -61,7 +65,7 @@ export function MonthlySavingsChart({ points }: MonthlySavingsChartProps) {
                     width: "100%",
                     maxWidth: 34,
                     height: `${pct}%`,
-                    minHeight: 12,
+                    minHeight: 0,
                     borderRadius: 12,
                     background: point.isCurrent
                       ? "linear-gradient(180deg, #315EF5 0%, #6A8EFF 100%)"
@@ -81,7 +85,7 @@ export function MonthlySavingsChart({ points }: MonthlySavingsChartProps) {
               </div>
             );
           })}
-        </div>
+        </div>}
       </div>
     </Surface>
   );

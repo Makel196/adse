@@ -148,7 +148,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         buildId: meta.buildId,
         builtAt: meta.builtAt,
         notes:
-          "İsmini seçerek giriş, özel davetle eşleşme ve Android kurulumu.",
+          "Temiz başlangıç: boş listeler, sıfır birikim ve puan; örnek kayıtlar kaldırıldı.",
       },
       null,
       2,

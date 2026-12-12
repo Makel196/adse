@@ -1,5 +1,8 @@
 import type { CoupleAppState, PartnerId } from "@shared/types";
 import {
+  DEFAULT_ACTIVITIES,
+  LEGACY_DEFAULT_CHALLENGES,
+  LEGACY_STARTER_TIMESTAMP,
   PERSONAL_DATES_VERSION,
   PERSONAL_RELATIONSHIP_START_DATE,
   PERSONAL_SPECIAL_DATES,
@@ -9,6 +12,105 @@ type TimestampedEntity = {
   id: string;
   updatedAt: number;
 };
+
+const starterChallengeScores = [
+  { adil: 4, sevgi: 5 }, { adil: 3, sevgi: 3 }, { adil: 2, sevgi: 1 },
+];
+const starterChallenges = LEGACY_DEFAULT_CHALLENGES.flatMap((item, index) => [
+  item, { ...item, scores: starterChallengeScores[index] },
+]);
+// Match stable content as well as the original timestamp; generated day/month fields varied by install.
+const starterRecords = {
+  movies: [
+    { id: "mov-1", title: "Before Sunrise", mediaType: "film", genre: "Romantik / Dram", status: "watchlist", addedBy: "sevgi", note: "Viyana sokaklarında sabaha kadar yürüyüş hissi", ratings: {} },
+    { id: "mov-2", title: "About Time", mediaType: "film", genre: "Romantik / Fantastik", status: "watched", addedBy: "adil", note: "Her anın kıymetini hatırlatan sıcacık film", ratings: { adil: 5, sevgi: 5 } },
+    { id: "mov-3", title: "Your Name (Kimi no Na wa)", mediaType: "anime", genre: "Animasyon / Romantik", status: "watchlist", addedBy: "adil", note: "Görselleri ve müzikleri için battaniye altı seçimi", ratings: {} },
+  ],
+  savingEntries: [
+    { id: "sav-1", amount: 1500, addedBy: "adil", note: "Tatil kumbarasına ilk adım", goalId: "goal-1" },
+    { id: "sav-2", amount: 1250, addedBy: "sevgi", note: "Kahve bütçesinden artanlar", goalId: "goal-1" },
+  ],
+  savingGoals: [
+    { id: "goal-1", title: "Yaz Tatili Kaçamağı", targetAmount: 25000, icon: "compass", accent: "#315EF5" },
+    { id: "goal-2", title: "Ortak Polaroid & Anı Kutusu", targetAmount: 4500, icon: "camera", accent: "#FF765C" },
+  ],
+  places: [
+    { id: "plc-1", name: "Kapadokya Balon Vadisi", city: "Nevşehir", category: "tatil", visited: false, addedBy: "sevgi", note: "Gün doğumunda kahve ve balon manzarası" },
+    { id: "plc-2", name: "Moda Sahil & Gün Batımı", city: "İstanbul", category: "manzara", visited: false, addedBy: "adil", note: "Termos kahve + dondurma yürüyüşü" },
+    { id: "plc-3", name: "Şirince Taş Sokaklar", city: "İzmir", category: "kafe", visited: false, addedBy: "sevgi", note: "Kumda kahve ve manzaralı kahvaltı" },
+  ],
+  foods: [
+    { id: "fod-1", name: "San Sebastian Cheesecake", placeName: "Butik Pastane Keşfi", category: "tatli", tried: false, addedBy: "sevgi", ratings: {}, note: "Belçika çikolata soslu olanından!" },
+    { id: "fod-2", name: "Odun Ateşinde Napoliten Pizza", placeName: "Mahalle Pizzacısı", category: "aksam", tried: false, addedBy: "adil", ratings: {}, note: "Bir Margarita bir Trüflü paylaşmalı" },
+    { id: "fod-3", name: "Ev Yapımı Tiramisu Gecesi", placeName: "Bizim Mutfak", category: "evde", tried: false, addedBy: "adil", ratings: {}, note: "Cumartesi akşamı birlikte yapacağız" },
+  ],
+  specialDates: [
+    { id: "spd-2", title: "Sevgililer Günü Planı", date: "2027-02-14", repeatYearly: true, icon: "gift" },
+  ],
+  loveNotes: [
+    { id: "not-1", author: "adil", text: "İkimizin ortak dünyasına hoş geldin Sevgi, her hayalimizi buraya ekleyelim." },
+    { id: "not-2", author: "sevgi", text: "Bu ay kumbara hedefimizi geçip kendimize tatlı ısmarlayalım!" },
+  ],
+};
+
+function sameValue(actual: unknown, expected: unknown): boolean {
+  if (actual === expected) return true;
+  if (!actual || !expected || typeof actual !== "object" || typeof expected !== "object") return false;
+  const a = actual as Record<string, unknown>;
+  const b = expected as Record<string, unknown>;
+  return Object.keys(a).length === Object.keys(b).length &&
+    Object.keys(b).every((key) => sameValue(a[key], b[key]));
+}
+
+function matchesFields(record: object, fingerprint: object): boolean {
+  return Object.entries(fingerprint).every(([key, value]) =>
+    sameValue((record as Record<string, unknown>)[key], value));
+}
+
+/** Retire only untouched old examples; deterministic tombstones survive older cloud snapshots. */
+export function removeUntouchedStarterContent(state: CoupleAppState): CoupleAppState {
+  let changed = false;
+  const updatedAt = LEGACY_STARTER_TIMESTAMP + 1;
+  function retire<T extends TimestampedEntity & { deleted?: boolean }>(records: T[], samples: readonly object[]): T[] {
+    return records.map((item) => {
+      if (item.deleted || item.updatedAt !== LEGACY_STARTER_TIMESTAMP ||
+        !samples.some((sample) => matchesFields(item, sample))) return item;
+      changed = true;
+      return { ...item, deleted: true, updatedAt };
+    });
+  }
+  const activities = retire(state.activities, DEFAULT_ACTIVITIES.map((item) => ({ ...item, completedAt: undefined })));
+  const challenges = retire(state.challenges, starterChallenges);
+  const movies = retire(state.movies, starterRecords.movies);
+  const savingEntries = retire(state.savingEntries, starterRecords.savingEntries);
+  const savingGoals = retire(state.savingGoals, starterRecords.savingGoals);
+  const places = retire(state.places, starterRecords.places);
+  const foods = retire(state.foods, starterRecords.foods);
+  const specialDates = retire(state.specialDates, starterRecords.specialDates);
+  const loveNotes = retire(state.loveNotes, starterRecords.loveNotes);
+  const monthlyTargets = { ...state.monthlyTargets };
+  for (const [month, item] of Object.entries(monthlyTargets)) {
+    if (item.updatedAt === LEGACY_STARTER_TIMESTAMP && item.amount === 5000) {
+      monthlyTargets[month] = { ...item, amount: 0, updatedAt };
+      changed = true;
+    }
+  }
+  const partnerStatuses = { ...state.partnerStatuses };
+  for (const partner of ["adil", "sevgi"] as const) {
+    const item = partnerStatuses[partner];
+    const message = partner === "adil" ? "Akşam film seçelim mi?" : "Listeye yeni tatlı mekanı ekledim!";
+    const mood = partner === "adil" ? "ozledim" : "mutlu";
+    if (item.updatedAt === LEGACY_STARTER_TIMESTAMP && item.message === message && item.mood === mood) {
+      partnerStatuses[partner] = { mood: "sakin", message: "", updatedAt };
+      changed = true;
+    }
+  }
+  return changed ? {
+    ...state, activities, challenges, movies, savingEntries, savingGoals,
+    places, foods, specialDates, loveNotes, monthlyTargets, partnerStatuses,
+    lastModifiedAt: Math.max(state.lastModifiedAt, updatedAt),
+  } : state;
+}
 
 function isRetiredSampleAnniversary(
   item: CoupleAppState["specialDates"][number],
@@ -86,13 +188,13 @@ export function updateRelationshipDate(
   };
 }
 
-/** Restore saved collections as-is; sample items are only for a brand-new device. */
+/** Restore personal collections and remove only untouched legacy starter records. */
 export function restoreAppState(
   defaults: CoupleAppState,
   stored: CoupleAppState | null,
 ): CoupleAppState {
   if (!stored) return defaults;
-  return applyPersonalDatesMigration({
+  return removeUntouchedStarterContent(applyPersonalDatesMigration({
     ...defaults,
     ...stored,
     personalDatesVersion: stored.personalDatesVersion ?? 0,
@@ -113,7 +215,7 @@ export function restoreAppState(
     activities: stored.activities ?? [],
     specialDates: stored.specialDates ?? [],
     loveNotes: stored.loveNotes ?? [],
-  });
+  }));
 }
 
 function mergeCollectionById<T extends TimestampedEntity>(
@@ -198,7 +300,7 @@ export function mergeAppState(
       : item,
   );
 
-  return {
+  return removeUntouchedStarterContent({
     version: Math.max(local.version, remote.version ?? 1),
     personalDatesVersion,
     relationshipStartDate,
@@ -226,5 +328,5 @@ export function mergeAppState(
     specialDates,
     loveNotes: mergeCollectionById(local.loveNotes, remote.loveNotes ?? []),
     lastModifiedAt: Math.max(local.lastModifiedAt, remote.lastModifiedAt ?? 0),
-  };
+  });
 }
