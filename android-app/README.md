@@ -16,7 +16,7 @@ APK'nın oturumu Chrome'dan ayrıdır; Chrome'da giriş yapılmış olması APK'
 
 Paket web görünümüyle birlikte pencere arka planını, yükleme/hata alanını, yeniden deneme düğmesini ve sistem çubuğu simgelerini de temaya uyarlar. Açık/koyu tercihi sonraki açılışlarda korunur. Sistem seçeneği Android’in gece modunu izler; özel tema tercihi sistem değişince değiştirilmez. Normal APK güncellemesinde eşleşme ve uygulama verisi korunur.
 
-Yeni doğrudan native sürüm ADSEAndroid/2.8 işaretini gönderir. Güvenilir ADSE sayfasının üst çerçevesinden gelen adse://theme mesajı yalnızca üç tercih ve iki renk modu kabul eder; dış intent filtresine kayıtlı değildir. Yanlış kaynak, alt çerçeve, ilave/tekrarlanan parametreler ve tutarsız tercihler reddedilir. JavaScript–Java nesne köprüsü eklenmez. Android’in gerçek sistem modu, güvenilir sayfaya yalnızca sabit bir boolean DOM olayıyla bildirilir; böylece WebView’ın Activity temasına bağlı renk modu sinyali sistem tercihini yanlış yönlendirmez. Otomatik renk ters çevirme kullanılmaz.
+Yeni doğrudan native sürüm ADSEAndroid/2.9 işaretini gönderir. Güvenilir ADSE sayfasının üst çerçevesinden gelen adse://theme mesajı yalnızca üç tercih ve iki renk modu kabul eder; dış intent filtresine kayıtlı değildir. Yanlış kaynak, alt çerçeve, ilave/tekrarlanan parametreler ve tutarsız tercihler reddedilir. JavaScript–Java nesne köprüsü eklenmez. Android’in gerçek sistem modu, güvenilir sayfaya yalnızca sabit bir boolean DOM olayıyla bildirilir; böylece WebView’ın Activity temasına bağlı renk modu sinyali sistem tercihini yanlış yönlendirmez. Otomatik renk ters çevirme kullanılmaz.
 
 ## Açılış melodisi
 
@@ -42,7 +42,7 @@ Sunucu HTTP v1 **yalnız data** mesajı göndermelidir: `type=adse-new-changes`,
 
 ## Uygulama içinden Android güncellemesi
 
-2.8.0 / versionCode 9 doğrudan APK sürümü `ADSEAndroid/2.8` işaretini gönderir; 2.6 ile eklenen uygulama içi güncelleyiciyi içerir. Kullanıcının **Güncellemeyi kontrol et** dokunuşu, sabit Pages manifestini kontrol eder, daha yeni APK'yı uygulamanın özel önbelleğine indirir ve sayfa hâlâ güvenilir/öndeyse Android'in kurulum onayını açar. APK'yı dosya yöneticisinde aramak veya tarayıcıya göndermek gerekmez. İlk kurulum veya bu yeteneği taşımayan eski bir APK'dan geçiş yine bir kez APK kurulmasını gerektirir.
+2.9.0 / versionCode 10 doğrudan APK sürümü `ADSEAndroid/2.9` işaretini gönderir; 2.6 ile eklenen uygulama içi güncelleyiciyi içerir. Kullanıcının **Güncellemeyi kontrol et** dokunuşu, sabit Pages manifestini kontrol eder, daha yeni APK'yı uygulamanın özel önbelleğine indirir ve sayfa hâlâ güvenilir/öndeyse Android'in kurulum onayını açar. APK'yı dosya yöneticisinde aramak veya tarayıcıya göndermek gerekmez. İlk kurulum veya bu yeteneği taşımayan eski bir APK'dan geçiş yine bir kez APK kurulmasını gerektirir.
 
 Manifestin `android` nesnesi `version`, `versionCode`, küçük harf SHA-256 `sha256`, byte cinsinden `size` ve `url` alanlarını taşır. Tek kabul edilen başlangıç adresi `https://github.com/Makel196/adse/releases/download/v<version>/ADSE.apk` biçimidir; `latest` veya başka depo/dosya kabul edilmez. En fazla dört yönlendirme, yalnız resmî GitHub release CDN alanlarına ve HTTPS üzerinden izlenir. İndirme en fazla 80 MiB'dır; ağ bağlantısı/okuma zaman aşımı ve işlem süresi sınırlıdır. Dosya uzunluğu, hash, gerçek APK paket adı, manifestle aynı ve kurulu olandan büyük versionCode, sürüm adı ve kurulu APK'nın mevcut imzalayan sertifikaları ayrı ayrı doğrulanır. Manifestte yazılı bir sertifika kimliği güven kaynağı sayılmaz.
 
@@ -50,7 +50,7 @@ Kurulum Android `PackageInstaller` oturumu üzerinden yapılır. Android 12+ iç
 
 Dar `adse://update` köprüsü yalnız `action=check|status|install` ve geçerli sayfanın `token` alanını kabul eder. Güvenilir ana sayfa/ana çerçeve, GET, yönlendirme olmaması ve Activity'nin önde olması gerekir; `check` ve `install` gerçek dokunuş ister. `status` yalnız durum bildirir, indirme/kurulum başlatmaz. `adse-update-status` olayı kontrol, indirme yüzdesi, izin, hazır/kurulum/güncel/hata durumlarını bildirir. Kapalı uygulamaya yeni sürüm FCM bildirimi bu yoldan bağımsızdır; bildirim gelmesi kendiliğinden indirme veya kurulum yapmaz.
 
-Varsayılan `direct` flavor, yalnız kendi manifestinde `REQUEST_INSTALL_PACKAGES` taşır. `-Distribution play` gelecekteki mağaza paketi için bu izni dışarıda bırakır, kendini `ADSEAndroid/2.8 ADSEDistribution/Play` olarak işaretler ve APK güncelleyiciyi kapatır. Doğrudan flavor dahi Google Play'den (`com.android.vending`) yüklenmişse bu yolu reddeder. Bu ayrım Google Play yayını veya Play In-App Updates desteğinin mevcut olduğu anlamına gelmez; Play Core akışı ayrıca uygulanmalıdır. Play çıktısı doğrudan dağıtımın `ADSE.apk` dosyasının yerine kopyalanmaz.
+Varsayılan `direct` flavor, yalnız kendi manifestinde `REQUEST_INSTALL_PACKAGES` taşır. `-Distribution play` gelecekteki mağaza paketi için bu izni dışarıda bırakır, kendini `ADSEAndroid/2.9 ADSEDistribution/Play` olarak işaretler ve APK güncelleyiciyi kapatır. Doğrudan flavor dahi Google Play'den (`com.android.vending`) yüklenmişse bu yolu reddeder. Bu ayrım Google Play yayını veya Play In-App Updates desteğinin mevcut olduğu anlamına gelmez; Play Core akışı ayrıca uygulanmalıdır. Play çıktısı doğrudan dağıtımın `ADSE.apk` dosyasının yerine kopyalanmaz.
 
 ## Yerel tam ekran ve deneysel site oynatıcısı
 
@@ -86,15 +86,25 @@ Normal site doğrulamasının yüklenmesi için yalnız `https://challenges.clou
 
 Bildirim izni daha önce reddedilmişse mevcut gerçek dokunuş gerektiren enable eylemi yalnız ADSE'nin Android bildirim ayarlarını açar; başka uygulama veya serbest intent kabul edilmez. Yanıtsız native durum kontrolü 8 saniyede tekrar denenebilir hataya döner. İzin isteğinin gönderilememesi, çevrimdışı olma veya henüz hazır olmayan sayfa bağlantısı açıklanır. İzin verilmesi sunucu gönderiminin hazır olduğu anlamına gelmez; Supabase özel değerleri tamamlanmalıdır.
 
+## ADSE içinde film oynatıcısı
+
+Android 2.9’da normal HTML5 oynatıcı ilk kez gerçekten oynadıktan sonra aynı izole WebView, ADSE izleme odasındaki 16:9 alana yerleşir. Video kendi kaynak belgesinde kalır; DOM başka kökene taşınmaz, medya adresi okunmaz, video indirilmez/proxy yapılmaz. Yalnız doğrulanmış tek `.mobi` oynatıcı ve onun tek normal `.nl` çerçevesi yerel CSS ile görsel olarak odaklanır. İki belge odaklamayı onaylamazsa site görünümü korunur. Eski APK mevcut film penceresi davranışını kullanır.
+
+Hazırlık sayfasındaki başlık Manrope, ADSE simgesi, açık/koyu tema, düşük squircle köşeleri ve 44 dp dokunma alanlı 30 dp kapatma yüzeyi kullanır. Yerleşik görünümde ADSE'nin kendi yönetici düğmeleri, zaman ve yerel ses ayarı ile sesli görüşme alanı görünürdür. Native tam ekran aynı görünümü yerinde büyütür; yönetici kontrolleri mevcut ana sayfa protokolüne gider, izleyici ortak kontrol yayımlayamaz. Geri önce tam ekrandan çıkar. Aktivite veya video yeniden oluşturulmaz.
+
+Ana WebView'daki `adseSiteLayout` yalnız tam ADSE HTTPS kökeninden, ana çerçevede, güncel güvenilir URL/ön plan/nesil/oturum/nonce ile sınırlı JSON geometri kabul eder. Açma veya oynatma yetkisi taşımaz. Kaydırma, kesen üst öğeler, başka panelin örtmesi, klavye ve ekran boyutu izlenir. Sayılar sınırlıdır; clip alanı video ve viewport içinde olmalıdır. Görünmeyen alan sıfır boyutla çizim/dokunmadan çıkarılırken video görünümünün kendi boyutları korunur; oynatma veya mikrofon komutu üretilmez.
+
+Süre ve ses seviyesi yalnız yerel okunur bilgidir. Sonlu volume komutu sistem sesini değiştirmez; olağan başlangıç ayarı sitenin sessiz tercihini korur, açık kullanıcı ses ayarı ilk oynatma sonrasında yerel sessizi kaldırabilir. Bu bilgiler Realtime ortak duruma eklenmez. Tam ekran da yereldir. Kaynak/sertifika/CSP/SOP/DRM ve ilk kullanıcı dokunuşu koşulları korunur.
+
 ## Yeniden derleme
 
 Windows için JDK ve Android SDK kurulu olmalıdır. Bu bilgisayardaki Android Studio JBR 21, SDK 36 / Build Tools 35.0.0, Android Gradle Plugin 8.12.0 ve Gradle 8.13 kullanılmıştır. Resmî Gradle wrapper dosyaları projededir; dağıtımın SHA-256 özeti sabitlenmiştir. İlk kullanımda Gradle önbellekte yoksa resmî dağıtım indirilir ve özeti doğrulanır. Yeni SDK lisansları otomatik kabul edilmez.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Android.ps1 -VersionName 2.8.0 -VersionCode 9
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Android.ps1 -VersionName 2.9.0 -VersionCode 10
 ```
 
-APK'lar `android-app/artifacts/ADSE-2.8.0.apk` ve `android-app/artifacts/ADSE.apk` olarak hazırlanır. Script yerel URL/davet, açılış, bildirim ve güncelleme istek politikası, dokunuş sırası, imza eşleme ve PCM kontrollerini, release derlemesini ve lint'i çalıştırır; APK imzasını, hizalamasını ve manifest bilgisini doğrular. `build-info.json` dosyasında APK'nın SHA-256 özeti, byte uzunluğu ve değişmez sürüm indirme adresi bulunur. Native sürüm varsayılanı web sürümünden bağımsızdır. Eksik önbellek bağımlılıklarını resmî Maven depolarından almak gerekirse `-Online` kullanılabilir; SDK paketi indirme kapalıdır. Farklı kurulumlarda `-JdkPath` ve `-SdkPath` verilebilir.
+APK'lar `android-app/artifacts/ADSE-2.9.0.apk` ve `android-app/artifacts/ADSE.apk` olarak hazırlanır. Script yerel URL/davet, açılış, bildirim ve güncelleme istek politikası, dokunuş sırası, imza eşleme ve PCM kontrollerini, release derlemesini ve lint'i çalıştırır; APK imzasını, hizalamasını ve manifest bilgisini doğrular. `build-info.json` dosyasında APK'nın SHA-256 özeti, byte uzunluğu ve değişmez sürüm indirme adresi bulunur. Native sürüm varsayılanı web sürümünden bağımsızdır. Eksik önbellek bağımlılıklarını resmî Maven depolarından almak gerekirse `-Online` kullanılabilir; SDK paketi indirme kapalıdır. Farklı kurulumlarda `-JdkPath` ve `-SdkPath` verilebilir.
 
 `google-services.json` eksikken release scripti durur. Yalnız yerel Java derleme/lint kontrolü için `-AllowUnconfiguredPush` kullanılabilir; bu seçenek release imzasını okumaz, APK hazırlamaz ve `artifacts` dosyalarını değiştirmez. Google Services eklentisi yalnız istemci dosyası mevcutken uygulanır; Firebase SDK bağımlılıkları dosya olmadan da derlenebilir.
 

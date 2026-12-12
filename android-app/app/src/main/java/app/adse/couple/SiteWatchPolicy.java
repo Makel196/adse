@@ -58,12 +58,71 @@ public final class SiteWatchPolicy {
     public static boolean playback(double position, double rate) {
         return Double.isFinite(position) && position >= 0 && position <= 86400 && Double.isFinite(rate) && rate >= 0.25 && rate <= 2;
     }
+    public static boolean media(double duration, double volume) {
+        return Double.isFinite(duration) && duration >= 0 && duration <= 86400 && Double.isFinite(volume) && volume >= 0 && volume <= 1;
+    }
+    /** Android JSONObject accepts non-JSON syntax and overwrites duplicates; geometry does not. */
+    public static boolean layoutJson(String text) {
+        if(text==null||text.length()>2048) return false;
+        String number="-?(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?";
+        String field="(?:\"(?:session|token)\"\\s*:\\s*\"[a-f0-9-]{1,80}\"|\"(?:x|y|width|height|clipX|clipY|clipWidth|clipHeight|viewportWidth|viewportHeight)\"\\s*:\\s*"+number+"|\"(?:visible|canControl)\"\\s*:\\s*(?:true|false))";
+        if(!text.matches("\\s*\\{\\s*"+field+"(?:\\s*,\\s*"+field+")*\\s*\\}\\s*")) return false;
+        for(String key:new String[]{"session","token","x","y","width","height","clipX","clipY","clipWidth","clipHeight","viewportWidth","viewportHeight","visible","canControl"}) {
+            java.util.regex.Matcher matcher=java.util.regex.Pattern.compile("\\\""+key+"\\\"\\s*:").matcher(text);
+            if(!matcher.find()||matcher.find()) return false;
+        }
+        return true;
+    }
+    /** Finite CSS geometry supplied only by the authenticated top ADSE document. */
+    public static final class Layout {
+        public final double x, y, width, height, clipX, clipY, clipWidth, clipHeight, viewportWidth, viewportHeight;
+        public final boolean visible, canControl;
+        private Layout(double[] v, boolean visible, boolean canControl) {
+            x=v[0]; y=v[1]; width=v[2]; height=v[3]; clipX=v[4]; clipY=v[5]; clipWidth=v[6]; clipHeight=v[7]; viewportWidth=v[8]; viewportHeight=v[9];
+            this.visible=visible; this.canControl=canControl;
+        }
+    }
+    public static Layout layout(double[] v, boolean visible, boolean canControl) {
+        if (v == null || v.length != 10) return null;
+        for (int i=0; i<v.length; i++) if (!Double.isFinite(v[i]) || v[i] > 8192 || v[i] < (i < 2 ? -8192 : 0)) return null;
+        if (!visible) return new Layout(v, false, canControl);
+        if (v[2] < 1 || v[3] < 1 || v[6] < 1 || v[7] < 1 || v[8] < 1 || v[9] < 1) return null;
+        final double epsilon = 0.1;
+        if (v[4] < Math.max(0,v[0])-epsilon || v[5] < Math.max(0,v[1])-epsilon ||
+            v[4]+v[6] > Math.min(v[8],v[0]+v[2])+epsilon || v[5]+v[7] > Math.min(v[9],v[1]+v[3])+epsilon) return null;
+        return new Layout(v, true, canControl);
+    }
+    public static final class Placement {
+        public final int left,top,width,height,childLeft,childTop,childWidth,childHeight;
+        private Placement(int left,int top,int width,int height,int childLeft,int childTop,int childWidth,int childHeight) {
+            this.left=left; this.top=top; this.width=width; this.height=height; this.childLeft=childLeft; this.childTop=childTop; this.childWidth=childWidth; this.childHeight=childHeight;
+        }
+    }
+    public static Placement place(Layout layout,int primaryWidth,int primaryHeight,int offsetX,int offsetY,Placement previous) {
+        if(layout==null) return null;
+        if(!layout.visible) return previous==null?null:new Placement(previous.left,previous.top,0,0,previous.childLeft,previous.childTop,previous.childWidth,previous.childHeight);
+        if(primaryWidth<1||primaryHeight<1) return null;
+        double scaleX=primaryWidth/layout.viewportWidth,scaleY=primaryHeight/layout.viewportHeight;
+        double clipLeft=Math.max(0,Math.max(layout.x,layout.clipX)),clipTop=Math.max(0,Math.max(layout.y,layout.clipY));
+        double clipRight=Math.min(layout.viewportWidth,Math.min(layout.x+layout.width,layout.clipX+layout.clipWidth)),clipBottom=Math.min(layout.viewportHeight,Math.min(layout.y+layout.height,layout.clipY+layout.clipHeight));
+        int left=(int)Math.floor(clipLeft*scaleX),top=(int)Math.floor(clipTop*scaleY);
+        int right=Math.min(primaryWidth,(int)Math.ceil(clipRight*scaleX)),bottom=Math.min(primaryHeight,(int)Math.ceil(clipBottom*scaleY));
+        int fullWidth=(int)Math.round(layout.width*scaleX),fullHeight=(int)Math.round(layout.height*scaleY);
+        if(fullWidth<1||fullHeight<1||fullWidth>8192||fullHeight>8192||right<=left||bottom<=top) return null;
+        return new Placement(offsetX+left,offsetY+top,right-left,bottom-top,(int)Math.round(layout.x*scaleX)-left,(int)Math.round(layout.y*scaleY)-top,fullWidth,fullHeight);
+    }
     public static final class Request {
         public final String action, session, url;
-        public final boolean playing;
-        public final double position, rate;
+        public final boolean playing, unmute;
+        public final double position, rate, value;
         private Request(String action, String session, String url, boolean playing, double position, double rate) {
-            this.action = action; this.session = session; this.url = url; this.playing = playing; this.position = position; this.rate = rate;
+            this(action, session, url, playing, position, rate, 0);
+        }
+        private Request(String action, String session, String url, boolean playing, double position, double rate, double value) {
+            this(action,session,url,playing,position,rate,value,false);
+        }
+        private Request(String action, String session, String url, boolean playing, double position, double rate, double value, boolean unmute) {
+            this.action = action; this.session = session; this.url = url; this.playing = playing; this.position = position; this.rate = rate; this.value=value; this.unmute=unmute;
         }
     }
     public static Request parse(String value, String currentUrl, boolean mainFrame, String method,
@@ -85,6 +144,13 @@ public final class SiteWatchPolicy {
                 return url == null ? null : new Request(action, session, url, false, 0, 1);
             }
             if (("close".equals(action) || "status".equals(action)) && fields.size() == 3) return new Request(action, session, null, false, 0, 1);
+            if ("fullscreen".equals(action) && gesture && fields.size() == 3) return new Request(action, session, null, false, 0, 1);
+            if ("volume".equals(action) && (fields.size() == 4 || fields.size() == 5 && "1".equals(fields.get("unmute")))) {
+                String volumeText = fields.get("value");
+                if (volumeText == null || !volumeText.matches("(?:0|1)(?:\\.[0-9]{1,6})?")) return null;
+                double volume = Double.parseDouble(volumeText);
+                return media(0,volume) ? new Request(action, session, null, false, 0, 1, volume, fields.size()==5) : null;
+            }
             if (!"apply".equals(action) || fields.size() != 6 || !("0".equals(fields.get("playing")) || "1".equals(fields.get("playing")))) return null;
             String position = fields.get("position"), rate = fields.get("rate");
             if (position == null || rate == null || !position.matches("(?:0|[1-9][0-9]{0,4})(?:\\.[0-9]{1,6})?") || !rate.matches("(?:0|[1-9][0-9]{0,4})(?:\\.[0-9]{1,6})?")) return null;

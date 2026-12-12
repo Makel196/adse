@@ -25,6 +25,7 @@ public final class VideoFullscreen {
     private FrameLayout container;
     private View custom;
     private WebChromeClient.CustomViewCallback callback;
+    private Runnable surfaceRestore;
     private int systemUi, behavior;
     private boolean statusVisible, navigationVisible;
     private int[] padding;
@@ -34,11 +35,21 @@ public final class VideoFullscreen {
         if (source == null || view == null || reply == null || completed.contains(reply) || owner != null ||
             activity.isFinishing() || activity.isDestroyed() || !permitted.getAsBoolean() || view.getParent() != null) { finish(reply); return; }
         owner = source; custom = view; callback = reply;
-        systemUi = activity.getWindow().getDecorView().getSystemUiVisibility();
-        padding = new int[] { root.getPaddingLeft(), root.getPaddingTop(), root.getPaddingRight(), root.getPaddingBottom() };
+        concealBars();
         container = new FrameLayout(activity); container.setBackgroundColor(Color.BLACK);
         container.addView(view, new FrameLayout.LayoutParams(-1, -1));
-        root.setPadding(0, 0, 0, 0); root.addView(container, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(container, new FrameLayout.LayoutParams(-1, -1));
+    }
+    /** Expand an existing attached surface in place; no detach, media command or HTML fullscreen call. */
+    public boolean expand(WebView source, BooleanSupplier permitted, Runnable enter, Runnable restore) {
+        if(source==null||owner!=null||activity.isFinishing()||activity.isDestroyed()||!permitted.getAsBoolean()) return false;
+        owner=source; surfaceRestore=restore; concealBars();
+        try { enter.run(); return true; } catch(RuntimeException ignored) { exit(); return false; }
+    }
+    private void concealBars() {
+        systemUi = activity.getWindow().getDecorView().getSystemUiVisibility();
+        padding = new int[] { root.getPaddingLeft(), root.getPaddingTop(), root.getPaddingRight(), root.getPaddingBottom() };
+        root.setPadding(0, 0, 0, 0);
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsets insets = root.getRootWindowInsets();
             statusVisible = insets == null || insets.isVisible(WindowInsets.Type.statusBars());
@@ -70,6 +81,8 @@ public final class VideoFullscreen {
         }
         if (padding != null) root.setPadding(padding[0], padding[1], padding[2], padding[3]);
         padding = null;
+        Runnable restore=surfaceRestore; surfaceRestore=null;
+        if(restore!=null) restore.run();
         finish(reply); restored.run(); root.requestApplyInsets();
         return true;
     }

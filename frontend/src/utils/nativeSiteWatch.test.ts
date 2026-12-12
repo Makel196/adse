@@ -1,27 +1,28 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createNativeSiteWatchController, parseNativeSiteWatchState, parseNativeSiteWatchStatus, supportsNativeSiteWatch } from "../services/nativeSiteWatchService";
+import { clipNativeSiteSlot, createNativeSiteWatchController, observeNativeSiteSlot, parseNativeSiteWatchState, parseNativeSiteWatchStatus, supportsInlineNativeSiteWatch, supportsNativeSiteWatch, validNativeSiteLayout, type NativeSiteLayout } from "../services/nativeSiteWatchService";
 
 const film = "https://www.hdfilmcehennemi.nl/the-thing-sey-1-hd-hdf-hdf-7/";
 const token = "a".repeat(32);
 function fixture() {
-  const model = { visible: true, current: true, token, supported: true, now: 1000, next: 0, failSession: false, sent: [] as string[], status: [] as string[], messages: [] as string[], states: [] as any[], localStarts: [] as any[], closed: [] as any[] };
+  const model = { visible: true, current: true, token, supported: true, inline: false, canControl: true, layouts: [] as Record<string, unknown>[], now: 1000, next: 0, failSession: false, sent: [] as string[], status: [] as string[], messages: [] as string[], states: [] as any[], localStarts: [] as any[], closed: [] as any[] };
   const events = new EventTarget();
   const documentEvents = new EventTarget();
   const timers = new Map<number, () => void>(); let timerId = 0;
   const player = createNativeSiteWatchController({
-    url: film, isCurrent: () => model.current,
+    url: film, isCurrent: () => model.current, canControl: () => model.canControl,
     onStatus: (status, message) => { model.status.push(status); model.messages.push(message); },
     onState: state => model.states.push(state), onLocalStart: state => model.localStarts.push(state), onClosed: state => model.closed.push(state),
   }, {
     events, documentEvents, visible: () => model.visible, token: () => model.token, supported: () => model.supported,
+    inlineSupported: () => model.inline, postLayout: message => { model.layouts.push(message); return true; },
     newSession: () => { if (model.failSession) throw new Error("Unavailable randomUUID"); return `aaaaaaaa-aaaa-4aaa-8aaa-${String(++model.next).padStart(12, "0")}`; },
     send: uri => model.sent.push(uri), now: () => model.now,
     setTimer: callback => { const id = ++timerId; timers.set(id, callback); return id; }, clearTimer: id => { timers.delete(id as number); },
   });
   const fire = (name: string, detail: unknown) => events.dispatchEvent(Object.assign(new Event(name), { detail }));
   const session = () => new URL(model.sent.findLast(uri => uri.includes("action=open"))!).searchParams.get("session")!;
-  const status = (value = "ready", id = session()) => fire("adse-site-watch-status", { session: id, status: value, message: value });
+  const status = (value = "ready", id = session(), changes = {}) => fire("adse-site-watch-status", { session: id, status: value, message: value, ...changes });
   const state = (changes = {}, id = session()) => fire("adse-site-watch-state", { session: id, sequence: 1, playing: false, position: 0, rate: 1, ...changes });
   return { model, player, events, documentEvents, session, status, state, timers, timeout: () => { for (const callback of [...timers.values()]) callback(); } };
 }
@@ -186,7 +187,7 @@ describe("bounded native site watch", () => {
     const base = { session: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", sequence: 1, playing: false, position: 0, rate: 1 };
     assert.ok(parseNativeSiteWatchState(base));
     const localOnly = parseNativeSiteWatchState({ ...base, fullscreen: true, volume: 0.5 });
-    assert.deepEqual(localOnly, base, "screen size and volume never become shared playback fields");
+    assert.deepEqual(localOnly, { ...base, volume: 0.5 }, "local volume is read back without accepting fullscreen as shared state");
     for (const change of [{ position: NaN }, { position: 86400.001 }, { position: -1 }, { rate: 4 }, { rate: 0.24 }, { playing: 1 }, { sequence: 0 }, { sequence: 1.5 }, { session: "javascript:bad" }, { initial: "yes" }]) assert.equal(parseNativeSiteWatchState({ ...base, ...change }), null);
     assert.equal(parseNativeSiteWatchStatus({ session: base.session, status: "ready", message: "x".repeat(321) }), null);
     assert.equal(parseNativeSiteWatchStatus({ session: base.session, status: "synced", message: "" }), null);
@@ -195,5 +196,146 @@ describe("bounded native site watch", () => {
     assert.equal(f.player.apply({ playing: true, position: 1, rate: Infinity }), false);
     assert.equal(f.model.sent.length, count);
     f.player.dispose();
+  });
+});
+
+describe("inline native player presentation", () => {
+  const geometry = (): NativeSiteLayout => ({ x: 20, y: 100, width: 320, height: 180, clipX: 20, clipY: 100, clipWidth: 320, clipHeight: 180, viewportWidth: 360, viewportHeight: 700, visible: true, canControl: true });
+
+  it("advertises inline playback only on a finite Android 2.9 or newer runtime", () => {
+    for (const ua of ["ADSEAndroid/2.9", "Android ADSEAndroid/2.9.0", "ADSEAndroid/2.10 ADSEDistribution/Play", "ADSEAndroid/3.0"]) assert.equal(supportsInlineNativeSiteWatch(ua), true);
+    for (const ua of ["ADSEAndroid/2.8", "ADSEAndroid/2.9-beta", "ADSEAndroidish/2.9", "ADSEAndroid/999999999999999999999999.0", "Chrome/150 Android"]) assert.equal(supportsInlineNativeSiteWatch(ua), false);
+  });
+
+  it("clips a partially scrolled player against the viewport and sheet scroll area", () => {
+    const result = clipNativeSiteSlot({ x: 10, y: -40, width: 320, height: 180 }, { x: 0, y: 0, width: 360, height: 700 }, [{ x: 20, y: 80, width: 300, height: 500 }], false);
+    assert.deepEqual(result, { x: 10, y: -40, width: 320, height: 180, clipX: 20, clipY: 80, clipWidth: 300, clipHeight: 60, viewportWidth: 360, viewportHeight: 700, visible: true, canControl: false });
+    assert.equal(validNativeSiteLayout(result), true);
+    for (const rect of [{ x: 0, y: 800, width: 320, height: 180 }, { x: Infinity, y: 0, width: 320, height: 180 }]) {
+      const hidden = clipNativeSiteSlot(rect, { x: 0, y: 0, width: 360, height: 700 }, [], true);
+      assert.equal(hidden.visible, false);
+      assert.equal(hidden.width, 0);
+      assert.equal(validNativeSiteLayout(hidden), true);
+    }
+    assert.equal(validNativeSiteLayout({ ...geometry(), clipHeight: 700 }), false);
+    assert.equal(validNativeSiteLayout({ ...geometry(), extra: "not a layout capability" }), false);
+    assert.equal(validNativeSiteLayout({ ...geometry(), canControl: "yes" }), false);
+  });
+
+  it("waits for the native session ACK, deduplicates layout, and force-resends after presentation changes", () => {
+    const f = fixture(); f.model.inline = true;
+    f.player.layout(geometry()); f.player.open();
+    assert.equal(f.model.layouts.length, 0, "layout cannot race ahead of the open URI on another bridge");
+    f.status("opening", f.session(), { presentation: "page" });
+    assert.equal(f.model.layouts.length, 1);
+    assert.deepEqual(Object.keys(f.model.layouts[0]).sort(), ["session", "token", ...Object.keys(geometry())].sort());
+    assert.equal(f.model.layouts[0].session, f.session());
+    assert.equal(f.model.layouts[0].token, token);
+    f.player.layout(geometry());
+    assert.equal(f.model.layouts.length, 1);
+    f.status("ready", f.session(), { presentation: "player", duration: 7200, volume: 0.35 });
+    assert.equal(f.model.layouts.length, 2, "new native presentation gets a fresh placement even when coordinates match");
+    assert.equal(f.player.getDuration(), 7200);
+    assert.equal(f.player.getVolume(), 0.35);
+    assert.equal(f.player.getPresentation(), "player");
+    f.state({ playing: true, duration: 7200, volume: 0.2 });
+    assert.deepEqual(Object.keys(f.model.states[0]).sort(), ["playing", "position", "rate"]);
+    assert.equal(f.player.getVolume(), 0.2);
+    assert.equal(f.player.setVolume(0.6), true);
+    assert.equal(new URL(f.model.sent.at(-1)!).searchParams.has("unmute"), false);
+    assert.equal(f.player.setVolume(0.6, true), true);
+    assert.equal(new URL(f.model.sent.at(-1)!).searchParams.get("unmute"), "1");
+    assert.equal(f.player.fullscreen(), true);
+    assert.equal(new URL(f.model.sent.at(-1)!).searchParams.get("action"), "fullscreen");
+    f.model.current = false;
+    assert.equal(f.player.layout({ ...geometry(), y: 120, clipY: 120 }), false);
+    f.player.dispose();
+    assert.equal(f.model.layouts.at(-1)!.visible, false, "the old session can hide only its own native surface on cleanup");
+    assert.equal(f.model.layouts.at(-1)!.session, f.session());
+    const count = f.model.layouts.length;
+    assert.equal(f.player.layout(geometry()), false);
+    assert.equal(f.model.layouts.length, count);
+  });
+
+  it("routes fullscreen host controls through playback publication and rejects stale, viewer or malformed controls", () => {
+    const f = fixture(); f.model.inline = true; f.player.open(); f.status("ready", f.session(), { presentation: "fullscreen" }); f.state({ playing: true, position: 20 });
+    f.model.states.length = 0;
+    const event = (value: unknown) => f.events.dispatchEvent(Object.assign(new Event("adse-site-watch-control"), { detail: value }));
+    const sent = f.model.sent.length;
+    event({ session: f.session(), action: "toggle" });
+    assert.deepEqual(f.model.states.at(-1), { playing: false, position: 20, rate: 1 });
+    event({ session: f.session(), action: "seek", position: 120 });
+    assert.deepEqual(f.model.states.at(-1), { playing: true, position: 120, rate: 1 });
+    assert.equal(f.model.sent.length, sent, "native controls do not directly play or seek before the host publisher applies its state");
+    const count = f.model.states.length;
+    f.model.canControl = false; event({ session: f.session(), action: "toggle" }); f.model.canControl = true;
+    for (const value of [{ session: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", action: "toggle" }, { session: f.session(), action: "toggle", position: 4 }, { session: f.session(), action: "seek", position: NaN }, { session: f.session(), action: "seek", position: 86401 }]) event(value);
+    assert.equal(f.model.states.length, count);
+    f.player.dispose(); event({ session: f.session(), action: "toggle" });
+    assert.equal(f.model.states.length, count);
+  });
+
+  it("rejects invalid local media metadata without accepting shared volume or fullscreen fields", () => {
+    const base = { session: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", sequence: 1, playing: false, position: 0, rate: 1 };
+    for (const invalid of [{ duration: NaN }, { duration: 86401 }, { volume: -0.01 }, { volume: 1.01 }]) {
+      assert.equal(parseNativeSiteWatchState({ ...base, ...invalid }), null);
+      assert.equal(parseNativeSiteWatchStatus({ session: base.session, status: "ready", message: "", ...invalid }), null);
+    }
+    assert.equal(parseNativeSiteWatchStatus({ session: base.session, status: "ready", message: "", presentation: "floating-other-app" }), null);
+  });
+
+  it("tracks sheet clipping and modal occlusion with one animation frame, then disconnects every observer", () => {
+    const originalResize = Object.getOwnPropertyDescriptor(globalThis, "ResizeObserver");
+    const originalMutation = Object.getOwnPropertyDescriptor(globalThis, "MutationObserver");
+    const observers: Array<{ callback: () => void; disconnected: boolean }> = [];
+    class Observer {
+      disconnected = false;
+      constructor(public callback: () => void) { observers.push(this); }
+      observe() {}
+      disconnect() { this.disconnected = true; }
+    }
+    Object.defineProperty(globalThis, "ResizeObserver", { configurable: true, value: Observer });
+    Object.defineProperty(globalThis, "MutationObserver", { configurable: true, value: Observer });
+    try {
+      const frames = new Map<number, FrameRequestCallback>(); let frameId = 0;
+      const doc = Object.assign(new EventTarget(), { visibilityState: "visible", documentElement: {} });
+      const view = Object.assign(new EventTarget(), { innerWidth: 360, innerHeight: 700,
+        visualViewport: Object.assign(new EventTarget(), { width: 360, height: 700, offsetLeft: 0, offsetTop: 0, scale: 1 }),
+        requestAnimationFrame(callback: FrameRequestCallback) { frames.set(++frameId, callback); return frameId; },
+        cancelAnimationFrame(id: number) { frames.delete(id); },
+        getComputedStyle(element: unknown) { return { opacity: "1", display: "block", visibility: "visible", overflowX: "visible", overflowY: element === parent ? "auto" : "visible" }; },
+      });
+      const parent = { parentElement: null, hasAttribute: () => false, clientLeft: 0, clientTop: 0, clientWidth: 320, clientHeight: 400,
+        getBoundingClientRect: () => ({ x: 20, y: 100, width: 320, height: 400 }) };
+      const slot = { ownerDocument: doc, isConnected: true, parentElement: parent, hasAttribute: () => false,
+        getClientRects: () => [{}], getBoundingClientRect: () => ({ x: 20, y: 60, width: 320, height: 180 }), contains: () => false };
+      let hit: unknown = slot;
+      Object.assign(doc, { defaultView: view, elementFromPoint: () => hit });
+      const sent: NativeSiteLayout[] = [];
+      const tracking = observeNativeSiteSlot(slot as unknown as HTMLElement, value => sent.push(value), () => false);
+      const flush = () => { const pending = [...frames.values()]; frames.clear(); pending.forEach(callback => callback(0)); };
+      tracking.refresh(); doc.dispatchEvent(new Event("scroll")); view.dispatchEvent(new Event("resize")); observers.forEach(observer => observer.callback());
+      assert.equal(frames.size, 1, "scroll/resize/mutation updates coalesce before measuring");
+      flush();
+      assert.equal(sent[0].visible, true);
+      assert.equal(sent[0].clipY, 100, "native video cannot paint over the sheet header above its scrolling content");
+      assert.equal(sent[0].clipHeight, 140);
+      assert.equal(sent[0].canControl, false);
+      hit = { role: "dialog", backdrop: true }; observers[1].callback(); flush();
+      assert.equal(sent.at(-1)!.visible, false, "a new modal's backdrop occludes the native sibling view");
+      tracking.refresh();
+      const staleFrame = [...frames.values()][0];
+      tracking.dispose();
+      assert.equal(frames.size, 0);
+      assert.ok(observers.every(observer => observer.disconnected));
+      assert.equal(sent.at(-1)!.visible, false);
+      const count = sent.length;
+      staleFrame(0); doc.dispatchEvent(new Event("scroll")); view.dispatchEvent(new Event("resize"));
+      assert.equal(frames.size, 0);
+      assert.equal(sent.length, count, "old callbacks cannot measure or redisplay an unmounted slot");
+    } finally {
+      if (originalResize) Object.defineProperty(globalThis, "ResizeObserver", originalResize); else Reflect.deleteProperty(globalThis, "ResizeObserver");
+      if (originalMutation) Object.defineProperty(globalThis, "MutationObserver", originalMutation); else Reflect.deleteProperty(globalThis, "MutationObserver");
+    }
   });
 });

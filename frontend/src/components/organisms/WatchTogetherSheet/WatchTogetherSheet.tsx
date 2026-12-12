@@ -14,6 +14,7 @@ import { parseWatchSource, watchPosition } from "@/utils/watchTogether";
 import { APK_DOWNLOAD_URL } from "@/utils/installLinks";
 import { colors } from "@/constants/theme";
 import { getRoomVoiceIceServers } from "@/services/cloudService";
+import { supportsInlineNativeSiteWatch, type NativeSitePresentation } from "@/services/nativeSiteWatchService";
 
 function timeLabel(seconds: number): string {
   const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
@@ -40,6 +41,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
   const [error, setError] = useState<string | null>(null);
   const [playerError, setPlayerError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [sitePresentation, setSitePresentation] = useState<NativeSitePresentation | null>(null);
   const playerReady = useRef(false);
   const [needsPlay, setNeedsPlay] = useState(false);
   const [progress, setProgress] = useState({ position: 0, duration: 0 });
@@ -75,7 +77,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
       else if (!playing) media.pause();
     }
   }
-  useEffect(() => { playerReady.current = false; setReady(false); setNeedsPlay(false); setPlayerError(null); seekPreview.current = null; }, [watch.snapshot?.sessionId]);
+  useEffect(() => { playerReady.current = false; setReady(false); setSitePresentation(null); setNeedsPlay(false); setPlayerError(null); seekPreview.current = null; }, [watch.snapshot?.sessionId]);
   useEffect(() => {
     followSnapshot();
   }, [watch.snapshot, ready, connected, watch.hostPresent]);
@@ -182,6 +184,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     }).catch(() => setNeedsPlay(true));
   }
   const source = watch.snapshot?.source;
+  const sitePlayerControls = source?.kind === "site" && typeof navigator !== "undefined" && supportsInlineNativeSiteWatch(navigator.userAgent) && (sitePresentation === "player" || sitePresentation === "fullscreen");
   const hostName = watch.snapshot ? state.partnerProfiles?.[watch.snapshot.hostPartner]?.name || "Videoyu açan kişi" : "";
   const voiceActive = ["calling", "connecting", "connected"].includes(voice.status);
   const voiceLabel = voice.status === "connected" ? "Sesli görüşmedesiniz" : voice.status === "calling" ? "Aranıyor…" : voice.status === "connecting" ? "Ses bağlantısı kuruluyor…" : voice.status === "ringing" ? `${partnerName} arıyor` : "Sesin de yanımda olsun";
@@ -200,14 +203,14 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
           <strong style={{ fontSize: 13 }}>{watch.isHost ? "Odanın yöneticisi sensin" : watch.hostPresent ? `${hostName} yönetiyor` : "Yönetici odadan ayrıldı"}</strong>
           <p role="status" style={{ margin: "5px 0 0", fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>{watch.isHost ? "Başlatma, duraklatma, zaman ve hız senin telefonundan yönetilir." : watch.hostPresent ? "Oynatıcı yöneticiyi takip eder. İlk açılışta bu telefonda izlemeyi bir kez etkinleştirmen gerekebilir." : "Video beklemede. Yönetici dönebilir veya yeni bir video seçerek yeni oturum açabilirsin."} Ses ve tam ekran her telefonda ayrıdır.</p>
         </Surface>
-        <SharedVideoPlayer key={`${watch.scope}:${watch.snapshot!.sessionId}`} ref={player} source={source} sessionId={watch.snapshot!.sessionId} scopeKey={watch.scope} connected={connected} canControl={watch.isHost} onReady={() => { playerReady.current = true; setReady(true); setPlayerError(null); player.current?.setVolume(volume / 100); }} onReadyChange={value => { playerReady.current = value; setReady(value); }} onClosed={(position, rate) => { const snapshot = latest.current; const wasReady = playerReady.current; const cursor = wasReady || !snapshot ? position : watchPosition(snapshot); playerReady.current = false; setReady(false); setNeedsPlay(false); if (connected && watch.isHost) void watch.updatePlayback(false, cursor, wasReady ? rate : snapshot?.rate ?? rate).catch(report); }} onPlayback={playback} onError={setPlayerError} onAutoplayBlocked={() => setNeedsPlay(true)} />
+        <SharedVideoPlayer key={`${watch.scope}:${watch.snapshot!.sessionId}`} ref={player} source={source} sessionId={watch.snapshot!.sessionId} scopeKey={watch.scope} connected={connected} canControl={watch.isHost} onPresentationChange={setSitePresentation} onReady={() => { playerReady.current = true; setReady(true); setPlayerError(null); player.current?.setVolume(volume / 100); }} onReadyChange={value => { playerReady.current = value; setReady(value); }} onClosed={(position, rate) => { const snapshot = latest.current; const wasReady = playerReady.current; const cursor = wasReady || !snapshot ? position : watchPosition(snapshot); playerReady.current = false; setReady(false); setNeedsPlay(false); if (connected && watch.isHost) void watch.updatePlayback(false, cursor, wasReady ? rate : snapshot?.rate ?? rate).catch(report); }} onPlayback={playback} onError={setPlayerError} onAutoplayBlocked={() => setNeedsPlay(true)} />
         {playerError && <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: colors.danger }}>{playerError}</p>}
         {needsPlay && source.kind !== "site" && <Button fullWidth variant="secondary" icon="play-video" onClick={enableLocalPlayback}>{watch.isHost ? "Bu telefonda videoyu başlat" : "Bu telefonda izlemeyi etkinleştir"}</Button>}
         <div style={{ display: "grid", gridTemplateColumns: watch.isHost ? "minmax(0,1fr) minmax(0,1fr)" : "minmax(0,1fr)", gap: 8 }}>{watch.isHost && <Button fullWidth style={{ height: 56, minHeight: 56, padding: "8px 12px" }} icon={watch.snapshot?.playing ? "pause-video" : "play-video"} disabled={!ready || !connected} onClick={togglePlayback}>{watch.snapshot?.playing ? "Duraklat" : "Birlikte başlat"}</Button>}<Button fullWidth style={{ height: 56, minHeight: 56, padding: "8px 12px" }} variant="secondary" icon="sync" disabled={!connected || !watch.hostPresent} onClick={() => void watch.requestSync().catch(report)}>Aynı ana gel</Button></div>
-        {source.kind !== "site" ? <><div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: colors.textSecondary }}><span>{timeLabel(progress.position)}</span><span>{timeLabel(progress.duration)}</span></div>
+        {source.kind !== "site" || sitePlayerControls ? <><div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: colors.textSecondary }}><span>{timeLabel(progress.position)}</span><span>{timeLabel(progress.duration)}</span></div>
         <RoomRange label="Video zamanı" value={progress.position} max={Math.max(1, Math.floor(progress.duration))} disabled={!watch.isHost || !ready || !connected || !progress.duration} onChange={seek} />
         <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}><span>Video sesi</span><span>{volume}%</span></div>
-        <RoomRange label="Video ses seviyesi" value={volume} max={100} onChange={value => { setVolume(value); player.current?.setVolume(value / 100); }} /></> : <p style={{ margin: 0, fontSize: 11, lineHeight: 1.7, color: colors.textSecondary }}>{watch.isHost ? "Film zamanı ve hızı senin kontrolünde." : "Film zamanı ve hızı yöneticiyi takip eder; yerel değişiklikler onun konumuna geri döner."} Ses ve tam ekran yalnızca kendi telefonunu etkiler.</p>}
+        <RoomRange label="Video ses seviyesi" value={volume} max={100} onChange={value => { setVolume(value); player.current?.setVolume(value / 100, true); }} /></> : <p style={{ margin: 0, fontSize: 11, lineHeight: 1.7, color: colors.textSecondary }}>{watch.isHost ? "Film zamanı ve hızı senin kontrolünde." : "Film zamanı ve hızı yöneticiyi takip eder; yerel değişiklikler onun konumuna geri döner."} Ses ve tam ekran yalnızca kendi telefonunu etkiler.</p>}
         {watch.canShare && <details><summary style={{ minHeight: 44, display: "flex", alignItems: "center", fontSize: 12, color: colors.primary, cursor: "pointer" }}>Başka bir video seç</summary><div style={{ display: "grid", gap: 10 }}><Input label="Yeni izleme bağlantısı" value={url} onChange={setUrl} placeholder="YouTube, film sayfası veya video bağlantısı" maxLength={4096} /><Button fullWidth loading={busy} disabled={!connected || !watch.canShare || !url.trim()} onClick={() => void shareVideo()}>Videoyu değiştir</Button></div></details>}
         <a href={source.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" style={{ fontSize: 12, minHeight: 44, display: "inline-flex", alignItems: "center", color: colors.primary }}>Videoyu kendi sitesinde aç</a>
       </>}

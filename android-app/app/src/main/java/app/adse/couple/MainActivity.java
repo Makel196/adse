@@ -38,6 +38,10 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import org.json.JSONObject;
 import com.google.firebase.messaging.FirebaseMessaging;
+import androidx.webkit.WebMessageCompat;
+import androidx.webkit.WebViewCompat;
+import androidx.webkit.WebViewFeature;
+import java.util.Collections;
 
 /** A small Android host for the same trusted, independently updated ADSE app. */
 public final class MainActivity extends Activity {
@@ -108,7 +112,7 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(root);
-        fullscreen = new VideoFullscreen(this, root, () -> { applyNativeTheme(); root.requestApplyInsets(); });
+        fullscreen = new VideoFullscreen(this, root, () -> { applyNativeTheme(); if(siteWatch!=null) siteWatch.onFullscreenRestored(); root.requestApplyInsets(); });
         webView = new WebView(this);
         webView.setBackgroundColor(CREAM);
         WebView.setWebContentsDebuggingEnabled(false);
@@ -118,7 +122,7 @@ public final class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.8" +
+        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.9" +
             (!BuildConfig.SELF_UPDATE_ENABLED || NativeUpdateManager.isStoreDistribution(this) ? " ADSEDistribution/Play" : ""));
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -137,10 +141,17 @@ public final class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
         createMessage(root);
-        siteWatch = new SiteWatchController(this, root, fullscreen, new SiteWatchController.Listener() {
+        siteWatch = new SiteWatchController(this, root, webView, fullscreen, new SiteWatchController.Listener() {
             @Override public boolean current(int generation, String nonce) { return canContinueSiteWatch(generation, nonce); }
             @Override public void event(String type, JSONObject detail, int generation) { publishPushEvent(type, detail.toString(), generation, null); }
         });
+        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+            WebViewCompat.addWebMessageListener(webView,"adseSiteLayout",Collections.singleton("https://makel196.github.io"),(browser,payload,origin,mainFrame,reply)->{
+                if(browser!=webView || !mainFrame || !"https://makel196.github.io".equals(origin.toString()) || payload.getType()!=WebMessageCompat.TYPE_STRING) return;
+                String nonce=introSession.currentToken(pageGeneration);
+                if(canContinueSiteWatch(pageGeneration,nonce)) siteWatch.layout(payload.getData(),pageGeneration,nonce);
+            });
+        }
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public void onShowCustomView(View custom, CustomViewCallback callback) {
                 WebView owner = webView; int generation = pageGeneration; String nonce = introSession.currentToken(pageGeneration);
@@ -394,6 +405,7 @@ public final class MainActivity extends Activity {
         getWindow().setNavigationBarColor(background);
         if (root != null) root.setBackgroundColor(background);
         if (webView != null && !rendererGone) webView.setBackgroundColor(background);
+        if (siteWatch != null) siteWatch.theme(darkTheme);
         if (message != null) message.setBackgroundColor(background);
         if (messageText != null) messageText.setTextColor(text);
         if (progress != null) progress.setIndeterminateTintList(ColorStateList.valueOf(accent));

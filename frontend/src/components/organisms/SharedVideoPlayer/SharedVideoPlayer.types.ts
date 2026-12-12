@@ -1,5 +1,5 @@
 import type { WatchSource } from "@/utils/watchTogether";
-import type { SitePlayback } from "@/services/nativeSiteWatchService";
+import type { NativeSitePresentation, SitePlayback } from "@/services/nativeSiteWatchService";
 
 export interface SharedPlayerHandle {
   play(): Promise<void>;
@@ -8,7 +8,7 @@ export interface SharedPlayerHandle {
   getCurrentTime(): number;
   getDuration(): number;
   isPlaying(): boolean;
-  setVolume(volume: number): void;
+  setVolume(volume: number, userInitiated?: boolean): void;
   apply?(playback: SitePlayback): void;
 }
 
@@ -20,6 +20,7 @@ export interface SharedVideoPlayerProps {
   canControl?: boolean;
   onReady: () => void;
   onReadyChange?: (ready: boolean) => void;
+  onPresentationChange?: (presentation: NativeSitePresentation | null) => void;
   onClosed?: (position: number, rate: number) => void;
   onPlayback: (playing: boolean, position: number, rate?: number) => void;
   onError: (message: string) => void;

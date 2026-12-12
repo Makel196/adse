@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Videoyu odaya getiren kişi yönetici olur. Başlatma, duraklatma, zaman ve hız yöneticiden takip edilir; izleyenin ses ve tam ekranı kendine özeldir. Bu davranış için iki telefonda da güncel arayüz gerekir.",
+          "Desteklenen film oynatıcıları ilk oynatma sonrası ADSE izleme alanına yerleşir. Film açılış başlığı ADSE temasına uyar; yönetici kontrolleri, yerel ses ve tam ekran uygulamanın içindedir. Android 2.9 gereklidir.",
       },
       null,
       2,

@@ -2,8 +2,9 @@ import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, us
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
 import { Surface } from "@/components/atoms/Surface";
-import { colors } from "@/constants/theme";
-import { createNativeSiteWatchController, supportsNativeSiteWatch, type NativeSiteWatchController, type NativeSiteWatchStatus } from "@/services/nativeSiteWatchService";
+import { Squircle } from "@/components/atoms/Squircle";
+import { colors, radii } from "@/constants/theme";
+import { createNativeSiteWatchController, observeNativeSiteSlot, supportsInlineNativeSiteWatch, supportsNativeSiteWatch, type NativeSitePresentation, type NativeSiteWatchController, type NativeSiteWatchStatus } from "@/services/nativeSiteWatchService";
 import type { SharedPlayerHandle, SharedVideoPlayerProps } from "./SharedVideoPlayer.types";
 
 export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayerProps>(function NativeSitePlayer(props, ref) {
@@ -12,27 +13,45 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
   const active = useRef({ key, alive: true });
   if (active.current.key !== key) active.current = { key, alive: true };
   const controller = useRef<NativeSiteWatchController | null>(null);
+  const slot = useRef<HTMLDivElement | null>(null);
+  const slotObserver = useRef<ReturnType<typeof observeNativeSiteSlot> | null>(null);
+  const readiness = useRef(false);
+  const currentPresentation = useRef<NativeSitePresentation | null>(null);
   const [status, setStatus] = useState<NativeSiteWatchStatus>("closed");
+  const [presentation, setPresentation] = useState<NativeSitePresentation | null>(null);
   const [message, setMessage] = useState("");
   const [bridgeReady, setBridgeReady] = useState(false);
   const supported = typeof navigator !== "undefined" && supportsNativeSiteWatch(navigator.userAgent);
+  const inline = typeof navigator !== "undefined" && supportsInlineNativeSiteWatch(navigator.userAgent);
   useEffect(() => {
-    const update = () => setBridgeReady(/^[a-f0-9]{32}$/.test(document.documentElement.dataset.introToken ?? ""));
+    const update = () => { setBridgeReady(/^[a-f0-9]{32}$/.test(document.documentElement.dataset.introToken ?? "")); slotObserver.current?.refresh(); };
     update(); window.addEventListener("adse-intro-ready", update);
     return () => window.removeEventListener("adse-intro-ready", update);
   }, []);
   useLayoutEffect(() => {
     active.current = { key, alive: true };
-    setStatus("closed"); setMessage("");
+    setStatus("closed"); setMessage(""); setPresentation(null);
+    readiness.current = false; currentPresentation.current = null;
     callbacks.current.onReadyChange?.(false);
+    callbacks.current.onPresentationChange?.(null);
     const isCurrent = () => active.current.alive && active.current.key === key;
     const player = createNativeSiteWatchController({
       url: props.source.url, isCurrent,
-      onStatus(next, text) {
+      canControl: () => callbacks.current.canControl !== false,
+      onStatus(next, text, view = null) {
         if (!isCurrent()) return;
         setStatus(next); setMessage(text);
-        callbacks.current.onReadyChange?.(next === "ready");
-        if (next === "ready") callbacks.current.onReady();
+        if (view !== currentPresentation.current) {
+          currentPresentation.current = view; setPresentation(view);
+          callbacks.current.onPresentationChange?.(view);
+        }
+        const nextReady = next === "ready";
+        if (readiness.current !== nextReady) {
+          readiness.current = nextReady;
+          callbacks.current.onReadyChange?.(nextReady);
+          if (nextReady) callbacks.current.onReady();
+        }
+        slotObserver.current?.refresh();
       },
       onState(state) { if (isCurrent() && callbacks.current.connected !== false) callbacks.current.onPlayback(state.playing, state.position, state.rate); },
       onLocalStart(state) {
@@ -46,10 +65,22 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
     controller.current = player;
     return () => {
       if (active.current.key === key) active.current.alive = false;
+      readiness.current = false;
       player.dispose();
       if (controller.current === player) controller.current = null;
     };
   }, [key, props.source.url]);
+  useEffect(() => {
+    const owner = controller.current;
+    if (!inline || !slot.current || !owner) return;
+    const observer = observeNativeSiteSlot(slot.current, geometry => owner.layout(geometry), () => callbacks.current.canControl !== false);
+    slotObserver.current = observer;
+    return () => {
+      observer.dispose(); owner.hideLayout();
+      if (slotObserver.current === observer) slotObserver.current = null;
+    };
+  }, [key, inline]);
+  useEffect(() => { slotObserver.current?.refresh(); }, [props.canControl]);
   useEffect(() => { if (props.connected === false) controller.current?.close(); }, [props.connected]);
   useImperativeHandle(ref, () => ({
     async play() {
@@ -61,18 +92,42 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
     seek(position) { const player = controller.current; if (player) player.apply({ playing: player.isPlaying(), position, rate: player.getRate() }); },
     apply(playback) { controller.current?.apply(playback); },
     getCurrentTime: () => controller.current?.getCurrentTime() ?? 0,
-    getDuration: () => 0,
+    getDuration: () => controller.current?.getDuration() ?? 0,
     isPlaying: () => controller.current?.isPlaying() ?? false,
-    setVolume() { /* The website retains its own audio controls. */ },
+    setVolume(volume, userInitiated = false) { controller.current?.setVolume(volume, userInitiated); },
   }));
   const opening = status === "opening";
+  function open() {
+    // Bring the target into the sheet's visible scroll area before the site covers it.
+    // The native open itself remains synchronous with this real tap.
+    if (inline) slot.current?.scrollIntoView({ block: "center", behavior: "instant" });
+    slotObserver.current?.refresh();
+    if (!controller.current?.open()) { setStatus("error"); setMessage("Film penceresi açılamadı. Birkaç saniye sonra yeniden dene."); }
+  }
+  const docked = presentation === "player" || presentation === "fullscreen";
+  if (inline) return <div data-native-site-player style={{ width: "100%", minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
+    <Squircle radius={radii.media} background="#101014" clip style={{ width: "100%", aspectRatio: "16 / 9", position: "relative", overflow: "hidden" }}>
+      <div ref={slot} data-native-site-slot role="img" aria-label="Birlikte izlediğimiz filmin oynatıcı alanı" aria-hidden={docked}
+        style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: 10, color: "#fff" }}>
+        {!docked && <><Icon name="film" size={38} /><span style={{ fontSize: 13, padding: "0 16px", textAlign: "center" }}>{opening ? "Film hazırlanıyor…" : "Filmimiz burada oynayacak"}</span></>}
+      </div>
+    </Squircle>
+    {!docked && <Surface background={colors.mintSoft} padding={14}>
+      <strong style={{ fontSize: 14 }}>Filmi ADSE’de izleyelim</strong>
+      <p style={{ margin: "8px 0 12px", fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>İlk açılışta sitenin Oynat düğmesine bir kez dokun. Desteklenen oynatıcı hazır olunca film bu alana gelir; sohbetiniz ve kontrolleriniz ADSE’de kalır.</p>
+      <Button fullWidth icon="play-video" disabled={!bridgeReady || props.connected === false || opening} onClick={open}>{opening ? "Oynatıcı hazırlanıyor…" : "Filmi bu telefonda aç"}</Button>
+      <p style={{ margin: "10px 0 0", fontSize: 11, lineHeight: 1.6, color: colors.textSecondary }}>Her film ve alternatif oynatıcı desteklenmeyebilir.</p>
+    </Surface>}
+    {docked && <Button fullWidth variant="secondary" disabled={status !== "ready" || props.connected === false} onClick={() => {
+      if (!controller.current?.fullscreen()) setMessage("Tam ekran açılamadı. Oynatıcı hazır olduğunda yeniden dene.");
+    }}>{presentation === "fullscreen" ? "Tam ekrandan çık" : "Bu telefonda tam ekran"}</Button>}
+    {message && <p role={status === "error" ? "alert" : "status"} style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: status === "error" ? colors.danger : colors.textSecondary }}>{message}</p>}
+  </div>;
   return <Surface background={colors.mintSoft} padding={16}>
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}><Icon name="film" size={30} /><strong style={{ fontSize: 14 }}>Film penceresi · Deneysel</strong></div>
     <p style={{ margin: "10px 0", fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>İkiniz de film penceresini açıp sitenin Oynat düğmesine bir kez dokunun. Videoyu odaya getiren kişi oynatma, duraklatma, zaman ve hızı yönetir; diğer telefon onu takip eder. Sesli görüşmeyi ADSE’den başlatıp film penceresini açabilirsin. Tam ekran ve ses seviyesi bu telefona özeldir.</p>
     {!supported ? <p role="status" style={{ margin: 0, fontSize: 12, lineHeight: 1.7 }}>Bu özellik ADSE’nin güncel Android uygulamasında kullanılabilir. Tarayıcıda ve eski kurulumlarda film sitesi eşitlenmez.</p> : <>
-      <Button fullWidth icon="play-video" disabled={!bridgeReady || props.connected === false || opening} onClick={() => {
-        if (!controller.current?.open()) { setStatus("error"); setMessage("Film penceresi açılamadı. Birkaç saniye sonra yeniden dene."); }
-      }}>{opening ? "Oynatıcı hazırlanıyor…" : "Bu telefonda film penceresini aç"}</Button>
+      <Button fullWidth icon="play-video" disabled={!bridgeReady || props.connected === false || opening} onClick={open}>{opening ? "Oynatıcı hazırlanıyor…" : "Bu telefonda film penceresini aç"}</Button>
       {message && <p role={status === "error" ? "alert" : "status"} style={{ margin: "10px 0 0", fontSize: 12, lineHeight: 1.7, color: status === "error" ? colors.danger : colors.textSecondary }}>{message}</p>}
     </>}
     <p style={{ margin: "10px 0 0", fontSize: 11, lineHeight: 1.7, color: colors.textSecondary }}>Her film ve alternatif oynatıcı desteklenmeyebilir. Oynatıcı hazır olmadan ortak kontrol başlamaz. {props.canControl === false ? "Film penceresini kapatman diğer kişinin filmini durdurmaz." : "Film penceresini kapatırsan ortak film duraklar."}</p>

@@ -353,3 +353,18 @@ Tür kontrolü, **279 frontend**, **11 ses**, gerçek PGlite dahil **23 push** v
 
 
 2.8.1 web yayını tamamlandı: kaynak `4937d16`, Pages `2.8.1-20261212224428836`. Canlı version.json, ana sayfa ve service worker aynı build ile doğrulandı. Android descriptor hâlâ doğrulanmış 2.8.0/code9 paketine işaret eder; yeni APK üretilmedi. `Notify-ADSERelease.ps1` başarılı döndü: 7 dünya için sürüm kaydı, bu açık gönderim çağrısında **1 başarılı cihaz FCM gönderimi**. Kuyruk/tetikleyici ayrıca çalışabilir; bu sayı toplam bütün teslimleri veya fiziksel telefonda görünmeyi kanıtlamaz.
+
+## 2.9.0 ADSE içine yerleşen film oynatıcısı
+
+İlk gerçek yerel oynatmadan sonra aynı izole site WebView'ı ADSE'nin 16:9 oynatıcı alanına yerleşir. Video kendi DOM/kökeninde kalır; medya adresi okunmaz, kopyalanmaz veya proxy yapılmaz. Native katman hem doğrulanmış ana `.nl` belgesinin hem etkin `.mobi` video belgesinin görsel odaklama onayını ve güncel görünür alanı bekler. Yalnız hazır metadata, yerleşme için yeterli değildir. Desteklenmeyen/kararsız oynatıcı normal site görünümüne döner.
+
+Normal tarayıcıda kullanıcının bağlantısı açılıp ilk site oynatıcı düğmesiyle çerçeve görüldü. Ana iframe'in kaynak yolu aynı site içindeki `/__hdc/c/<64 hex>/` sarmalayıcısıydı; AX görünümü `.mobi` Video/#videoplayer metadata'sını gösterdi. Sonraki alt DOM sorgusu boş/erişilemez kaldı; film oynatılmadı ve medya URL'si okunmadı. Desteklenen sarmalayıcı tanımı bu gözleme dayanır; tüm katalog veya gerçek telefonda film oynatma doğrulaması değildir.
+
+Yeni `adseSiteLayout` dinleyicisi yalnız gerçek ana WebView, tam ADSE HTTPS kökeni, ana çerçeve, güvenilir güncel URL/ön plan/nesil/oturum/nonce ile sonlu geometri kabul eder. Kaçırılmış veya tekrarlanmış alanlar, gevşek JSON biçimleri, yanlış türler ve sınır dışı değerler reddedilir. Video alanı viewport ve kaydıran/kesen üst öğelerle kesiştirilir; örtülen görünüm gizlenir. Kısmen görünür video, kendi tam boyutunu koruyarak native clip içine ötelenir. Gizli alan sıfır boyutla çizim ve dokunmadan çıkar; oynatma, görüşme veya Activity geçişi komutu üretilmez.
+
+İlk film sayfasındaki başlık ADSE simgesi, Manrope, açık/koyu tema, düşük squircle köşeleri ve 44 dp dokunma alanlı 30 dp kapatma yüzeyi kullanır. Tam ekran aynı görünümü yerinde büyütüp geri döndürür. Tam ekrandaki yönetici işlemleri ana sayfanın mevcut yönetici protokolüne gider; izleyici ortak kontrol yayımlamaz. Ses yalnız yereldir; sistem ses seviyesi değişmez. Otomatik başlangıç ayarı sessiz tercihini korur, açık kullanıcı ses işlemi ilk oynatma sonrasında yerel sessizi kaldırabilir.
+
+Frontend tür kontrolü ve **287 frontend**, **11 ses**, gerçek PGlite dahil **23 push** testi geçti. Gözlemcinin **16 testi** gerçek ilk oynatma kapısını, odaklama/geri alma, tek çerçeve, normal sarmalayıcı, yerel metadata/ses, video sonu ve medya adresi okumama sınırını kapsar. Native incelemede bulunan JSON, kapanış zamanlayıcısı ve geciken odaklama onayı sorunları düzeltildi; son bağımsız okumada engelleyici bulgu kalmadı. Fiziksel Android kesilme/kaydırma, iki telefon film/ses ve tam ekran testi henüz yapılmadı.
+
+
+Direct ve Play Java derleme/lint, **454 Java politika/geometri/lifecycle kontrolü** ve **16 gözlemci testi** geçti. Son JSON ve clip düzeltmelerinden sonra bağımsız okuma engelleyici bulgu bulmadı. Native klip 14 dp ile ADSE medya squircle’ına eşleştirildi. 2.9.0/code10 doğrudan APK aynı sertifikayla imzalandı: **3.051.150 bayt**, SHA-256 `480d672b534a01262bcb601f195d9f5ab3ad2d4eaf2fc5d2a7774304add0acfd`. Gerçek APK bilgileri manifesti doldurduktan sonra **9 yayın/Git** kontrolü, üretim build ve Pages dry-run geçti.

@@ -20,10 +20,8 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.Button;
 import android.widget.FrameLayout;
-import android.widget.LinearLayout;
-import android.widget.TextView;
+import android.view.Gravity;
 import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.ScriptHandler;
 import androidx.webkit.WebMessageCompat;
@@ -48,22 +46,33 @@ public final class SiteWatchController {
     }
     private final Activity activity;
     private final FrameLayout root;
+    private final WebView primary;
     private final VideoFullscreen fullscreen;
     private final Listener listener;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Map<String, Frame> frames = new LinkedHashMap<>();
     private final Set<String> retired = new HashSet<>();
     private volatile WebView view;
-    private FrameLayout overlay;
-    private TextView caption;
-    private Button retry;
+    private SiteWatchChrome.ClipFrame overlay;
+    private SiteWatchChrome chrome;
     private ScriptHandler script;
     private SiteWatchPolicy.Request opened;
     private String viewerGeneration, mainNonce, status = "closed", message = "Film penceresi kapalı.";
     private int mainGeneration, sequence, commandSerial;
     private Frame active;
+    private Frame shell;
+    private SiteWatchPolicy.Layout layout;
+    private SiteWatchPolicy.Placement placement;
+    private boolean firstPlayed, playerFocused, shellFocused, focusAttempted, localExpanded, dark;
+    private int focusSerial;
+    private double duration, volume=1, position, rate=1;
+    private long sampledAt;
+    private boolean playing;
+    private String presentation="page";
     private boolean topStarted, localStarted;
     private final Runnable timeout = () -> { if (view != null && active == null) status("unsupported", "Bu oynatıcıda ortak kontrol doğrulanamadı. Her film desteklenmeyebilir."); };
+    private final Runnable focusTimeout = () -> { if (focusSerial!=0) restorePage("Bu oynatıcı ADSE görünümüne geçemedi. Site görünümünde devam edebilirsin."); };
+    private final Runnable chromeTick = new Runnable() { @Override public void run() { if(view!=null&&localExpanded) { updateChrome(); handler.postDelayed(this,1000); } } };
     private static final class Frame {
         final String origin, document;
         JavaScriptReplyProxy proxy;
@@ -72,15 +81,33 @@ public final class SiteWatchController {
         Runnable pendingTask;
         Frame(String origin, String document, JavaScriptReplyProxy proxy) { this.origin = origin; this.document = document; this.proxy = proxy; }
     }
-    public SiteWatchController(Activity activity, FrameLayout root, VideoFullscreen fullscreen, Listener listener) {
-        this.activity = activity; this.root = root; this.fullscreen = fullscreen; this.listener = listener;
+    public SiteWatchController(Activity activity, FrameLayout root, WebView primary, VideoFullscreen fullscreen, Listener listener) {
+        this.activity = activity; this.root = root; this.primary=primary; this.fullscreen = fullscreen; this.listener = listener;
     }
     public boolean isOpen() { return view != null; }
+    public void theme(boolean dark) { this.dark=dark; if(chrome!=null) chrome.theme(dark); }
+    /** Only MainActivity's exact-origin, main-frame WebMessageListener calls this method. */
+    public void layout(String text,int generation,String nonce) {
+        if(opened==null||view==null||generation!=mainGeneration||!mainNonce.equals(nonce)||!listener.current(generation,nonce)||!SiteWatchPolicy.layoutJson(text)) return;
+        try {
+            JSONObject value=new JSONObject(text);
+            String[] names={"session","token","x","y","width","height","clipX","clipY","clipWidth","clipHeight","viewportWidth","viewportHeight","visible","canControl"};
+            if(value.length()!=names.length||!opened.session.equals(value.opt("session"))||!nonce.equals(value.opt("token"))||!(value.opt("visible") instanceof Boolean)||!(value.opt("canControl") instanceof Boolean)) return;
+            double[] values=new double[10];
+            for(int i=0;i<10;i++) { Object number=value.opt(names[i+2]); if(!(number instanceof Number)) return; values[i]=((Number)number).doubleValue(); }
+            SiteWatchPolicy.Layout next=SiteWatchPolicy.layout(values,value.getBoolean("visible"),value.getBoolean("canControl"));
+            if(next==null) return;
+            layout=next; updateChrome();
+            if("player".equals(presentation)) applyDock(); else tryFocus();
+        } catch(org.json.JSONException ignored) { /* Layout is a finite current-page hint, never a navigation command. */ }
+    }
     public void handle(SiteWatchPolicy.Request request, int generation, String nonce) {
         if ("open".equals(request.action)) { open(request, generation, nonce); return; }
         if (opened == null || !request.session.equals(opened.session) || generation != mainGeneration || !nonce.equals(mainNonce)) return;
         if ("close".equals(request.action)) close(true);
         else if ("status".equals(request.action)) status(status, message);
+        else if ("volume".equals(request.action) && active!=null) changeVolume(request.value, request.unmute && localStarted);
+        else if ("fullscreen".equals(request.action)) toggleFullscreen();
         else if ("apply".equals(request.action) && active != null && listener.current(mainGeneration, mainNonce)) {
             if (active.pendingTask != null) handler.removeCallbacks(active.pendingTask);
             active.pendingTask = null; active.pending = null;
@@ -89,6 +116,7 @@ public final class SiteWatchController {
             if (!request.playing) command(active, "pause", null);
             else if (localStarted) command(active, "play", null);
             else status("ready", "Bu telefonda oynatıcıdaki Oynat düğmesine bir kez dokun.");
+            playing=request.playing&&localStarted; position=request.position; rate=request.rate; sampledAt=SystemClock.elapsedRealtime(); updateChrome();
         }
     }
     @SuppressLint("SetJavaScriptEnabled")
@@ -97,16 +125,13 @@ public final class SiteWatchController {
         opened = request; mainGeneration = generation; mainNonce = nonce;
         viewerGeneration = UUID.randomUUID().toString().replace("-", "");
         sequence = 0; commandSerial = 0; topStarted = false; localStarted = false;
+        firstPlayed=false; playerFocused=false; shellFocused=false; focusAttempted=false; focusSerial=0; localExpanded=false;
+        presentation="page"; duration=0; volume=1; position=0; rate=1; playing=false; layout=null; placement=null;
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) || !WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT) || !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             status("unsupported", "Android System WebView'ı Play Store'dan güncelleyip ADSE'yi yeniden aç. Bu sürüm ayrı film penceresini desteklemiyor.");
             status("closed", message); opened = null; return;
         }
-        overlay = new FrameLayout(activity); overlay.setBackgroundColor(Color.BLACK);
-        LinearLayout bar = new LinearLayout(activity); bar.setPadding(dp(10), 0, dp(8), 0); bar.setGravity(android.view.Gravity.CENTER_VERTICAL); bar.setBackgroundColor(Color.rgb(27, 21, 30));
-        caption = new TextView(activity); caption.setTextColor(Color.WHITE); caption.setTextSize(12);
-        bar.addView(caption, new LinearLayout.LayoutParams(0, -1, 1)); caption.setGravity(android.view.Gravity.CENTER_VERTICAL);
-        Button close = new Button(activity); close.setText("ADSE'ye dön"); close.setAllCaps(false); close.setOnClickListener(button -> close(true));
-        bar.addView(close, new LinearLayout.LayoutParams(-2, dp(48)));
+        overlay = new SiteWatchChrome.ClipFrame(activity); overlay.setBackgroundColor(Color.BLACK);
         final WebView player = new WebView(activity); view = player;
         try { WebViewCompat.setProfile(player, "ADSESiteWatch"); }
         catch (RuntimeException ignored) { errorAndClose("Ayrı film profili açılamadı. Android System WebView'ı Play Store'dan güncelleyip ADSE'yi yeniden aç."); return; }
@@ -116,21 +141,23 @@ public final class SiteWatchController {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW); settings.setSafeBrowsingEnabled(true); settings.setMediaPlaybackRequiresUserGesture(true);
         settings.setJavaScriptCanOpenWindowsAutomatically(false); settings.setSupportMultipleWindows(true); settings.setGeolocationEnabled(false);
         WebViewCompat.getProfile(player).getCookieManager().setAcceptThirdPartyCookies(player, false);
-        retry = new Button(activity); retry.setText("Yeniden dene"); retry.setAllCaps(false); retry.setVisibility(View.GONE);
-        retry.setOnClickListener(button -> {
+        chrome = new SiteWatchChrome(activity,()->close(true),()->{
             if (view != player || opened == null || !listener.current(mainGeneration, mainNonce)) return;
-            retry.setVisibility(View.GONE);
+            chrome.retry(false);
             status("opening", "Film sayfası yeniden açılıyor…");
             armReadinessTimeout();
             player.loadUrl(request.url);
-        });
-        bar.addView(retry, 1, new LinearLayout.LayoutParams(-2, dp(48)));
+        },()->fullscreen.hide(player),()->control("toggle",null),target->control("seek",target),target->changeVolume(target,true));
+        chrome.theme(dark);
         player.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest permission) { permission.deny(); }
             @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) { callback.invoke(origin, false, false); }
             @Override public boolean onShowFileChooser(WebView browser, ValueCallback<Uri[]> callback, FileChooserParams parameters) { callback.onReceiveValue(null); return true; }
             @Override public boolean onCreateWindow(WebView browser, boolean dialog, boolean gesture, android.os.Message result) { return false; }
-            @Override public void onShowCustomView(View custom, CustomViewCallback callback) { fullscreen.show(player, custom, callback, () -> view == player && active != null && listener.current(mainGeneration, mainNonce)); }
+            @Override public void onShowCustomView(View custom, CustomViewCallback callback) {
+                fullscreen.show(player, custom, callback, () -> view == player && active != null && listener.current(mainGeneration, mainNonce));
+                if(fullscreen.isShowing()) { presentation="fullscreen"; status(status,message); }
+            }
             @Override public void onHideCustomView() { fullscreen.hide(player); }
         });
         player.setDownloadListener((url, agent, disposition, mime, length) -> { if (view == player) status("unsupported", "Film penceresi dosya indirme veya dış bağlantı açmaz."); });
@@ -154,7 +181,7 @@ public final class SiteWatchController {
                 if (!SiteWatchPolicy.navigation(url, request.url, true)) { errorAndClose("Film sayfası değişti. ADSE'den yeniden açabilirsin."); return; }
                 if (topStarted && !retirePageFrames()) return;
                 topStarted = true;
-                if (retry != null) retry.setVisibility(View.GONE);
+                if (chrome != null) chrome.retry(false);
                 status("opening", "Film sayfası yükleniyor. Oynatıcı hazır olunca bu telefonda Oynat'a dokun.");
                 armReadinessTimeout();
             }
@@ -171,9 +198,9 @@ public final class SiteWatchController {
         });
         try {
             WebViewCompat.addWebMessageListener(player, "adseSitePlayer", SiteWatchPolicy.origins(), (browser, payload, origin, mainFrame, reply) -> {
-                if (view != player || payload.getType() != WebMessageCompat.TYPE_STRING || !SiteWatchPolicy.allowedOrigin(origin.toString()) || !SiteWatchPolicy.playerOrigin(origin.toString()) ||
+                if (view != player || payload.getType() != WebMessageCompat.TYPE_STRING || !SiteWatchPolicy.allowedOrigin(origin.toString()) ||
                     !listener.current(mainGeneration, mainNonce)) return;
-                receive(payload.getData(), origin.toString(), reply);
+                receive(payload.getData(), origin.toString(), mainFrame, reply);
             });
             String source;
             try (InputStream input = activity.getAssets().open("site-watch-observer.js"); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
@@ -182,16 +209,109 @@ public final class SiteWatchController {
                 source = new String(output.toByteArray(), StandardCharsets.UTF_8).replace("__ADSE_GENERATION__", viewerGeneration);
             }
             script = WebViewCompat.addDocumentStartJavaScript(player, source, SiteWatchPolicy.origins());
-            FrameLayout.LayoutParams content = new FrameLayout.LayoutParams(-1, -1); content.topMargin = dp(56);
-            overlay.addView(player, content); overlay.addView(bar, new FrameLayout.LayoutParams(-1, dp(56)));
+            FrameLayout.LayoutParams content = new FrameLayout.LayoutParams(-1, -1); content.topMargin = dp(108);
+            overlay.addView(player, content); overlay.addView(chrome.page, new FrameLayout.LayoutParams(-1, dp(108)));
+            FrameLayout.LayoutParams controls=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM); overlay.addView(chrome.fullscreenPanel,controls); chrome.fullscreenPanel.setVisibility(View.GONE);
+            FrameLayout.LayoutParams leave=new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.TOP|Gravity.RIGHT); leave.topMargin=dp(8); leave.rightMargin=dp(8);
+            overlay.addView(chrome.fullscreenExit,leave); chrome.fullscreenExit.setVisibility(View.GONE);
             root.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
             status("opening", "Film penceresi açılıyor. Her telefonda oynatıcıdan başlat; tam ekran bu telefona özeldir.");
             armReadinessTimeout(); player.loadUrl(request.url);
         } catch (Exception ignored) { errorAndClose("Bu cihazda ortak site oynatıcısı başlatılamadı."); }
     }
     private void armReadinessTimeout() { handler.removeCallbacks(timeout); handler.postDelayed(timeout, 20000); }
+    private boolean nextCommand() { if(++commandSerial>2147483600) { errorAndClose("Film oturumunu yeniden açabilirsin."); return false; } return true; }
+    private void present(Frame frame,String mode) {
+        if(frame==null) return;
+        try { frame.proxy.postMessage(new JSONObject().put("generation",viewerGeneration).put("document",frame.document).put("serial",commandSerial).put("command","present").put("mode",mode).toString()); }
+        catch(RuntimeException|org.json.JSONException ignored) { /* Departed document. */ }
+    }
+    private void tryFocus() {
+        if(view==null||active==null||shell==null||!firstPlayed||layout==null||!layout.visible||focusAttempted||focusSerial!=0||fullscreen.isShowing()||!listener.current(mainGeneration,mainNonce)) return;
+        placement=mapLayout(layout); if(placement==null) return;
+        if(!nextCommand()) return;
+        focusAttempted=true; focusSerial=commandSerial; playerFocused=false; shellFocused=false;
+        present(active,"player"); present(shell,"player"); handler.postDelayed(focusTimeout,5000);
+    }
+    private void acknowledge(Frame frame,JSONObject sample) throws org.json.JSONException {
+        if(sample.length()!=6||!(sample.opt("serial") instanceof Number)||!(sample.opt("focused") instanceof Boolean)||!"player".equals(sample.opt("mode"))||focusSerial==0||sample.getDouble("serial")!=focusSerial) return;
+        if(!sample.getBoolean("focused")) { restorePage("Bu oynatıcı ADSE görünümüne geçemedi. Site görünümünde devam edebilirsin."); return; }
+        if(frame==active) playerFocused=true;
+        if(frame==shell) shellFocused=true;
+        if(playerFocused&&shellFocused) {
+            if(layout==null||mapLayout(layout)==null) { restorePage("Ekran hazırlanıyor. Oynatıcı alanı hazır olunca yeniden denenecek."); focusAttempted=false; return; }
+            handler.removeCallbacks(focusTimeout); focusSerial=0; presentation="player"; applyDock(); status(status,"Film ADSE oynatıcısında. Ses ve tam ekran bu telefona özeldir.");
+        }
+    }
+    private void restorePage(String text) {
+        handler.removeCallbacks(focusTimeout); focusSerial=0; playerFocused=false; shellFocused=false;
+        if(view==null||overlay==null) return;
+        if(nextCommand()) { present(active,"page"); present(shell,"page"); }
+        if(fullscreen.isShowing()) fullscreen.hide(view);
+        presentation="page"; pageLayout();
+        if(text!=null) status(status,text);
+    }
+    private void pageLayout() {
+        if(view==null||overlay==null||chrome==null) return;
+        overlay.interactive(true); overlay.clip(0,0,0,0,0);
+        overlay.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));
+        FrameLayout.LayoutParams content=new FrameLayout.LayoutParams(-1,-1); content.topMargin=dp(108); view.setLayoutParams(content);
+        chrome.page.setVisibility(View.VISIBLE); chrome.fullscreenPanel.setVisibility(View.GONE); chrome.fullscreenExit.setVisibility(View.GONE);
+    }
+    private void applyDock() {
+        if(view==null||overlay==null||layout==null||!playerFocused||!shellFocused||localExpanded||fullscreen.isShowing()) return;
+        SiteWatchPolicy.Placement next=mapLayout(layout);
+        if(next==null) return;
+        if(layout.visible) placement=next;
+        FrameLayout.LayoutParams bounds=new FrameLayout.LayoutParams(next.width,next.height,Gravity.TOP|Gravity.LEFT); bounds.leftMargin=next.left; bounds.topMargin=next.top; overlay.setLayoutParams(bounds);
+        FrameLayout.LayoutParams content=new FrameLayout.LayoutParams(next.childWidth,next.childHeight,Gravity.TOP|Gravity.LEFT); content.leftMargin=next.childLeft; content.topMargin=next.childTop; view.setLayoutParams(content);
+        overlay.clip(next.childWidth,next.childHeight,next.childLeft,next.childTop,dp(14)); overlay.interactive(layout.visible);
+        chrome.page.setVisibility(View.GONE); chrome.fullscreenPanel.setVisibility(View.GONE); chrome.fullscreenExit.setVisibility(View.GONE);
+    }
+    private SiteWatchPolicy.Placement mapLayout(SiteWatchPolicy.Layout layout) {
+        int[] origin=new int[2],host=new int[2]; root.getLocationOnScreen(origin); primary.getLocationOnScreen(host);
+        return SiteWatchPolicy.place(layout,primary.getWidth(),primary.getHeight(),host[0]-origin[0]-root.getPaddingLeft(),host[1]-origin[1]-root.getPaddingTop(),placement);
+    }
+    private void toggleFullscreen() {
+        if(view==null||active==null||!firstPlayed||!playerFocused||!shellFocused||!listener.current(mainGeneration,mainNonce)) return;
+        if(fullscreen.isShowing()) { fullscreen.hide(view); return; }
+        final WebView player=view;
+        fullscreen.expand(player,()->view==player&&listener.current(mainGeneration,mainNonce),()->{
+            localExpanded=true; presentation="fullscreen"; overlay.interactive(true); overlay.clip(0,0,0,0,0);
+            overlay.setLayoutParams(new FrameLayout.LayoutParams(-1,-1)); player.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));
+            chrome.page.setVisibility(View.GONE); chrome.fullscreenPanel.setVisibility(View.VISIBLE); chrome.fullscreenExit.setVisibility(View.VISIBLE); updateChrome(); handler.post(chromeTick); status(status,message);
+        },()->{ handler.removeCallbacks(chromeTick); localExpanded=false; presentation="player"; applyDock(); status(status,message); });
+    }
+    public void onFullscreenRestored() {
+        if(view==null||localExpanded) return;
+        presentation=playerFocused&&shellFocused?"player":"page";
+        if("player".equals(presentation)) applyDock(); else { pageLayout(); tryFocus(); }
+        status(status,message);
+    }
+    private void changeVolume(double level,boolean unmute) {
+        if(active==null||!SiteWatchPolicy.media(duration,level)||!listener.current(mainGeneration,mainNonce)||!nextCommand()) return;
+        try { JSONObject request=new JSONObject().put("generation",viewerGeneration).put("document",active.document).put("serial",commandSerial).put("command","volume").put("value",level);
+            if(unmute&&localStarted) request.put("unmute",true);
+            active.proxy.postMessage(request.toString());
+        } catch(RuntimeException|org.json.JSONException ignored) { /* Local volume never changes system audio. */ }
+    }
+    private void control(String action,Double target) {
+        if(opened==null||layout==null||!layout.canControl||active==null||!localStarted||!listener.current(mainGeneration,mainNonce)||!localExpanded) return;
+        try { JSONObject request=new JSONObject().put("session",opened.session).put("action",action);
+            if(target!=null) { if(!SiteWatchPolicy.playback(target,1)) return; request.put("position",target); }
+            listener.event("adse-site-watch-control",request,mainGeneration);
+        } catch(org.json.JSONException ignored) { /* Only finite primary controls; the room remains authoritative. */ }
+    }
+    private void updateChrome() { if(chrome!=null) chrome.media(playing,Math.min(duration>0?duration:86400,position+(playing?Math.max(0,SystemClock.elapsedRealtime()-sampledAt)/1000.0*rate:0)),duration,volume,layout!=null&&layout.canControl); }
+    private void updateMedia(JSONObject sample) throws org.json.JSONException {
+        boolean next=sample.getBoolean("playing");
+        if(next&&!playing&&"page".equals(presentation)&&focusSerial==0) focusAttempted=false;
+        playing=next; if(playing) firstPlayed=true;
+        position=sample.getDouble("position"); rate=sample.getDouble("rate"); duration=sample.getDouble("duration"); volume=sample.getDouble("volume"); sampledAt=SystemClock.elapsedRealtime(); updateChrome();
+    }
     /** A same-film reload is normal; every known document/proxy from the old page is revoked. */
     private boolean retirePageFrames() {
+        firstPlayed=false; focusAttempted=true; restorePage(null);
         if (retired.size() + frames.size() > 32 || ++commandSerial > 2147483600) { errorAndClose("Film sayfası çok sık yenilendi. ADSE'den yeniden açabilirsin."); return false; }
         for (Map.Entry<String, Frame> entry : frames.entrySet()) {
             Frame frame = entry.getValue();
@@ -200,7 +320,8 @@ public final class SiteWatchController {
             command(frame, "pause", null);
             retired.add(entry.getKey());
         }
-        active = null; localStarted = false; frames.clear();
+        if(shell!=null) retired.add(shell.origin+"|"+shell.document);
+        active = null; shell=null; localStarted = false; frames.clear(); focusAttempted=false;
         if (view != null) fullscreen.hide(view);
         return true;
     }
@@ -208,16 +329,31 @@ public final class SiteWatchController {
         handler.removeCallbacks(timeout);
         if (!retirePageFrames()) return;
         status("unsupported", text);
-        if (caption != null) caption.setText(shortText);
-        if (retry != null) retry.setVisibility(View.VISIBLE);
+        if (chrome != null) { chrome.status(shortText); chrome.retry(true); }
     }
-    private void receive(String text, String origin, JavaScriptReplyProxy reply) {
+    private void receive(String text, String origin, boolean mainFrame, JavaScriptReplyProxy reply) {
         if (text == null || text.length() > SiteWatchPolicy.MAX_MESSAGE || opened == null) return;
         try {
             JSONObject sample = new JSONObject(text);
             if (!viewerGeneration.equals(sample.optString("generation")) || !SiteWatchPolicy.nonce(sample.optString("document"))) return;
             String document = sample.getString("document"), type = sample.optString("type"), key = origin + "|" + document;
             if (retired.contains(key)) return;
+            if(!SiteWatchPolicy.playerOrigin(origin)) {
+                if(!mainFrame) return;
+                if("shell-ready".equals(type)&&sample.length()==3) {
+                    if(shell!=null&&!shell.document.equals(document)) { restorePage(null); retired.add(shell.origin+"|"+shell.document); }
+                    shell=new Frame(origin,document,reply); focusAttempted=false; tryFocus();
+                } else if("shell-gone".equals(type)&&sample.length()==3&&shell!=null&&shell.document.equals(document)) {
+                    restorePage("Oynatıcı değişti. Site görünümünde yeniden hazırlanıyor…"); retired.add(key); shell=null; focusAttempted=false;
+                } else if("presentation".equals(type)&&shell!=null&&shell.document.equals(document)) acknowledge(shell,sample);
+                return;
+            }
+            if(mainFrame) return;
+            if("presentation".equals(type)) { if(active!=null&&active.document.equals(document)&&active.origin.equals(origin)) acknowledge(active,sample); return; }
+            if("media".equals(type)) {
+                if(sample.length()!=5||active==null||!active.document.equals(document)||!active.origin.equals(origin)||!(sample.opt("duration") instanceof Number)||!(sample.opt("volume") instanceof Number)||!SiteWatchPolicy.media(sample.getDouble("duration"),sample.getDouble("volume"))) return;
+                duration=sample.getDouble("duration"); volume=sample.getDouble("volume"); updateChrome(); status(status,message); return;
+            }
             if ("gone".equals(type) || "ambiguous".equals(type)) {
                 if (sample.length() != 3) return;
                 if ("gone".equals(type)) {
@@ -225,6 +361,7 @@ public final class SiteWatchController {
                     retired.add(key); frames.remove(key);
                 }
                 if (active != null && active.origin.equals(origin) && ("ambiguous".equals(type) || active.document.equals(document))) {
+                    firstPlayed=false; restorePage(null); focusAttempted=false;
                     active = null; localStarted = false; status("opening", "Oynatıcı değişti; ortak kontrol yeniden doğrulanıyor…");
                     handler.removeCallbacks(timeout); handler.postDelayed(timeout, 20000);
                 }
@@ -232,13 +369,16 @@ public final class SiteWatchController {
                 return;
             }
             if ("blocked".equals(type)) {
-                if (sample.length() == 3 && active != null && active.origin.equals(origin) && active.document.equals(document)) status("ready", "Bu telefonda oynatıcıdaki Oynat düğmesine dokun.");
+                if (sample.length() == 3 && active != null && active.origin.equals(origin) && active.document.equals(document)) {
+                    playing=false; localStarted=false; firstPlayed=false; focusAttempted=false; restorePage(null); updateChrome();
+                    status("ready", "Bu telefonda sitenin Oynat düğmesine yeniden dokun. Ardından film ADSE'ye geçer.");
+                }
                 return;
             }
-            if (!("ready".equals(type) || "state".equals(type)) || sample.length() != 6 || !(sample.opt("playing") instanceof Boolean) ||
-                !(sample.opt("position") instanceof Number) || !(sample.opt("rate") instanceof Number)) return;
+            if (!("ready".equals(type) || "state".equals(type)) || sample.length() != 8 || !(sample.opt("playing") instanceof Boolean) ||
+                !(sample.opt("position") instanceof Number) || !(sample.opt("rate") instanceof Number)||!(sample.opt("duration") instanceof Number)||!(sample.opt("volume") instanceof Number)) return;
             double position = sample.getDouble("position"), rate = sample.getDouble("rate");
-            if (!SiteWatchPolicy.playback(position, rate)) return;
+            if (!SiteWatchPolicy.playback(position, rate)||!SiteWatchPolicy.media(sample.getDouble("duration"),sample.getDouble("volume"))) return;
             Frame frame = frames.get(key);
             if (frame == null) { if (!"ready".equals(type) || frames.size() >= 8) return; frame = new Frame(origin, document, reply); frames.put(key, frame); }
             frame.proxy = reply;
@@ -248,7 +388,7 @@ public final class SiteWatchController {
                     retired.add(active.origin + "|" + active.document); retired.add(key); active = null; localStarted = false;
                     status("unsupported", "Birden fazla oynatıcı çerçevesi var; ADSE'den yeniden açabilirsin."); return;
                 }
-                if (active != frame) { active = frame; localStarted = sample.getBoolean("playing"); handler.removeCallbacks(timeout); status("ready", "Ortak oynatıcı hazır. Oynatma/duraklatma ve süre paylaşılır; ses ve tam ekran bu telefona özeldir."); publishState(sample, true); }
+                if (active != frame) { active = frame; localStarted = sample.getBoolean("playing"); handler.removeCallbacks(timeout); updateMedia(sample); status("ready", "Oynatıcı hazır. Bu telefonda Oynat'a dokunduğunda film ADSE'ye geçer."); publishState(sample, true); tryFocus(); }
                 return;
             }
             if (active != frame) return;
@@ -263,6 +403,7 @@ public final class SiteWatchController {
                         try {
                             pendingFrame.lastMessage = SystemClock.elapsedRealtime();
                             if (pending.getBoolean("playing")) localStarted = true;
+                            updateMedia(pending); tryFocus();
                             publishState(pending, false);
                         } catch (Exception ignored) { /* Frame departed or invalidated. */ }
                     };
@@ -274,13 +415,14 @@ public final class SiteWatchController {
             frame.pendingTask = null; frame.pending = null;
             frame.lastMessage = SystemClock.elapsedRealtime();
             if (sample.getBoolean("playing")) localStarted = true;
+            updateMedia(sample); tryFocus();
             publishState(sample, false);
         } catch (Exception ignored) { /* Bounded untrusted data never grants any app capability. */ }
     }
     private void publishState(JSONObject sample, boolean initial) throws Exception {
         if (opened == null || ++sequence > 2147483600) return;
         JSONObject value = new JSONObject().put("session", opened.session).put("sequence", sequence).put("playing", sample.getBoolean("playing"))
-            .put("position", sample.getDouble("position")).put("rate", sample.getDouble("rate"));
+            .put("position", sample.getDouble("position")).put("rate", sample.getDouble("rate")).put("duration",sample.getDouble("duration")).put("volume",sample.getDouble("volume"));
         if (initial) value.put("initial", true);
         listener.event("adse-site-watch-state", value, mainGeneration);
     }
@@ -311,16 +453,17 @@ public final class SiteWatchController {
             if (overlay != null) { root.removeView(overlay); overlay.removeAllViews(); }
             previous.destroy();
         }
-        view = null; overlay = null; caption = null; retry = null; active = null; frames.clear(); retired.clear(); handler.removeCallbacks(timeout);
+        view = null; overlay = null; chrome = null; active = null; shell=null; frames.clear(); retired.clear(); handler.removeCallbacks(timeout); handler.removeCallbacks(focusTimeout); handler.removeCallbacks(chromeTick);
+        layout=null; placement=null; firstPlayed=false; focusSerial=0; localExpanded=false; playerFocused=false; shellFocused=false; presentation="page";
         if (report && opened != null) status("closed", "Film penceresi kapandı; ADSE ve sesli görüşme açık kalır.");
         opened = null;
     }
     private void errorAndClose(String text) { status("error", text); close(false); }
     private void status(String value, String text) {
         status = value; message = text;
-        if (caption != null) caption.setText(text);
+        if (chrome != null) chrome.status(text);
         if (opened == null) return;
-        try { listener.event("adse-site-watch-status", new JSONObject().put("session", opened.session).put("status", value).put("message", text), mainGeneration); }
+        try { listener.event("adse-site-watch-status", new JSONObject().put("session", opened.session).put("status", value).put("message", text).put("presentation",presentation).put("duration",duration).put("volume",volume), mainGeneration); }
         catch (org.json.JSONException ignored) { /* Fixed local text. */ }
     }
     private int dp(int value) { return Math.round(value * activity.getResources().getDisplayMetrics().density); }

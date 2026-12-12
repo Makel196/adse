@@ -71,6 +71,18 @@ describe("shared player source isolation and full screen", () => {
       assert.ok(!fallback.includes("Bu telefonda film penceresini aç"));
     }
   });
+  it("reserves an ADSE player slot on Android 2.9 while retaining the legacy page flow on 2.8", () => {
+    const url = "https://www.hdfilmcehennemi.nl/the-thing-sey-1-hd-hdf-hdf-7/";
+    const inline = render(url, "Android ADSEAndroid/2.9", false);
+    assert.ok(inline.includes("data-native-site-slot"));
+    assert.ok(inline.includes("Filmimiz burada oynayacak"));
+    assert.ok(inline.includes("Filmi bu telefonda aç"));
+    assert.ok(!inline.includes("<video"));
+    assert.ok(!inline.includes("<iframe"));
+    const legacy = render(url, "Android ADSEAndroid/2.8", false);
+    assert.ok(!legacy.includes("data-native-site-slot"));
+    assert.ok(legacy.includes("Bu telefonda film penceresini aç"));
+  });
 });
 
 function mountedPlayer(url: string, canControl = true) {
@@ -79,6 +91,9 @@ function mountedPlayer(url: string, canControl = true) {
   const intervals = new Map<number, () => void>();
   const playback: unknown[][] = [];
   const errors: string[] = [];
+  const presentations: unknown[] = [];
+  const navigations: string[] = [];
+  let readyCount = 0;
   const handle = { current: null as any };
   let clock = 0;
   let intervalId = 0;
@@ -105,19 +120,20 @@ function mountedPlayer(url: string, canControl = true) {
   };
   const actualRequire = createRequire(import.meta.url);
   const module = { exports: {} as any };
-  const document = { visibilityState: "visible", fullscreenElement: null, addEventListener() {}, removeEventListener() {}, exitFullscreen: () => Promise.resolve() };
+  const document = Object.assign(new EventTarget(), { visibilityState: "visible", fullscreenElement: null, documentElement: { dataset: { introToken: "a".repeat(32) } }, exitFullscreen: () => Promise.resolve() });
+  const window = Object.assign(new EventTarget(), {
+    location: { origin: "https://makel196.github.io", set href(uri: string) { navigations.push(uri); } },
+    setInterval: (callback: () => void) => { intervals.set(++intervalId, callback); return intervalId; },
+    clearInterval: (id: number) => intervals.delete(id),
+    YT: { Player: class { constructor(_element: unknown, options: any) { youtubeEvents = options.events; return yt; } } },
+  });
   vm.runInNewContext(bundle, {
     module, exports: module.exports, require: (name: string) => name === "react" ? hooks : actualRequire(name),
-    window: {
-      location: { origin: "https://makel196.github.io" },
-      setInterval: (callback: () => void) => { intervals.set(++intervalId, callback); return intervalId; },
-      clearInterval: (id: number) => intervals.delete(id),
-      YT: { Player: class { constructor(_element: unknown, options: any) { youtubeEvents = options.events; return yt; } } },
-    },
-    document, navigator: { userAgent: "Android ADSEAndroid/2.8" }, performance: { now: () => clock },
+    window, document, navigator: { userAgent: "Android ADSEAndroid/2.9" }, performance: { now: () => clock },
+    crypto: { randomUUID: () => "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
     URL, URLSearchParams, setTimeout, clearTimeout, DOMException,
   });
-  const props = { source: parseWatchSource(url), canControl, connected: true, onReady() {}, onPlayback: (...args: unknown[]) => playback.push(args), onError: (message: string) => errors.push(message), onAutoplayBlocked() {} };
+  const props = { source: parseWatchSource(url), canControl, connected: true, onReady() { readyCount++; }, onPresentationChange: (value: unknown) => presentations.push(value), onPlayback: (...args: unknown[]) => playback.push(args), onError: (message: string) => errors.push(message), onAutoplayBlocked() {} };
   const outer = module.exports.SharedVideoPlayer.render(props, handle);
   const tree = outer.type.render(outer.props, handle);
   const find = (node: any, predicate: (value: any) => boolean): any => {
@@ -129,7 +145,9 @@ function mountedPlayer(url: string, canControl = true) {
     }
     return null;
   };
-  tree.props.ref.current = { requestFullscreen() { fullscreenRequests++; return Promise.resolve(); } };
+  if (tree.props.ref) tree.props.ref.current = { requestFullscreen() { fullscreenRequests++; return Promise.resolve(); } };
+  const slot = find(tree, node => "data-native-site-slot" in (node.props ?? {}));
+  if (slot) slot.props.ref.current = { scrollIntoView() {} };
   const video = find(tree, node => node.type === "video");
   const iframe = find(tree, node => node.type === "iframe");
   let directPosition = 0, directRate = 1;
@@ -145,10 +163,10 @@ function mountedPlayer(url: string, canControl = true) {
   if (video) video.props.ref.current = media;
   if (iframe) iframe.props.ref.current = {};
   layout.forEach(effect => effect());
-  effects.forEach(effect => effect());
+  if (props.source.kind !== "site") effects.forEach(effect => effect());
   if (video) video.props.onLoadedMetadata();
   return {
-    handle, media, yt, playback, errors,
+    handle, media, yt, playback, errors, presentations, readyCount: () => readyCount,
     async readyYoutube() { await Promise.resolve(); await Promise.resolve(); youtubeEvents.onReady(); },
     settle() { for (let step = 0; step < 2; step++) { clock += 500; intervals.forEach(callback => callback()); } },
     fullscreen() { find(tree, node => node.props?.children === "Bu telefonda tam ekran").props.onClick(); },
@@ -156,6 +174,11 @@ function mountedPlayer(url: string, canControl = true) {
     manualYoutubeRate(value: number) { yt.setPlaybackRate(value); },
     deferYoutubePlay() { deferYoutubePlay = true; },
     deliverYoutubePlay() { youtubeState = 1; youtubeEvents.onStateChange({ data: 1 }); },
+    openSite() { find(tree, node => node.props?.children === "Filmi bu telefonda aç").props.onClick(); },
+    nativeStatus(status: string, presentation: string, metadata = {}) {
+      const session = new URL(navigations.find(uri => uri.includes("action=open"))!).searchParams.get("session");
+      window.dispatchEvent(Object.assign(new Event("adse-site-watch-status"), { detail: { session, status, presentation, message: "Oynatıcı", ...metadata } }));
+    },
   };
 }
 
@@ -214,4 +237,21 @@ describe("host playback applied to standard players", () => {
     assert.equal(f.yt.getPlayerState(), 2, "the paused host intent stops a late queued start");
     assert.deepEqual(f.playback, []);
   });
+});
+
+it("site presentation and metadata changes do not rerun the parent's readiness or reset its volume", () => {
+  const f = mountedPlayer("https://www.hdfilmcehennemi.nl/the-thing-sey-1-hd-hdf-hdf-7/");
+  f.openSite();
+  f.nativeStatus("ready", "page", { duration: 7200, volume: 0.25 });
+  assert.equal(f.readyCount(), 1);
+  f.nativeStatus("ready", "player", { duration: 7200, volume: 0.4 });
+  f.nativeStatus("ready", "player", { duration: 7200, volume: 0.5 });
+  f.nativeStatus("ready", "fullscreen", { duration: 7200, volume: 0.6 });
+  assert.equal(f.readyCount(), 1, "the ready callback applies initial local volume only once per readiness transition");
+  assert.equal(f.handle.current.getDuration(), 7200);
+  assert.deepEqual(f.presentations, [null, "page", "player", "fullscreen"]);
+  f.nativeStatus("opening", "page");
+  f.nativeStatus("ready", "player", { duration: 7200, volume: 0.6 });
+  assert.equal(f.readyCount(), 2, "a new readiness cycle still informs the parent");
+  f.nativeStatus("closed", "page");
 });
