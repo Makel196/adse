@@ -368,3 +368,6 @@ Frontend tür kontrolü ve **287 frontend**, **11 ses**, gerçek PGlite dahil **
 
 
 Direct ve Play Java derleme/lint, **454 Java politika/geometri/lifecycle kontrolü** ve **16 gözlemci testi** geçti. Son JSON ve clip düzeltmelerinden sonra bağımsız okuma engelleyici bulgu bulmadı. Native klip 14 dp ile ADSE medya squircle’ına eşleştirildi. 2.9.0/code10 doğrudan APK aynı sertifikayla imzalandı: **3.051.145 bayt**, SHA-256 `7eb42ca5375e8d67a848b2508475f7b25b81fce09f3b6703614463a6f6881177`. Gerçek APK bilgileri manifesti doldurduktan sonra **9 yayın/Git** kontrolü, üretim build ve Pages dry-run geçti.
+
+
+2.9.0 yayımlandı: kaynak/etiket hedefi `04803ec`, GitHub latest `v2.9.0`, Pages `2.9.0-20261212234019618`. Değişmez APK anonim indirilerek **3.051.145 bayt** ve SHA-256 `7eb42ca5375e8d67a848b2508475f7b25b81fce09f3b6703614463a6f6881177` ile doğrulandı. Canlı version.json, ana sayfa, service worker ve latest APK aynı sürüm/bilgilerle eşleşti. Paketlenmiş font lisansının yalnız satır sonu/boşluk normalizasyonu sonrasında APK tekrar derlenip özet güncellendi. Sürüm bildirimi aracı başarılı: 7 dünya kaydı, bu açık çağrıda 0 cihaz gönderimi; otomatik tetikleyici/cron gönderimleri bu sayıda görünmeyebilir. Bu sonuç fiziksel telefon teslimi veya film oynatma doğrulaması değildir.
