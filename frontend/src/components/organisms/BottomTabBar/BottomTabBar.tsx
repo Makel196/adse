@@ -14,6 +14,7 @@ const NOTCH_WIDTH = 72;
 export function BottomTabBar({ tabs, activeTab, onSelect }: BottomTabBarProps) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const [trackWidth, setTrackWidth] = useState(0);
+  const [tapCount, setTapCount] = useState(0);
 
   useEffect(() => {
     const node = trackRef.current;
@@ -135,7 +136,7 @@ export function BottomTabBar({ tabs, activeTab, onSelect }: BottomTabBarProps) {
                   boxShadow: "0 6px 18px rgba(23, 39, 39, 0.22)",
                 }}
               >
-                <Icon name={selectedItem.icon} size={23} />
+                <Icon name={selectedItem.icon} size={23} trigger={`${selectedItem.id}-${tapCount}`} />
               </div>
             </div>
           )}
@@ -149,7 +150,10 @@ export function BottomTabBar({ tabs, activeTab, onSelect }: BottomTabBarProps) {
                 role="tab"
                 aria-selected={selected}
                 aria-label={tab.label}
-                onClick={() => onSelect(tab.id)}
+                onClick={() => {
+                  setTapCount((c) => c + 1);
+                  onSelect(tab.id);
+                }}
                 style={{
                   flex: 1,
                   minWidth: 0,

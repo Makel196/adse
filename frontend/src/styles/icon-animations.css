@@ -1,0 +1,458 @@
+/* Parçalarına ayrılmış SVG ikon animasyonları (24x24 viewBox koordinat sisteminde) */
+.adse-icon svg .ip {
+  transform-box: view-box;
+  will-change: transform, opacity;
+}
+
+/* Home */
+.adse-icon-play .ip-home-roof { transform-origin: 12px 9px; animation: ipHomeRoof 620ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+.adse-icon-play .ip-home-door { transform-origin: 10px 17px; animation: ipHomeDoor 620ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+.adse-icon-loop .ip-home-roof { transform-origin: 12px 9px; animation: ipGentleBob 2.6s ease-in-out infinite; }
+
+/* Film */
+.adse-icon-play .ip-film-play { transform-origin: 12.5px 12px; animation: ipPopSpin 580ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+.adse-icon-play .ip-film-holes { transform-origin: 12px 12px; animation: ipShiftY 580ms ease-in-out; }
+.adse-icon-loop .ip-film-play { transform-origin: 12.5px 12px; animation: ipSoftPulse 2.4s ease-in-out infinite; }
+
+/* Piggy: düşen bozuk para + esneyen kumbara */
+.adse-icon-play .ip-piggy-coin { transform-origin: 12px 5px; animation: ipCoinDrop 680ms cubic-bezier(0.22, 1.2, 0.36, 1); }
+.adse-icon-play .ip-piggy-body { transform-origin: 12px 16px; animation: ipSquash 680ms cubic-bezier(0.22, 1.2, 0.36, 1); }
+.adse-icon-loop .ip-piggy-coin { transform-origin: 12px 5px; animation: ipCoinFloat 2.4s ease-in-out infinite; }
+
+/* Trophy: sallanan kupa + açılan kulplar + parlayan çekirdek */
+.adse-icon-play .ip-trophy-cup { transform-origin: 12px 17px; animation: ipTiltWiggle 640ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+.adse-icon-play .ip-trophy-handles { transform-origin: 12px 10px; animation: ipSpreadX 640ms ease-out; }
+.adse-icon-play .ip-trophy-gem { transform-origin: 12px 8.5px; animation: ipPopBright 640ms ease-out; }
+.adse-icon-loop .ip-trophy-gem { transform-origin: 12px 8.5px; animation: ipSoftPulse 2s ease-in-out infinite; }
+
+/* Compass: dönen ibre */
+.adse-icon-play .ip-compass-needle { transform-origin: 12px 12px; animation: ipCompassSpin 720ms cubic-bezier(0.22, 1.22, 0.36, 1); }
+.adse-icon-play .ip-compass-ring { transform-origin: 12px 12px; animation: ipScalePop 600ms ease-out; }
+.adse-icon-loop .ip-compass-needle { transform-origin: 12px 12px; animation: ipCompassSwing 3s ease-in-out infinite; }
+
+/* Heart: çift atış + iç parlaklık */
+.adse-icon-play .ip-heart-main { transform-origin: 12px 12px; animation: ipDoubleBeat 680ms cubic-bezier(0.22, 1.2, 0.36, 1); }
+.adse-icon-play .ip-heart-glow { transform-origin: 8.5px 8.5px; animation: ipPopBright 680ms ease-out; }
+.adse-icon-loop .ip-heart-main { transform-origin: 12px 12px; animation: ipSoftPulse 1.8s ease-in-out infinite; }
+
+/* Dice */
+.adse-icon-play .ip-dice-body { transform-origin: 12px 12px; animation: ipSpinQuarter 620ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+.adse-icon-play .ip-dice-dots { transform-origin: 12px 12px; animation: ipScalePop 620ms ease-out; }
+
+/* Calendar */
+.adse-icon-play .ip-cal-ring-l { transform-origin: 8.2px 5px; animation: ipHopUp 560ms ease-out; }
+.adse-icon-play .ip-cal-ring-r { transform-origin: 15.8px 5px; animation: ipHopUp 560ms 80ms ease-out; }
+.adse-icon-play .ip-cal-dots { transform-origin: 12px 14px; animation: ipScalePop 560ms 60ms ease-out; }
+
+/* Map Pin */
+.adse-icon-play .ip-pin-drop { transform-origin: 12px 20px; animation: ipPinBounce 640ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+.adse-icon-play .ip-pin-core { transform-origin: 12px 10px; animation: ipPopBright 640ms ease-out; }
+.adse-icon-loop .ip-pin-drop { transform-origin: 12px 20px; animation: ipGentleBob 2.4s ease-in-out infinite; }
+
+/* Utensils */
+.adse-icon-play .ip-utensils-l { transform-origin: 8px 16px; animation: ipSwingLeft 600ms ease-in-out; }
+.adse-icon-play .ip-utensils-r { transform-origin: 15.5px 16px; animation: ipSwingRight 600ms ease-in-out; }
+
+/* Spark */
+.adse-icon-play .ip-spark-main { transform-origin: 12px 12px; animation: ipSparkMain 660ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+.adse-icon-play .ip-spark-sub { transform-origin: 18px 6px; animation: ipPopBright 660ms 90ms ease-out; }
+.adse-icon-loop .ip-spark-sub { transform-origin: 18px 6px; animation: ipSoftPulse 1.9s ease-in-out infinite; }
+
+/* Gift: kapak açılır, fiyonk zıplar */
+.adse-icon-play .ip-gift-lid { transform-origin: 12px 9px; animation: ipGiftLid 660ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+.adse-icon-play .ip-gift-box { transform-origin: 12px 19px; animation: ipSquash 660ms ease-out; }
+
+/* Camera */
+.adse-icon-play .ip-cam-lens { transform-origin: 12px 12.8px; animation: ipScalePop 580ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+.adse-icon-play .ip-cam-flash { transform-origin: 17.5px 9.2px; animation: ipPopBright 580ms ease-out; }
+
+/* Star */
+.adse-icon-play .ip-star-body { transform-origin: 12px 12px; animation: ipPopSpin 600ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+.adse-icon-play .ip-star-shine { transform-origin: 10.5px 9.5px; animation: ipPopBright 600ms ease-out; }
+
+/* Crown */
+.adse-icon-play .ip-crown-body { transform-origin: 12px 16px; animation: ipTiltWiggle 620ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+.adse-icon-play .ip-crown-gem { transform-origin: 12px 14px; animation: ipPopBright 620ms ease-out; }
+
+/* Bolt */
+.adse-icon-play .ip-bolt-zap { transform-origin: 12px 12px; animation: ipBoltZap 540ms cubic-bezier(0.22, 1.3, 0.36, 1); }
+.adse-icon-loop .ip-bolt-zap { transform-origin: 12px 12px; animation: ipSoftPulse 2s ease-in-out infinite; }
+
+/* Sun */
+.adse-icon-play .ip-sun-rays { transform-origin: 12px 12px; animation: ipRotateHalf 760ms cubic-bezier(0.22, 1.1, 0.36, 1); }
+.adse-icon-play .ip-sun-core { transform-origin: 12px 12px; animation: ipScalePop 600ms ease-out; }
+.adse-icon-loop .ip-sun-rays { transform-origin: 12px 12px; animation: ipSlowSpin 14s linear infinite; }
+
+/* Moon */
+.adse-icon-play .ip-moon-body { transform-origin: 13px 12px; animation: ipTiltWiggle 620ms ease-in-out; }
+.adse-icon-play .ip-moon-stars { transform-origin: 12px 8px; animation: ipPopBright 620ms 80ms ease-out; }
+
+/* Coffee: buhar yükselir */
+.adse-icon-play .ip-coffee-s1 { transform-origin: 9.2px 5px; animation: ipSteamRise 660ms ease-out; }
+.adse-icon-play .ip-coffee-s2 { transform-origin: 13px 4.5px; animation: ipSteamRise 660ms 90ms ease-out; }
+.adse-icon-play .ip-coffee-cup { transform-origin: 11px 16px; animation: ipTiltWiggle 600ms ease-in-out; }
+.adse-icon-loop .ip-coffee-s1 { transform-origin: 9.2px 5px; animation: ipGentleBob 2.2s ease-in-out infinite; }
+.adse-icon-loop .ip-coffee-s2 { transform-origin: 13px 4.5px; animation: ipGentleBob 2.2s 450ms ease-in-out infinite; }
+
+/* Flame */
+.adse-icon-play .ip-flame-outer { transform-origin: 12px 19px; animation: ipFlameDance 640ms ease-in-out; }
+.adse-icon-play .ip-flame-inner { transform-origin: 12px 18px; animation: ipFlameDance 640ms 80ms ease-in-out reverse; }
+.adse-icon-loop .ip-flame-inner { transform-origin: 12px 18px; animation: ipSoftPulse 1.6s ease-in-out infinite; }
+
+/* Note & Music */
+.adse-icon-play .ip-note-l1 { transform-origin: 7px 9px; animation: ipWriteBar 540ms ease-out; }
+.adse-icon-play .ip-note-l2 { transform-origin: 7px 13px; animation: ipWriteBar 540ms 80ms ease-out; }
+.adse-icon-play .ip-note-dot { transform-origin: 16.5px 16.5px; animation: ipPopBright 540ms 120ms ease-out; }
+.adse-icon-play .ip-music-n1 { transform-origin: 10px 15px; animation: ipHopUp 560ms ease-out; }
+.adse-icon-play .ip-music-n2 { transform-origin: 16px 14px; animation: ipHopUp 560ms 90ms ease-out; }
+
+/* Sync & Cloud */
+.adse-icon-play .ip-sync-arrows { transform-origin: 12px 12px; animation: ipRotateFull 700ms cubic-bezier(0.22, 1.1, 0.36, 1); }
+.adse-icon-play .ip-cloud-body { transform-origin: 12px 13px; animation: ipGentleBob 640ms ease-in-out; }
+.adse-icon-play .ip-cloud-glow { transform-origin: 15px 14px; animation: ipPopBright 640ms ease-out; }
+
+/* Check, Target, Smile, Plus */
+.adse-icon-play .ip-check-ring { transform-origin: 12px 12px; animation: ipScalePop 560ms ease-out; }
+.adse-icon-play .ip-check-mark { transform-origin: 12px 12px; animation: ipCheckSnap 580ms cubic-bezier(0.22, 1.28, 0.36, 1); }
+.adse-icon-play .ip-target-mid { transform-origin: 12px 12px; animation: ipScalePop 580ms ease-out; }
+.adse-icon-play .ip-target-core { transform-origin: 12px 12px; animation: ipPopBright 580ms 80ms ease-out; }
+.adse-icon-play .ip-smile-eyes { transform-origin: 12px 10.2px; animation: ipBlink 580ms ease-in-out; }
+.adse-icon-play .ip-smile-mouth { transform-origin: 12px 14.5px; animation: ipScalePop 580ms ease-out; }
+.adse-icon-play .ip-plus-arms { transform-origin: 12px 12px; animation: ipPopSpin 540ms cubic-bezier(0.22, 1.25, 0.36, 1); }
+
+/* Utility icons */
+.adse-icon-play .ip-trash-lid { transform-origin: 6px 8px; animation: ipTrashLid 560ms ease-in-out; }
+.adse-icon-play .ip-edit-pen { transform-origin: 8px 16px; animation: ipTiltWiggle 560ms ease-in-out; }
+.adse-icon-play .ip-ticket-body { transform-origin: 12px 12px; animation: ipTiltWiggle 580ms ease-in-out; }
+.adse-icon-play .ip-clock-min { transform-origin: 12px 12px; animation: ipRotateFull 700ms cubic-bezier(0.22, 1.1, 0.36, 1); }
+.adse-icon-play .ip-clock-hour { transform-origin: 12px 12px; animation: ipSwingRight 660ms ease-in-out; }
+.adse-icon-play .ip-shuffle-a { transform-origin: 12px 12px; animation: ipShiftX 560ms ease-in-out; }
+.adse-icon-play .ip-shuffle-b { transform-origin: 12px 12px; animation: ipShiftXRev 560ms ease-in-out; }
+.adse-icon-play .ip-share-nodes { transform-origin: 12px 12px; animation: ipScalePop 560ms ease-out; }
+.adse-icon-play .ip-copy-top { transform-origin: 10px 10px; animation: ipHopUp 540ms ease-out; }
+.adse-icon-play .ip-settings-gear { transform-origin: 12px 12px; animation: ipRotateHalf 680ms cubic-bezier(0.22, 1.15, 0.36, 1); }
+.adse-icon-play .ip-user-head { transform-origin: 12px 10px; animation: ipTiltWiggle 580ms ease-in-out; }
+.adse-icon-play .ip-close-x { transform-origin: 12px 12px; animation: ipPopSpin 500ms ease-out; }
+.adse-icon-play .ip-chevron-nudge { transform-origin: 12px 12px; animation: ipShiftX 480ms ease-in-out; }
+
+@keyframes ipHomeRoof {
+  0% { transform: translateY(0) rotate(0deg); }
+  38% { transform: translateY(-1.8px) rotate(-5deg); }
+  72% { transform: translateY(0.3px) rotate(3deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+
+@keyframes ipHomeDoor {
+  0% { transform: scaleX(1); }
+  45% { transform: scaleX(0.35); }
+  78% { transform: scaleX(1.08); }
+  100% { transform: scaleX(1); }
+}
+
+@keyframes ipCoinDrop {
+  0% { transform: translateY(-4px) scale(0.75); opacity: 0.4; }
+  45% { transform: translateY(2.2px) scale(1.1); opacity: 1; }
+  75% { transform: translateY(-0.6px) scale(0.96); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes ipCoinFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.8px); }
+}
+
+@keyframes ipSquash {
+  0% { transform: scale(1, 1); }
+  42% { transform: scale(1.09, 0.9); }
+  74% { transform: scale(0.97, 1.04); }
+  100% { transform: scale(1, 1); }
+}
+
+@keyframes ipTiltWiggle {
+  0% { transform: rotate(0deg) scale(1); }
+  32% { transform: rotate(-11deg) scale(1.08); }
+  68% { transform: rotate(7deg) scale(1.03); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+@keyframes ipSpreadX {
+  0% { transform: scaleX(1); }
+  45% { transform: scaleX(1.14); }
+  100% { transform: scaleX(1); }
+}
+
+@keyframes ipCompassSpin {
+  0% { transform: rotate(0deg); }
+  45% { transform: rotate(36deg) scale(1.08); }
+  76% { transform: rotate(-14deg); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+@keyframes ipCompassSwing {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(8deg); }
+}
+
+@keyframes ipDoubleBeat {
+  0% { transform: scale(1); }
+  25% { transform: scale(1.18); }
+  48% { transform: scale(0.96); }
+  72% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ipSpinQuarter {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(-24deg) scale(1.08); }
+  100% { transform: rotate(0deg) scale(1); }
+}
+
+@keyframes ipPinBounce {
+  0% { transform: translateY(0) scale(1); }
+  38% { transform: translateY(-2.8px) scale(1.06); }
+  72% { transform: translateY(0.6px) scale(0.96); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes ipGiftLid {
+  0% { transform: translateY(0) rotate(0deg); }
+  42% { transform: translateY(-2.6px) rotate(-6deg); }
+  75% { transform: translateY(0.4px) rotate(3deg); }
+  100% { transform: translateY(0) rotate(0deg); }
+}
+
+@keyframes ipSparkMain {
+  0% { transform: scale(1) rotate(0deg); }
+  45% { transform: scale(1.16) rotate(12deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes ipBoltZap {
+  0% { transform: scale(1) rotate(0deg); }
+  35% { transform: scale(1.22) rotate(-8deg); }
+  70% { transform: scale(0.96) rotate(4deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes ipSteamRise {
+  0% { transform: translateY(1.8px) scale(0.7); opacity: 0.3; }
+  55% { transform: translateY(-1.8px) scale(1.15); opacity: 1; }
+  100% { transform: translateY(0) scale(1); opacity: 1; }
+}
+
+@keyframes ipFlameDance {
+  0% { transform: skewX(0deg) scaleY(1); }
+  40% { transform: skewX(-7deg) scaleY(1.1); }
+  75% { transform: skewX(5deg) scaleY(0.96); }
+  100% { transform: skewX(0deg) scaleY(1); }
+}
+
+@keyframes ipWriteBar {
+  0% { transform: scaleX(0.45); }
+  60% { transform: scaleX(1.08); }
+  100% { transform: scaleX(1); }
+}
+
+@keyframes ipCheckSnap {
+  0% { transform: scale(0.65); }
+  55% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ipBlink {
+  0%, 100% { transform: scaleY(1); }
+  45% { transform: scaleY(0.2); }
+}
+
+@keyframes ipTrashLid {
+  0% { transform: rotate(0deg); }
+  45% { transform: rotate(-18deg) translateY(-1px); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes ipPopSpin {
+  0% { transform: scale(1) rotate(0deg); }
+  45% { transform: scale(1.16) rotate(-10deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes ipScalePop {
+  0% { transform: scale(0.86); }
+  55% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ipPopBright {
+  0% { transform: scale(0.75); opacity: 0.55; }
+  55% { transform: scale(1.28); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes ipHopUp {
+  0% { transform: translateY(0); }
+  45% { transform: translateY(-2.2px); }
+  100% { transform: translateY(0); }
+}
+
+@keyframes ipSwingLeft {
+  0%, 100% { transform: rotate(0deg); }
+  45% { transform: rotate(-14deg); }
+}
+
+@keyframes ipSwingRight {
+  0%, 100% { transform: rotate(0deg); }
+  45% { transform: rotate(14deg); }
+}
+
+@keyframes ipShiftX {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(1.8px); }
+}
+
+@keyframes ipShiftXRev {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(-1.8px); }
+}
+
+@keyframes ipShiftY {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.4px); }
+}
+
+@keyframes ipRotateHalf {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(90deg); }
+}
+
+@keyframes ipRotateFull {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(180deg); }
+}
+
+@keyframes ipSlowSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes ipGentleBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-1.6px); }
+}
+
+@keyframes ipSoftPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.09); }
+}
+
+/* BrandLogo 4 katmanlı açılış & kalp animasyonu */
+.adse-logo-intro .logo-part-bg {
+  transform-box: view-box;
+  transform-origin: 60px 60px;
+  animation: logoBgPop 650ms cubic-bezier(0.22, 1.18, 0.36, 1) both;
+}
+.adse-logo-intro .logo-part-adil {
+  transform-box: view-box;
+  transform-origin: 48px 60px;
+  animation: logoLeftWing 760ms 120ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+.adse-logo-intro .logo-part-sevgi {
+  transform-box: view-box;
+  transform-origin: 72px 60px;
+  animation: logoRightWing 760ms 180ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+.adse-logo-intro .logo-part-core {
+  transform-box: view-box;
+  transform-origin: 60px 63px;
+  animation: logoCoreBloom 700ms 380ms cubic-bezier(0.22, 1.32, 0.36, 1) both;
+}
+
+.adse-logo-pulse .logo-part-adil {
+  transform-box: view-box;
+  transform-origin: 54px 62px;
+  animation: logoHugLeft 2.4s ease-in-out infinite;
+}
+.adse-logo-pulse .logo-part-sevgi {
+  transform-box: view-box;
+  transform-origin: 66px 62px;
+  animation: logoHugRight 2.4s ease-in-out infinite;
+}
+.adse-logo-pulse .logo-part-core {
+  transform-box: view-box;
+  transform-origin: 60px 63px;
+  animation: ipSoftPulse 2.4s ease-in-out infinite;
+}
+
+@keyframes logoBgPop {
+  0% { transform: scale(0.72); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes logoLeftWing {
+  0% { transform: translateX(-16px) rotate(-14deg) scale(0.8); opacity: 0; }
+  100% { transform: translateX(0) rotate(0deg) scale(1); opacity: 1; }
+}
+@keyframes logoRightWing {
+  0% { transform: translateX(16px) rotate(14deg) scale(0.8); opacity: 0; }
+  100% { transform: translateX(0) rotate(0deg) scale(1); opacity: 1; }
+}
+@keyframes logoCoreBloom {
+  0% { transform: scale(0.2); opacity: 0; }
+  65% { transform: scale(1.22); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes logoHugLeft {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(3.2deg) translateX(0.8px); }
+}
+@keyframes logoHugRight {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-3.2deg) translateX(-0.8px); }
+}
+
+/* Splash & Ara Ekran animasyonları */
+@keyframes floatCardA {
+  0%, 100% { transform: translateY(0px) rotate(-6deg); }
+  50% { transform: translateY(-7px) rotate(-3deg); }
+}
+@keyframes floatCardB {
+  0%, 100% { transform: translateY(0px) rotate(7deg); }
+  50% { transform: translateY(-6px) rotate(4deg); }
+}
+@keyframes screenFadeSlide {
+  0% { opacity: 0; transform: translateY(6px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes splashBarFill {
+  0% { width: 8%; }
+  100% { width: 100%; }
+}
+
+.anim-screen-enter {
+  animation: screenFadeSlide 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.splash-card-a {
+  transform-box: view-box;
+  animation: floatCardA 3.4s ease-in-out infinite;
+}
+.splash-card-b {
+  transform-box: view-box;
+  animation: floatCardB 3.8s 300ms ease-in-out infinite;
+}
+.splash-progress-fill {
+  animation: splashBarFill 1.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adse-icon svg .ip,
+  .adse-logo-intro .logo-part-bg,
+  .adse-logo-intro .logo-part-adil,
+  .adse-logo-intro .logo-part-sevgi,
+  .adse-logo-intro .logo-part-core,
+  .adse-logo-pulse .logo-part-adil,
+  .adse-logo-pulse .logo-part-sevgi,
+  .adse-logo-pulse .logo-part-core,
+  .splash-card-a,
+  .splash-card-b,
+  .anim-screen-enter {
+    animation: none !important;
+  }
+}

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Icon } from "@/components/atoms/Icon";
 import { Squircle } from "@/components/atoms/Squircle";
 import { radii } from "@/constants/theme";
@@ -29,13 +30,17 @@ export function Button({
   const palette = BUTTON_PALETTES[variant];
   const sizeStyle = BUTTON_SIZES[size];
   const isDisabled = disabled || loading;
+  const [tap, setTap] = useState(0);
 
   return (
     <Squircle
       as="button"
       type={type}
       disabled={isDisabled}
-      onClick={onClick}
+      onClick={(e) => {
+        setTap((v) => v + 1);
+        onClick?.(e as React.MouseEvent<HTMLButtonElement>);
+      }}
       radius={variant === "link" ? radii.xs : BUTTON_RADIUS}
       background={palette.bg}
       borderColor={active ? palette.fg : palette.border}
@@ -76,6 +81,7 @@ export function Button({
                 name={icon}
                 size={16}
                 color={variant === "primary" ? "#C7EFDF" : undefined}
+                trigger={tap}
               />
             </span>
           )}

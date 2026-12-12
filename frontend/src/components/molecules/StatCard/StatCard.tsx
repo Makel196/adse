@@ -39,7 +39,7 @@ export function StatCard({
             justifyContent: "center",
           }}
         >
-          <Icon name={icon} size={21} />
+          <Icon name={icon} size={21} animate="once" />
         </Squircle>
         <Icon name="chevron-right" size={16} muted />
       </div>

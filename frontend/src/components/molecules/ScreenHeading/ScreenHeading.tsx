@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Icon } from "@/components/atoms/Icon";
 import { Squircle } from "@/components/atoms/Squircle";
 import { colors, radii } from "@/constants/theme";
@@ -14,6 +15,7 @@ export function ScreenHeading({
   icon,
   iconBg = colors.mintSoft,
 }: ScreenHeadingProps) {
+  const [replay, setReplay] = useState(0);
   return (
     <div
       style={{
@@ -85,6 +87,9 @@ export function ScreenHeading({
       </div>
 
       <Squircle
+        as="button"
+        onClick={() => setReplay((v) => v + 1)}
+        aria-label={`${title} ikonu`}
         radius={radii.md}
         background={iconBg}
         style={{
@@ -97,7 +102,7 @@ export function ScreenHeading({
           marginTop: 4,
         }}
       >
-        <Icon name={icon} size={28} />
+        <Icon name={icon} size={28} animate="once" trigger={replay} />
       </Squircle>
     </div>
   );

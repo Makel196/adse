@@ -47,6 +47,8 @@ export interface IconProps {
   size?: number;
   color?: string;
   muted?: boolean;
+  animate?: "none" | "once" | "loop";
+  trigger?: string | number | boolean;
   style?: React.CSSProperties;
   className?: string;
 }

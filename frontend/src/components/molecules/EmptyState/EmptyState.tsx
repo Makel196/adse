@@ -38,7 +38,7 @@ export function EmptyState({
             justifyContent: "center",
           }}
         >
-          <Icon name={icon} size={36} />
+          <Icon name={icon} size={36} animate="loop" />
         </Squircle>
         <div
           style={{
