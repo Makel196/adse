@@ -103,3 +103,5 @@ Gerçek bileşenleri kullanan izole StrictMode galerisinde 320×568 ve 390×844 
 Kullanıcı geri bildirimiyle ortak alt panelin kapatma düğmesi 52×52 yerine 44×44 px, X ikonu 28 yerine 22 px oldu. Yuvarlatılmış dolu X korunur. Tüm ortak alt panellere aynı ölçü uygulanır; kapatma ve odak davranışı değişmez.
 
 Gerçek BottomSheet bileşeniyle 320×568 açık ve 390×844 koyu temada düğme 44×44, SVG 22×22 px ölçüldü. Uzun başlık düğmeye değmeden sarıldı; yatay taşma görülmedi. Kapatma, yeniden açma, Escape ile kapatma ve odağın açan düğmeye dönmesi doğrulandı; konsol hatası yoktu. Yerel fikstür gerçek hesap veya ortak veri kullanmadı.
+
+Son yayın: kaynak commit `c49e2db`, sürüm `1.6.1`, build `1.6.1-20261212134445334`. Tür kontrolü, 70 birim ve 7 yayın/Git testi geçti. Canlı sürüm kaydı, index, kurulum sayfası, JS ve CSS HTTP 200 döndürdü ve yerel üretim dosyalarıyla eşleşti. Canlı uygulama sekmesi yenilenince ADSE açılışı görüldü; ardından Adil/Sevgi giriş ekranı açıldı ve konsol hatası yoktu. Profil düğmelerine dokunulmadı; gerçek kullanıcı hesabı veya oda oluşturulmadı. Android paketi 1.5.0 olarak kalır, güncel 1.6.1 web sürümünü açar.
