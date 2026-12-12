@@ -1,6 +1,6 @@
 # ADSE — Adil & Sevgi
 
-ADSE 1.4.2; ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defteri için telefona odaklanan bir uygulama. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
+ADSE 1.4.3; ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defteri için telefona odaklanan bir uygulama. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
 
 ## Şu anki durum
 

@@ -5,6 +5,11 @@ import "@/styles/global.css";
 import "@/styles/icon-animations.css";
 import { App } from "./App";
 
+// Native Android applies system/keyboard insets around the WebView itself.
+if (/ADSEAndroid\//i.test(navigator.userAgent)) {
+  document.documentElement.dataset.systemInsets = "native";
+}
+
 const rootEl = document.getElementById("root");
 if (rootEl) {
   createRoot(rootEl).render(

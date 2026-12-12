@@ -148,7 +148,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         buildId: meta.buildId,
         builtAt: meta.builtAt,
         notes:
-          "Tüm pencerelerde daha büyük ve belirgin kapatma düğmeleri.",
+          "Telefon ekranına uyarlanan üst başlık, alt menü ve güvenli kenar boşlukları.",
       },
       null,
       2,

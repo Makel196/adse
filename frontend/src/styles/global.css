@@ -77,7 +77,6 @@ textarea::placeholder {
 }
 .app-phone-shell {
   width: 100%;
-  max-width: 430px;
   height: 100%;
   min-height: 0;
   position: relative;
@@ -99,7 +98,7 @@ textarea::placeholder {
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
-  padding: 8px 20px 24px;
+  padding: 8px calc(20px + var(--safe-right)) 24px calc(20px + var(--safe-left));
 }
 .no-scrollbar {
   scrollbar-width: none;
@@ -115,7 +114,7 @@ textarea::placeholder {
   align-items: center;
   gap: 12px;
   flex-shrink: 0;
-  padding: calc(14px + var(--safe-top)) 20px 15px;
+  padding: calc(8px + var(--safe-top)) calc(20px + var(--safe-right)) 10px calc(20px + var(--safe-left));
 }
 .header-brand {
   display: flex;
@@ -184,7 +183,7 @@ textarea::placeholder {
 }
 .bottom-navigation {
   flex-shrink: 0;
-  padding: 10px 14px calc(12px + var(--safe-bottom));
+  padding: 6px calc(10px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(10px + var(--safe-left));
   background: linear-gradient(0deg, var(--bg) 80%, transparent);
 }
 .bottom-navigation-track {
@@ -691,27 +690,28 @@ textarea::placeholder {
 .brand-arrive {
   animation: brandArrive 400ms ease;
 }
-@media (min-width: 520px) {
-  body {
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  :root:not([data-system-insets="native"]) body {
     padding: 18px 0;
     background: #f0e6e7;
   }
-  #root {
+  :root:not([data-system-insets="native"]) #root {
     height: calc(100dvh - 36px);
   }
-  .app-phone-shell {
+  :root:not([data-system-insets="native"]) .app-phone-shell {
+    max-width: 430px;
     border-radius: 38px;
     box-shadow: 0 20px 70px #734d621a;
   }
 }
 @media (max-width: 359px) {
   .app-header {
-    padding-left: 15px;
-    padding-right: 15px;
+    padding-left: calc(15px + var(--safe-left));
+    padding-right: calc(15px + var(--safe-right));
   }
   .app-scroll-area {
-    padding-left: 15px;
-    padding-right: 15px;
+    padding-left: calc(15px + var(--safe-left));
+    padding-right: calc(15px + var(--safe-right));
   }
   .brand-caption {
     font-size: 9px;

@@ -70,4 +70,14 @@
   --shadow-float: 0px 8px 32px rgba(16, 42, 35, 0.14);
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+
+/* The Android host already keeps its WebView inside system bars and cutouts. */
+:root[data-system-insets="native"] {
+  --safe-top: 0px;
+  --safe-bottom: 0px;
+  --safe-left: 0px;
+  --safe-right: 0px;
 }
