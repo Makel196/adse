@@ -765,6 +765,7 @@ textarea::placeholder {
   }
   :root:not([data-system-insets="native"]) #root {
     height: calc(100dvh - 36px);
+    filter: drop-shadow(var(--shadow-float));
   }
   :root:not([data-system-insets="native"]) .app-phone-shell {
     max-width: 430px;

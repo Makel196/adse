@@ -4,6 +4,8 @@ import { TransitionSplash } from "@/components/organisms/TransitionSplash";
 import { SplashScreen } from "@/components/organisms/SplashScreen";
 import { UpdateDialog } from "@/components/organisms/UpdateDialog";
 import { OfflineAccess } from "@/components/organisms/OfflineAccess";
+import { Squircle } from "@/components/atoms/Squircle";
+import { colors } from "@/constants/theme";
 import { ExploreScreen } from "@/components/screens/ExploreScreen";
 import { GamesScreen } from "@/components/screens/GamesScreen";
 import { HomeScreen } from "@/components/screens/HomeScreen";
@@ -23,7 +25,25 @@ import {
 import type { PartnerId } from "@shared/types";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
+const desktopFrameQuery = "(min-width: 768px) and (hover: hover) and (pointer: fine)";
+function frameRadius() {
+  return typeof window !== "undefined" &&
+    document.documentElement.dataset.systemInsets !== "native" &&
+    window.matchMedia(desktopFrameQuery).matches ? 38 : 0;
+}
+
 export function AppShell() {
+  const [shellRadius, setShellRadius] = useState(frameRadius);
+  useEffect(() => {
+    const media = window.matchMedia(desktopFrameQuery);
+    const update = () => setShellRadius(frameRadius());
+    if (media.addEventListener) media.addEventListener("change", update);
+    else media.addListener(update);
+    return () => {
+      if (media.removeEventListener) media.removeEventListener("change", update);
+      else media.removeListener(update);
+    };
+  }, []);
   useSoundInteractions();
   const cloud = useCloudAccount();
   const { activePartner, activeTab, toast, updates } = useAppStore();
@@ -80,7 +100,7 @@ export function AppShell() {
   const connecting = cloud.configured && cloud.loading && !usableWorld;
   const blocking = updates.applying || Boolean(welcome) || connecting;
   return (
-    <div className="app-phone-shell">
+    <Squircle className="app-phone-shell" radius={shellRadius} background={colors.background} clip={shellRadius > 0}>
       {launchStage === "checking" ? (
         <TransitionSplash visible variant="syncing" />
       ) : launchStage === "intro" ? (
@@ -120,7 +140,7 @@ export function AppShell() {
           )}
         </>
       )}
-    </div>
+    </Squircle>
   );
 }
 export function App() {
