@@ -150,7 +150,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         buildId: meta.buildId,
         builtAt: meta.builtAt,
         notes:
-          "ADSE artık herkesin kendi isimleriyle özel dünyasını oluşturmasına hazır. Yeni dünyalar boş başlar.",
+          "Film notlarındaki https:// ve www. bağlantılarına dokunarak ilgili sayfayı açabilirsiniz.",
       },
       null,
       2,

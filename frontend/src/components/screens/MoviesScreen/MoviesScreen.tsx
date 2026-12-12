@@ -5,6 +5,7 @@ import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
 import { Input } from "@/components/atoms/Input";
+import { LinkifiedText } from "@/components/atoms/LinkifiedText/LinkifiedText";
 import { Pill } from "@/components/atoms/Pill";
 import { Squircle } from "@/components/atoms/Squircle";
 import { Surface } from "@/components/atoms/Surface";
@@ -317,7 +318,7 @@ export function MoviesScreen() {
                       overflowWrap: "anywhere",
                     }}
                   >
-                    {movie.note}
+                    <LinkifiedText text={movie.note} />
                   </p>
                 )}
                 <Squircle
@@ -445,7 +446,7 @@ export function MoviesScreen() {
           multiline
           rows={2}
           label="Bir not bırak (isteğe bağlı)"
-          placeholder="Bunu seninle izlemeliyim, çünkü..."
+          placeholder="Bir not veya https://... bağlantısı bırak"
           value={note}
           onChange={setNote}
           maxLength={1000}
@@ -503,9 +504,11 @@ export function MoviesScreen() {
                   fontSize: 14,
                   lineHeight: 1.5,
                   color: colors.textSecondary,
+                  overflowWrap: "anywhere",
+                  maxWidth: "100%",
                 }}
               >
-                {pickedMovie.note}
+                <LinkifiedText text={pickedMovie.note} />
               </p>
             )}
             <Button

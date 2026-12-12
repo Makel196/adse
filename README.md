@@ -1,10 +1,10 @@
 # ADSE — İkimizin dünyası
 
-ADSE 2.0.0; her çiftin kendi özel dünyasını kurup ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defterini paylaşabildiği telefona odaklanan bir uygulama. Kullanıcı isimleri kendi dünyasına aittir; uygulamanın adı ADSE olarak kalır. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
+ADSE 2.0.1; her çiftin kendi özel dünyasını kurup ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defterini paylaşabildiği telefona odaklanan bir uygulama. Kullanıcı isimleri kendi dünyasına aittir; uygulamanın adı ADSE olarak kalır. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
 
 ## Şu anki durum
 
-[GitHub deposu](https://github.com/Makel196/adse) ve public Supabase yayın ayarları hazırdır. GitHub hesabındaki faturalama kilidi nedeniyle Actions işi başlatılamadığı için hazır uygulama dosyaları **`codex/pages` yayın dalına** gönderilmiştir. Pages kaynağı bu dalın kökü olarak ayarlanmıştır. **Uygulama yayında:** [makel196.github.io/adse](https://makel196.github.io/adse/). Güncel web sürümü `2.0.0`; [APK indirme bağlantısı](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) `1.9.2` Android kabuğunu kurar ve bu kabuk güncel web sürümünü açar. Bu arayüz güncellemesi için APK değişmez.
+[GitHub deposu](https://github.com/Makel196/adse) ve public Supabase yayın ayarları hazırdır. GitHub hesabındaki faturalama kilidi nedeniyle Actions işi başlatılamadığı için hazır uygulama dosyaları **`codex/pages` yayın dalına** gönderilmiştir. Pages kaynağı bu dalın kökü olarak ayarlanmıştır. **Uygulama yayında:** [makel196.github.io/adse](https://makel196.github.io/adse/). Güncel web sürümü `2.0.1`; [APK indirme bağlantısı](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) `1.9.2` Android kabuğunu kurar ve bu kabuk güncel web sürümünü açar. Bu arayüz güncellemesi için APK değişmez.
 
 ADSE'nin ayrı Supabase projesi `kyohigqvchetmnijjpuh` hazırlanmış, özel oda şeması ve cihaz bazlı çevrimiçi güncellemesi uygulanmıştır. Proje, **Kestrim adlı organizasyonun içinde ayrı bir veritabanıdır**; Kestrim uygulamasının tabloları veya kayıtları kullanılmaz.
 
@@ -34,6 +34,8 @@ Başlangıçta listeler boştur; birikimler ve oyun puanları sıfırdır. Hazı
 Kart, düğme, avatar, etiket, giriş alanı, alt menü ve paneller aynı `0.6` köşe yumuşatmasına sahip squircle geometrisini kullanır. Düğme radyusu 12 px; diğer arayüz yüzeyleri en fazla 18 px olur. Düz renk, renk geçişi, kenarlık ve klavye odağı aynı yolu izler. Döndürülmüş öğelerin ölçüsü yerel kutudan alınır; şekil esnemez. Kurulum sayfası da aynı köşe hesabını kullanır.
 
 Uygulamanın telefon ölçeği sabittir; iki parmakla ve çift dokunarak yakınlaştırma kapalıdır. Normal yatay/dikey kaydırma ve form kullanımı korunur. Android 1.9.2 paketi WebView yakınlaştırmasını ayrıca kapatır; bu native değişiklik için yeni APK mevcut uygulamanın üzerine kurulmalıdır. Tarayıcı erişilebilirlik tercihleri web görünümündeki ölçek sınırını geçersiz kılabilir.
+
+Film notlarındaki `https://…` ve `www.…` adresleri hem film kartında hem de rastgele seçim panelinde dokunulabilir. Webde yeni sekmede, Android uygulamasında sistem tarayıcısında açılır. Notun metni, satır sonları ve kayıtları korunur.
 
 ## İki telefondan birlikte kullanım
 
