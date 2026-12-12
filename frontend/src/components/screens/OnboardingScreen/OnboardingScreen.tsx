@@ -12,7 +12,7 @@ import { isSyncConfigured } from "@/services";
  * Path: src/components/screens/OnboardingScreen/OnboardingScreen.tsx
  */
 export function OnboardingScreen() {
-  const { setActivePartner, syncConfig, setSyncSheetOpen } = useAppStore();
+  const { setActivePartner, syncConfig, setSyncSheetOpen, updates } = useAppStore();
   const connected = isSyncConfigured(syncConfig);
 
   return (
@@ -151,23 +151,43 @@ export function OnboardingScreen() {
           })}
         </div>
 
-        <button
-          type="button"
-          onClick={() => setSyncSheetOpen(true)}
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 8,
-            fontSize: 12,
-            fontWeight: 700,
-            color: colors.primary,
-            padding: 8,
-          }}
-        >
-          <Icon name="cloud" size={18} />
-          <span>İki Telefonu Online Eşitleme Ayarları</span>
-        </button>
+        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+          <button
+            type="button"
+            onClick={() => setSyncSheetOpen(true)}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              fontSize: 12,
+              fontWeight: 700,
+              color: colors.primary,
+              padding: 8,
+            }}
+          >
+            <Icon name="cloud" size={18} />
+            <span>İki Telefonu Online Eşitleme Ayarları</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => updates.setDialogOpen(true)}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: 8,
+              fontSize: 12,
+              fontWeight: 700,
+              color: colors.secondary,
+              padding: 6,
+            }}
+          >
+            <Icon name="spark" size={16} />
+            <span>Telefona Uygulama Olarak Kur</span>
+          </button>
+        </div>
       </div>
     </div>
   );

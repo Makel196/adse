@@ -37,6 +37,7 @@ import {
   syncNow,
   type SyncConfig,
 } from "@/services";
+import { useAppUpdates } from "@/hooks/useAppUpdates";
 
 export type SyncStatus = "local" | "syncing" | "synced" | "error";
 
@@ -56,6 +57,7 @@ interface AppContextValue {
   syncError: string | null;
   syncSheetOpen: boolean;
   toast: ToastMessage | null;
+  updates: ReturnType<typeof useAppUpdates>;
   setActivePartner: (partner: PartnerId) => void;
   setActiveTab: (tab: TabId) => void;
   setSyncSheetOpen: (open: boolean) => void;
@@ -164,6 +166,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [syncError, setSyncError] = useState<string | null>(null);
   const [syncSheetOpen, setSyncSheetOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const updates = useAppUpdates();
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -1026,6 +1029,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       syncError,
       syncSheetOpen,
       toast,
+      updates,
       setActivePartner,
       setActiveTab,
       setSyncSheetOpen,
@@ -1079,6 +1083,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       syncError,
       syncSheetOpen,
       toast,
+      updates,
       setActivePartner,
       notify,
       updateRelationshipStartDate,

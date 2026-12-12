@@ -306,8 +306,8 @@ function buildPreviewHtml() {
 </html>`;
 }
 
-prepareDist();
-await esbuild.build(createBuildOptions(true));
+const buildMeta = prepareDist();
+await esbuild.build(createBuildOptions(true, buildMeta));
 
 const port = await findFreePort(5174, 5184);
 const previewHtml = buildPreviewHtml();

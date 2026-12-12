@@ -1,4 +1,4 @@
-const CACHE_NAME = "adse-cache-v1";
+const CACHE_NAME = "__ADSE_CACHE_VERSION__";
 const STATIC_ASSETS = [
   "./",
   "./index.html",
@@ -11,23 +11,31 @@ const STATIC_ASSETS = [
   "./fonts/Manrope_500Medium.ttf",
   "./fonts/Manrope_600SemiBold.ttf",
   "./fonts/Manrope_700Bold.ttf",
-  "./fonts/Manrope_800ExtraBold.ttf"
+  "./fonts/Manrope_800ExtraBold.ttf",
 ];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => undefined)
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).catch(() => undefined),
   );
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)))
-    )
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))),
+      ),
   );
   self.clients.claim();
+});
+
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 self.addEventListener("fetch", (event) => {
@@ -36,15 +44,29 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  if (request.mode === "navigate") {
+  // version.json asla cache'lenmez — her zaman canlı sürümü kontrol eder
+  if (url.pathname.endsWith("/version.json") || url.pathname === "/version.json") {
+    event.respondWith(fetch(request, { cache: "no-store" }));
+    return;
+  }
+
+  const isAppShell =
+    request.mode === "navigate" ||
+    url.pathname.endsWith(".html") ||
+    url.pathname.endsWith("/assets/app.js") ||
+    url.pathname.endsWith("/assets/app.css");
+
+  if (isAppShell) {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: "no-store" })
         .then((response) => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => undefined);
+          if (response.ok) {
+            const clone = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(request, clone)).catch(() => undefined);
+          }
           return response;
         })
-        .catch(() => caches.match("./index.html"))
+        .catch(() => caches.match(request).then((cached) => cached ?? caches.match("./index.html"))),
     );
     return;
   }
@@ -59,6 +81,6 @@ self.addEventListener("fetch", (event) => {
         }
         return response;
       });
-    })
+    }),
   );
 });

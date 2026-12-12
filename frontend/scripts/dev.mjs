@@ -6,8 +6,8 @@ import { createBuildOptions, prepareDist } from "./build.mjs";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
 
-prepareDist();
-const ctx = await esbuild.context(createBuildOptions(false));
+const buildMeta = prepareDist();
+const ctx = await esbuild.context(createBuildOptions(false, buildMeta));
 await ctx.watch();
 const server = await ctx.serve({
   servedir: path.join(rootDir, "dist"),

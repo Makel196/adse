@@ -1,11 +1,13 @@
 import { BrandLogo } from "@/components/atoms/BrandLogo";
+import { Icon } from "@/components/atoms/Icon";
+import { Squircle } from "@/components/atoms/Squircle";
 import { PartnerSwitch } from "@/components/molecules/PartnerSwitch";
 import { SyncStatusChip } from "@/components/molecules/SyncStatusChip";
-import { colors } from "@/constants/theme";
+import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 
 /**
- * Sabit üst uygulama barı: ADSE logosu, partner seçici ve online eşitleme çipi.
+ * Sabit üst uygulama barı: ADSE logosu, partner seçici, online eşitleme ve sürüm/kurulum butonu.
  * Path: src/components/organisms/AppHeader/AppHeader.tsx
  */
 export function AppHeader() {
@@ -14,6 +16,7 @@ export function AppHeader() {
     setActivePartner,
     syncStatus,
     setSyncSheetOpen,
+    updates,
   } = useAppStore();
 
   return (
@@ -22,18 +25,18 @@ export function AppHeader() {
         display: "flex",
         alignItems: "center",
         justifyContent: "space-between",
-        gap: 8,
-        padding: "calc(12px + var(--safe-top)) 16px 8px",
+        gap: 6,
+        padding: "calc(10px + var(--safe-top)) 14px 8px",
         background: colors.background,
         flexShrink: 0,
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-        <BrandLogo size={36} />
+      <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
+        <BrandLogo size={34} mode="pulse" />
         <div style={{ display: "flex", flexDirection: "column", lineHeight: 1.05 }}>
           <span
             style={{
-              fontSize: 18,
+              fontSize: 17,
               fontWeight: 800,
               letterSpacing: "-0.9px",
               color: colors.brandInk,
@@ -47,7 +50,7 @@ export function AppHeader() {
         </div>
       </div>
 
-      <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 5, flexShrink: 0 }}>
         <PartnerSwitch
           activePartner={activePartner ?? "adil"}
           onSelect={setActivePartner}
@@ -56,6 +59,42 @@ export function AppHeader() {
           status={syncStatus}
           onClick={() => setSyncSheetOpen(true)}
         />
+        <Squircle
+          as="button"
+          onClick={() => updates.setDialogOpen(true)}
+          aria-label="Uygulama Sürümü ve Kurulum"
+          radius={radii.md}
+          background={colors.surface}
+          borderColor={updates.hasUpdate ? colors.primary : colors.border}
+          borderWidth={1}
+          style={{
+            width: 32,
+            height: 32,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            position: "relative",
+          }}
+        >
+          <Icon
+            name="settings"
+            size={17}
+            animate={updates.hasUpdate ? "loop" : "none"}
+          />
+          {updates.hasUpdate && (
+            <span
+              style={{
+                position: "absolute",
+                top: 3,
+                right: 3,
+                width: 7,
+                height: 7,
+                borderRadius: "999px",
+                background: colors.coral,
+              }}
+            />
+          )}
+        </Squircle>
       </div>
     </header>
   );

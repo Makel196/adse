@@ -41,6 +41,14 @@ Adil & Sevgi için domain gerektirmeden GitHub Pages üzerinde ücretsiz çalı�
         └── /styles                 ← tokens.css, global.css
 ```
 
+- **Parçalı Animasyonlu Soft İkon Paketi & Splash Ekranları**:
+  - Tüm 40 ikon soft, kontursuz, renk dolu ve her anlamlı parçası ayrı animasyonlu katmanlardan oluşur.
+  - Açılışta Kestrim estetiğinde `IntroBackdrop` + `SplashScreen`, profil seçiminde hoş geldin ara geçiş ekranı ve güncelleme uygulanırken ara splash ekranı yer alır.
+- **Sürekli Otomatik Güncellenen Uygulama (PWA)**:
+  - Her build'de `version.json` ve dinamik önbellek kimliği (`adse-cache-<buildId>`) üretilir.
+  - Telefona kurulduktan sonra uygulama açılışta ve arka plandan dönüldüğünde yeni sürümü otomatik algılar; üstte tek-tık güncelleme bandı ve `UpdateDialog` penceresi sunar.
+  - Yeni güncellemeleri tek tıkla göndermek için [ADSE-Guncelle-Yayinla.cmd](ADSE-Guncelle-Yayinla.cmd) dosyasını kullanabilirsiniz.
+
 ## Ücretsiz GitHub Pages Yayını
 
 1. GitHub'da yeni bir repo oluşturun (ör. `adse`) ve bu projeyi `main` dalına push edin:
