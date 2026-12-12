@@ -23,7 +23,7 @@ ADSE'nin ayrı Supabase projesi `kyohigqvchetmnijjpuh` hazırlanmış, özel oda
 | Sesler      | Minik Kalpler ve Ay Işığı temaları; ses açma/kapatma, seviye ve dinleme örnekleri                     |
 | Görünüm     | Açık, koyu ve telefonun temasını izleyen sistem seçimi; her cihazda ayrı saklanır                  |
 
-Kırk ikon kendi parçalarıyla hareket eder: kumbaraya para düşer, pusula yön bulur, kalp çift atar. Görünür olduklarında kısa bir kez oynar; düğmeye dokununca tekrar ederler. Yükleme döngüleri görünmeyen ekranda durur. Her tam açılışta iki karakter buluşur ve ADSE yazısı belirir; açılış kendiliğinden tamamlanır ve geçme düğmesi içermez. Uygulamada hareketi azaltma ayarı yoktur.
+Kırk dört ikon kendi parçalarıyla hareket eder: kumbaraya para düşer, pusula yön bulur, kalp çift atar. Görünür olduklarında kısa bir kez oynar; düğmeye dokununca tekrar ederler. Yükleme döngüleri görünmeyen ekranda durur. Her tam açılışta iki karakter buluşur ve ADSE yazısı belirir; açılış kendiliğinden tamamlanır ve geçme düğmesi içermez. Uygulamada hareketi azaltma ayarı yoktur.
 
 ADSE simgesine giriş, başlık veya ayarlarda dokununca karakterler sarılır, göz kırpar ve kalp iki kez atar. Profil girişinde kişiye özel **Hoş geldin Adil/Sevgi** sahnesi görünür. İlk ortak alan yüklenirken iki taraf arasında kalp ilerler; güncellemede renkli parçalar birleşir. Bu sahnelerde logonun kendi katmanları ayrı hareket eder. Açılış 2,3 saniyedir; yazı tamamlandıktan sonra kısa süre görünür kalır. Arka plandaki olağan eşitlemeler tam ekran geçiş açmaz. Kayıtlı bir dünyaya dönüşte profil seçimi yeniden gösterilmez; oturum açılana kadar splash devamındaki yükleme sahnesi bekler.
 
