@@ -3,6 +3,8 @@ package app.adse.couple;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
+import java.util.HashMap;
+import java.util.Map;
 
 /** Pure URL policy: no arbitrary URL can enter the embedded authenticated view. */
 public final class TrustedNavigation {
@@ -73,6 +75,42 @@ public final class TrustedNavigation {
             String resolved = fields[1].substring(9);
             if (!"system".equals(mode) && !mode.equals(resolved)) return null;
             return new String[] { mode, resolved };
+        } catch (URISyntaxException | NullPointerException ignored) { return null; }
+    }
+
+    public static final class IntroRequest {
+        public final boolean play;
+        public final String theme;
+        public final int volume;
+        private IntroRequest(boolean play, String theme, int volume) {
+            this.play = play;
+            this.theme = theme;
+            this.volume = volume;
+        }
+    }
+
+    /** A page-bound capability accepts only a finite intro sound, never arbitrary media. */
+    public static IntroRequest introSoundSettings(String value, String currentUrl, boolean mainFrame, String expectedToken) {
+        if (!mainFrame || !isTrusted(currentUrl) || expectedToken == null || !expectedToken.matches("[a-f0-9]{32}")) return null;
+        try {
+            URI uri = new URI(value);
+            if (!"adse".equals(uri.getScheme()) || !"intro".equals(uri.getRawAuthority()) ||
+                uri.getRawFragment() != null || (uri.getRawPath() != null && !uri.getRawPath().isEmpty())) return null;
+            String query = uri.getRawQuery();
+            if (query == null || query.length() > 128) return null;
+            Map<String, String> fields = new HashMap<>();
+            for (String field : query.split("&", -1)) {
+                String[] parts = field.split("=", -1);
+                if (parts.length != 2 || fields.put(parts[0], parts[1]) != null) return null;
+            }
+            if (!expectedToken.equals(fields.get("token"))) return null;
+            if ("stop".equals(fields.get("action")) && fields.size() == 2) return new IntroRequest(false, "", 0);
+            if (!"play".equals(fields.get("action")) || fields.size() != 4) return null;
+            String theme = fields.get("theme");
+            String volume = fields.get("volume");
+            if ((!"petal".equals(theme) && !"moonlight".equals(theme)) ||
+                volume == null || !volume.matches("(?:[1-9]|[1-9][0-9]|100)")) return null;
+            return new IntroRequest(true, theme, Integer.parseInt(volume));
         } catch (URISyntaxException | NullPointerException ignored) { return null; }
     }
 }

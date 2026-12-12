@@ -154,7 +154,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Keşfet’e Müziklerimiz eklendi. Sevdiğiniz şarkıları, sanatçısını, dinleme bağlantısını ve size özel notları birlikte kaydedip düzenleyebilirsiniz.",
+          "Açılış animasyonuna temana uygun kısa bir melodi eklendi. Android’de otomatik açılış sesi için yeni APK’yi mevcut ADSE’nin üzerine kurabilirsin.",
       },
       null,
       2,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { BrandLogo } from "@/components/atoms/BrandLogo";
 import { IntroBackdrop } from "./IntroBackdrop";
 import type { SplashScreenProps } from "./SplashScreen.types";
+import { startSplashSound } from "@/services/splashSoundService";
 
 export const ADSE_INTRO_DURATION_MS = 2300;
 export const ADSE_INTRO_EXIT_MS = 260;
@@ -40,12 +41,14 @@ export function SplashScreen({ onDone, coupleName }: SplashScreenProps) {
     active.current = true;
     completed.current = false;
     const duration = simple ? 420 : ADSE_INTRO_DURATION_MS;
+    const stopIntroSound = startSplashSound({ durationMs: duration });
     timers.current.push(window.setTimeout(() => {
       setExiting(true);
     }, duration - exitDuration));
     timers.current.push(window.setTimeout(finish, duration));
     return () => {
       active.current = false;
+      stopIntroSound();
       cancelTimers();
     };
   }, [cancelTimers, exitDuration, finish, simple]);

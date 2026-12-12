@@ -12,11 +12,19 @@ APK'nın oturumu Chrome'dan ayrıdır; Chrome'da giriş yapılmış olması APK'
 
 ## Yakınlaştırma ve tema
 
-2.1.0 / versionCode 4 paketi WebView yakınlaştırma desteğini ve yakınlaştırma kontrollerini kapatır. Metin ölçeği ve başlangıç ölçeği değiştirilmez; kaydırma ve dokunma davranışları korunur.
+2.3.0 / versionCode 5 paketi WebView yakınlaştırma desteğini ve yakınlaştırma kontrollerini kapatır. Metin ölçeği ve başlangıç ölçeği değiştirilmez; kaydırma ve dokunma davranışları korunur.
 
 Paket web görünümüyle birlikte pencere arka planını, yükleme/hata alanını, yeniden deneme düğmesini ve sistem çubuğu simgelerini de temaya uyarlar. Açık/koyu tercihi sonraki açılışlarda korunur. Sistem seçeneği Android’in gece modunu izler; özel tema tercihi sistem değişince değiştirilmez. Normal APK güncellemesinde eşleşme ve uygulama verisi korunur.
 
-Yeni native sürüm ADSEAndroid/2.1 işaretini gönderir. Güvenilir ADSE sayfasının üst çerçevesinden gelen adse://theme mesajı yalnızca üç tercih ve iki renk modu kabul eder; dış intent filtresine kayıtlı değildir. Yanlış kaynak, alt çerçeve, ilave/tekrarlanan parametreler ve tutarsız tercihler reddedilir. JavaScript–Java nesne köprüsü eklenmez. Android’in gerçek sistem modu, güvenilir sayfaya yalnızca sabit bir boolean DOM olayıyla bildirilir; böylece WebView’ın Activity temasına bağlı renk modu sinyali sistem tercihini yanlış yönlendirmez. Otomatik renk ters çevirme kullanılmaz.
+Yeni native sürüm ADSEAndroid/2.3 işaretini gönderir. Güvenilir ADSE sayfasının üst çerçevesinden gelen adse://theme mesajı yalnızca üç tercih ve iki renk modu kabul eder; dış intent filtresine kayıtlı değildir. Yanlış kaynak, alt çerçeve, ilave/tekrarlanan parametreler ve tutarsız tercihler reddedilir. JavaScript–Java nesne köprüsü eklenmez. Android’in gerçek sistem modu, güvenilir sayfaya yalnızca sabit bir boolean DOM olayıyla bildirilir; böylece WebView’ın Activity temasına bağlı renk modu sinyali sistem tercihini yanlış yönlendirmez. Otomatik renk ters çevirme kullanılmaz.
+
+## Açılış melodisi
+
+2.3.0 sürümü, gerçek açılış ekranı gösterilirken uygulamadaki ses tercihini ve seviyesini kullanan kısa, özgün dört notalı bir melodi çalar. Minik Kalpler ve Ay Işığı temaları desteklenir. Melodi cihazda 44,1 kHz mono PCM olarak üretilir; ses dosyası veya üçüncü taraf isteği gerekmez. Sistem ses seviyesi, sessiz durumu ve hoparlör seçimi değiştirilmez; ek izin istenmez. WebView’ın medya için kullanıcı dokunuşu koşulu korunur.
+
+Güvenilir üst sayfa tamamlandığında her sayfa için rastgele 128 bitlik bir açılış anahtarı `document.documentElement.dataset.introToken` alanına yazılır ve `adse-intro-ready` olayı gönderilir. Yalnızca bu anahtarı taşıyan, güvenilir ana çerçeveden gelen dar `adse://intro` play/stop istekleri kabul edilir. Bir sayfa için tek çalma hakkı vardır; bilinmeyen/tekrarlanan parametreler, geçersiz tema veya seviye, eski anahtar ve alt çerçeve reddedilir. Bu şema dış intent filtresine eklenmez. Java nesne köprüsü yoktur.
+
+Sayfa değişimi, hata, dış bağlantı, uygulamadan ayrılma, ekran kilidi veya Activity kapanışı sesi hemen durdurup AudioTrack kaynağını bırakır. Normal tamamlanma da kısa bir zaman sınırıyla kaynağı bırakır. Sessiz veya sıfır seviyeli tercih web katmanında isteği engeller.
 
 ## Birlikte izleme ve sesli görüşme
 
@@ -31,10 +39,10 @@ Chromium'un iletişim cihazı seçimi hem RECORD_AUDIO hem MODIFY_AUDIO_SETTINGS
 Windows için JDK ve Android SDK kurulu olmalıdır. Bu bilgisayardaki Android Studio JBR 21, SDK 36 / Build Tools 35.0.0, Android Gradle Plugin 8.12.0 ve Gradle 8.13 kullanılmıştır. Resmî Gradle wrapper dosyaları projededir; dağıtımın SHA-256 özeti sabitlenmiştir. İlk kullanımda Gradle önbellekte yoksa resmî dağıtım indirilir ve özeti doğrulanır. Yeni SDK lisansları otomatik kabul edilmez.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Android.ps1 -VersionName 2.1.0 -VersionCode 4
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Android.ps1 -VersionName 2.3.0 -VersionCode 5
 ```
 
-APK'lar `android-app/artifacts/ADSE-2.1.0.apk` ve `android-app/artifacts/ADSE.apk` olarak hazırlanır. Script yerel URL/davet kontrollerini, release derlemesini ve lint'i çalıştırır; APK imzasını, hizalamasını ve manifest bilgisini doğrular. `build-info.json` dosyasında APK'nın SHA-256 özeti bulunur. Eksik önbellek bağımlılıklarını resmî Maven depolarından almak gerekirse `-Online` kullanılabilir; SDK paketi indirme kapalıdır. Farklı kurulumlarda `-JdkPath` ve `-SdkPath` verilebilir.
+APK'lar `android-app/artifacts/ADSE-2.3.0.apk` ve `android-app/artifacts/ADSE.apk` olarak hazırlanır. Script yerel URL/davet, açılış istek politikası ve PCM kontrollerini, release derlemesini ve lint'i çalıştırır; APK imzasını, hizalamasını ve manifest bilgisini doğrular. `build-info.json` dosyasında APK'nın SHA-256 özeti bulunur. Native sürüm varsayılanı web sürümünden bağımsızdır. Eksik önbellek bağımlılıklarını resmî Maven depolarından almak gerekirse `-Online` kullanılabilir; SDK paketi indirme kapalıdır. Farklı kurulumlarda `-JdkPath` ve `-SdkPath` verilebilir.
 
 Android kabuğu değiştiğinde aynı imza anahtarı ve artırılmış `VersionCode` ile yeni APK üretin. Yalnızca web uygulaması değiştiğinde yeniden APK kurmak gerekmez. Kaldırıp yeniden kurmak yerel WebView oturumunu silebilir; normal APK güncellemesi hesabı korur.
 

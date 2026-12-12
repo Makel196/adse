@@ -9,6 +9,7 @@ export type SoundCue =
   | "turn"
   | "ready"
   | "welcome"
+  | "intro"
   | "partnerOnline";
 
 export type SoundTheme = "petal" | "moonlight";
@@ -77,6 +78,12 @@ const CUES: Record<SoundCue, readonly NoteDefinition[]> = {
     [69, 0.12, 0.32, 0.38],
     [78, 0.24, 0.34, 0.35],
     [81, 0.36, 0.38, 0.33],
+  ],
+  intro: [
+    [62, 0, 0.22, 0.43],
+    [69, 0.12, 0.24, 0.38],
+    [78, 0.24, 0.28, 0.35],
+    [81, 0.36, 0.34, 0.33],
   ],
   partnerOnline: [
     [74, 0, 0.34, 0.4],

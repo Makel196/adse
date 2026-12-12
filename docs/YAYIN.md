@@ -19,7 +19,7 @@ Her çift ayrı bir özel dünya oluşturur; bir dünya davetle iki kişiyle sı
 
 Authentication → URL Configuration içinde Site URL ve izinli Redirect URL, **https://makel196.github.io/adse/** olarak kaydedilmiştir. Yerel deneme adresleri gerekiyorsa ayrıca izinli olmalıdır. Bu sürümde parola sıfırlama arayüzü yoktur; e-posta ile sıfırlama daha sonra eklenirse uygun SMTP kurulumu da gerekir. [Supabase SMTP açıklaması](https://supabase.com/docs/guides/auth/auth-smtp).
 
-Güncel web sürümü `2.2.0`, Android kabuğu `2.1.0`'dir. [Canlı sürüm kaydı](https://makel196.github.io/adse/version.json), [Android sürümü](https://github.com/Makel196/adse/releases/tag/v2.1.0) ve ayrıntılı [doğrulama kaydı](DOGRULAMA.md) üzerinden yayın kontrol edilebilir. YouTube ve sesli görüşme için 2.1.0/code 4 APK'sını mevcut uygulamanın üzerine kurun. Sonraki arayüz güncellemeleri webden gelir. Ses aktarıcısının canlı hesabı/ayarları için [kurulum notu](VOICE-RELAY.md) geçerlidir.
+Güncel web ve Android sürümü `2.3.0`'dır. [Canlı sürüm kaydı](https://makel196.github.io/adse/version.json), [Android sürümü](https://github.com/Makel196/adse/releases/tag/v2.3.0) ve ayrıntılı [doğrulama kaydı](DOGRULAMA.md) üzerinden yayın kontrol edilebilir. Otomatik açılış sesi için 2.3.0/code 5 APK'sını mevcut uygulamanın üzerine kurun; önceki YouTube ve mikrofon desteği korunur. Sonraki arayüz güncellemeleri webden gelir. Ses aktarıcısının canlı hesabı/ayarları için [kurulum notu](VOICE-RELAY.md) geçerlidir.
 
 Ortak profil alanlarını okuyabilmek için iki telefon da uygulama içindeki güncelleme uyarısından 2.0.0'a geçmelidir. Eski web sürümü yeni profil alanlarını tanımaz; uygulamayı kaldırmak veya yeniden hesap açmak gerekmez.
 

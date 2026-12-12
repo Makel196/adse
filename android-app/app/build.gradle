@@ -3,8 +3,6 @@ plugins { id 'com.android.application' }
 def signingFile = rootProject.file('.local/signing.properties')
 def signingValues = new Properties()
 if (signingFile.exists()) signingFile.withInputStream { signingValues.load(it) }
-def webVersion = new groovy.json.JsonSlurper().parse(rootProject.file('../frontend/package.json')).version
-
 android {
     namespace 'app.adse.couple'
     compileSdk 36
@@ -13,8 +11,8 @@ android {
         applicationId 'app.adse.couple'
         minSdk 26
         targetSdk 36
-        versionCode = (project.findProperty('appVersionCode') ?: '4').toString().toInteger()
-        versionName = (project.findProperty('appVersionName') ?: webVersion).toString()
+        versionCode = (project.findProperty('appVersionCode') ?: '5').toString().toInteger()
+        versionName = (project.findProperty('appVersionName') ?: '2.3.0').toString()
     }
     signingConfigs {
         release {

@@ -35,6 +35,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
+import org.json.JSONObject;
 
 /** A small Android host for the same trusted, independently updated ADSE app. */
 public final class MainActivity extends Activity {
@@ -59,6 +60,8 @@ public final class MainActivity extends Activity {
     private boolean foreground;
     private int pageGeneration;
     private int microphonePageGeneration;
+    private final IntroSoundSession introSession = new IntroSoundSession();
+    private final NativeIntroSound introSound = new NativeIntroSound();
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override public void onCreate(Bundle state) {
@@ -89,7 +92,7 @@ public final class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.1");
+        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.3");
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
         settings.setAllowFileAccessFromFileURLs(false);
@@ -120,6 +123,17 @@ public final class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
+                if ("adse".equalsIgnoreCase(request.getUrl().getScheme()) && "intro".equalsIgnoreCase(request.getUrl().getHost())) {
+                    if (!"GET".equals(request.getMethod()) || request.isRedirect()) return true;
+                    TrustedNavigation.IntroRequest intro = TrustedNavigation.introSoundSettings(
+                        url, view.getUrl(), request.isForMainFrame(), introSession.currentToken(pageGeneration));
+                    if (intro != null) {
+                        if (!intro.play) introSound.stop();
+                        else if (!failedNavigation && !rendererGone && !isFinishing() && !isDestroyed() &&
+                            introSession.consumePlay(pageGeneration, foreground)) introSound.play(intro.theme, intro.volume);
+                    }
+                    return true;
+                }
                 String[] theme = TrustedNavigation.themeSettings(url, view.getUrl(), request.isForMainFrame());
                 if (theme != null) {
                     themeMode = theme[0];
@@ -131,6 +145,7 @@ public final class MainActivity extends Activity {
                 }
                 if (isTrusted(url)) return false;
                 if (TrustedNavigation.isAllowedVideoFrame(url, view.getUrl(), request.isForMainFrame())) return false;
+                if (request.isForMainFrame()) { introSound.stop(); introSession.invalidate(); }
                 String invitation = invitationTarget(request.getUrl());
                 if (request.isForMainFrame() && invitation != null) { view.loadUrl(invitation); return true; }
                 if (request.isForMainFrame() && request.hasGesture()) openExternal(request.getUrl());
@@ -138,6 +153,8 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 pageGeneration++;
+                introSound.stop();
+                introSession.newPage(pageGeneration);
                 denyPendingMicrophone();
                 failedNavigation = false;
                 if (!isTrusted(url)) { view.stopLoading(); showError("Bu bağlantı ADSE uygulamasına ait değil."); }
@@ -149,7 +166,11 @@ public final class MainActivity extends Activity {
                     getIntent().setData(null);
                     message.setVisibility(View.GONE);
                     notifyWebSystemTheme();
+                    publishIntroToken(view, url, true);
                 }
+            }
+            @Override public void onPageFinished(WebView view, String url) {
+                publishIntroToken(view, url, true);
             }
             @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
                 if (request.isForMainFrame()) showError("Bağlantı kurulamadı. İnternetini kontrol edip yeniden deneyebilirsin.");
@@ -163,6 +184,8 @@ public final class MainActivity extends Activity {
             }
             @Override public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
                 denyPendingMicrophone();
+                introSound.stop();
+                introSession.invalidate();
                 rendererGone = true;
                 ((android.view.ViewGroup) view.getParent()).removeView(view);
                 view.destroy();
@@ -232,6 +255,7 @@ public final class MainActivity extends Activity {
     }
     private void openExternal(Uri uri) {
         if (!"https".equalsIgnoreCase(uri.getScheme()) || uri.getHost() == null || uri.getUserInfo() != null) return;
+        introSound.stop();
         try { startActivity(new Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)); }
         catch (ActivityNotFoundException ignored) { showError("Bu bağlantıyı açmak için bir tarayıcı gerekiyor."); }
     }
@@ -268,6 +292,8 @@ public final class MainActivity extends Activity {
         root.addView(message, new FrameLayout.LayoutParams(-1, -1));
     }
     private void showError(String text) {
+        introSound.stop();
+        introSession.invalidate();
         failedNavigation = true;
         messageText.setText(text); progress.setVisibility(View.GONE); retry.setVisibility(View.VISIBLE); message.setVisibility(View.VISIBLE);
     }
@@ -320,6 +346,17 @@ public final class MainActivity extends Activity {
         String dark = isSystemDark() ? "true" : "false";
         webView.evaluateJavascript("(function(){document.documentElement.dataset.systemDark='" + dark + "';window.dispatchEvent(new CustomEvent('adse-system-theme',{detail:{dark:" + dark + "}}));})()", null);
     }
+    /** One page-bound random capability, exposed only to the trusted top document. */
+    private void publishIntroToken(WebView view, String url, boolean committed) {
+        if (view == null || view != webView || rendererGone || failedNavigation || !isTrusted(url) ||
+            !isTrusted(view.getUrl()) || isFinishing() || isDestroyed()) return;
+        String expected = Uri.parse(url).buildUpon().fragment(null).build().toString();
+        String current = Uri.parse(view.getUrl()).buildUpon().fragment(null).build().toString();
+        if (!expected.equals(current)) return;
+        String token = committed ? introSession.committedToken(pageGeneration) : introSession.currentToken(pageGeneration);
+        if (token == null) return;
+        view.evaluateJavascript("(function(){if(window.top!==window||location.origin!=='https://makel196.github.io'||location.href.split('#')[0]!==" + JSONObject.quote(expected) + "||!(location.pathname==='/adse'||location.pathname.startsWith('/adse/')))return;document.documentElement.dataset.introToken='" + token + "';window.dispatchEvent(new Event('adse-intro-ready'));})()", null);
+    }
     private int dp(int value) { return Math.round(value * getResources().getDisplayMetrics().density); }
     private void handleBack() {
         if (rendererGone) { finish(); return; }
@@ -337,6 +374,7 @@ public final class MainActivity extends Activity {
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { handleBack(); }
     @Override protected void onPause() {
         foreground = false;
+        introSound.stop();
         if (!microphonePromptOpen) { denyPendingMicrophone(); notifyAppHidden(); }
         if (webView != null) webView.onPause();
         super.onPause();
@@ -345,14 +383,15 @@ public final class MainActivity extends Activity {
         if (webView != null && !rendererGone && isTrusted(webView.getUrl()))
             webView.evaluateJavascript("window.dispatchEvent(new Event('adse-app-hidden'));", null);
     }
-    @Override protected void onStop() { denyPendingMicrophone(); notifyAppHidden(); super.onStop(); }
+    @Override protected void onStop() { introSound.stop(); denyPendingMicrophone(); notifyAppHidden(); super.onStop(); }
     @Override protected void onResume() {
         super.onResume();
         foreground = true;
         if (webView != null) webView.onResume();
         resolvePendingMicrophone();
         refreshSystemTheme();
+        if (webView != null) publishIntroToken(webView, webView.getUrl(), false);
     }
     @Override public void onConfigurationChanged(Configuration configuration) { super.onConfigurationChanged(configuration); refreshSystemTheme(); }
-    @Override protected void onDestroy() { denyPendingMicrophone(); if (webView != null) { webView.stopLoading(); webView.destroy(); webView = null; } super.onDestroy(); }
+    @Override protected void onDestroy() { introSound.stop(); introSession.invalidate(); denyPendingMicrophone(); if (webView != null) { webView.stopLoading(); webView.destroy(); webView = null; } super.onDestroy(); }
 }
