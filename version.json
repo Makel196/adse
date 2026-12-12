@@ -1,6 +1,6 @@
 {
-  "version": "1.7.1",
-  "buildId": "1.7.1-20261212140357003",
-  "builtAt": "2026-12-12T14:03:57.003Z",
-  "notes": "Tasarımla uyumlu, daha küçük ve hafif kapatma düğmeleri."
+  "version": "1.7.2",
+  "buildId": "1.7.2-20261212141442296",
+  "builtAt": "2026-12-12T14:14:42.296Z",
+  "notes": "Özel günlerde ve kart düğmelerinde hizalama düzeltmeleri."
 }
