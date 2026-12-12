@@ -107,6 +107,7 @@ textarea::placeholder {
   overflow: hidden;
 }
 .app-layout {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -120,6 +121,10 @@ textarea::placeholder {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
   padding: 8px calc(20px + var(--safe-right)) 24px calc(20px + var(--safe-left));
+}
+.app-layout > .app-scroll-area {
+  padding-bottom: calc(var(--bottom-navigation-height, calc(82px + var(--safe-bottom))) + 24px);
+  scroll-padding-bottom: calc(var(--bottom-navigation-height, calc(82px + var(--safe-bottom))) + 16px);
 }
 .no-scrollbar {
   scrollbar-width: none;
@@ -222,11 +227,17 @@ textarea::placeholder {
   outline-offset: 0;
 }
 .bottom-navigation {
-  flex-shrink: 0;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
   padding: 6px calc(10px + var(--safe-right)) calc(6px + var(--safe-bottom)) calc(10px + var(--safe-left));
-  background: linear-gradient(0deg, var(--bg) 80%, transparent);
+  background: transparent;
+  pointer-events: none;
 }
 .bottom-navigation-track {
+  pointer-events: auto;
   display: flex;
   padding: 8px 4px 7px;
   background: var(--surface);

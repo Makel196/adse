@@ -2,10 +2,30 @@ import { Icon } from "@/components/atoms/Icon";
 import { Squircle } from "@/components/atoms/Squircle";
 import { colors } from "@/constants/theme";
 import type { BottomTabBarProps } from "./BottomTabBar.types";
+import { useLayoutEffect, useRef } from "react";
 
 export function BottomTabBar({ tabs, activeTab, onSelect }: BottomTabBarProps) {
+  const navigationRef = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const navigation = navigationRef.current;
+    const layout = navigation?.closest<HTMLElement>(".app-layout");
+    if (!navigation || !layout) return;
+    const measure = () => {
+      layout.style.setProperty("--bottom-navigation-height", `${navigation.offsetHeight}px`);
+    };
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(navigation);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", measure);
+      layout.style.removeProperty("--bottom-navigation-height");
+    };
+  }, []);
+
   return (
-    <nav className="bottom-navigation" aria-label="Ana menü">
+    <nav ref={navigationRef} className="bottom-navigation" aria-label="Ana menü">
       <Squircle radius={28} background={colors.surface} className="bottom-navigation-track" role="tablist" style={{ boxShadow: "var(--shadow-card)" }}>
         {tabs.map((tab) => (
           <button

@@ -154,7 +154,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Açılış animasyonuna temana uygun kısa bir melodi eklendi. Android’de otomatik açılış sesi için yeni APK’yi mevcut ADSE’nin üzerine kurabilirsin.",
+          "Alt menü sayfanın üzerinde durur; içerik ve arka plan menünün arkasından kesintisiz devam eder. Son kartlar ve düğmeler menünün üstüne kaydırılabilir.",
       },
       null,
       2,
