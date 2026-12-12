@@ -13,6 +13,9 @@ export interface WatchSnapshot {
   rate: number;
   revision: number;
   controllerId: string;
+  hostId: string;
+  hostUserId: string;
+  hostPartner: PartnerId;
   receivedAt: number;
   sequence: number;
 }
@@ -23,11 +26,13 @@ export interface WatchPeer {
   lastSeen: number;
 }
 export interface WatchEnvelope {
-  version: 1;
+  version: 2;
   type: "watch-hello" | "watch-request" | "watch-leave" | "watch-state";
   from: string;
+  serial: number;
   userId: string;
   partner: PartnerId;
+  sessionId?: string;
   snapshot?: WatchSnapshot;
 }
 const idPattern = /^[a-zA-Z0-9_-]{8,80}$/;
@@ -90,13 +95,18 @@ export function watchPosition(snapshot: WatchSnapshot, now = Date.now()): number
 }
 
 export function parseWatchEnvelope(value: unknown, receivedAt = Date.now()): WatchEnvelope | null {
-  if (!object(value) || value.version !== 1 || !identifier(value.from) || !identifier(value.userId) ||
+  if (!object(value) || value.version !== 2 || !identifier(value.from) || !counter(value.serial) || !identifier(value.userId) ||
       (value.partner !== "adil" && value.partner !== "sevgi") ||
       !["watch-hello", "watch-request", "watch-leave", "watch-state"].includes(String(value.type))) return null;
-  const envelope: WatchEnvelope = { version: 1, type: value.type as WatchEnvelope["type"], from: value.from, userId: value.userId, partner: value.partner };
+  const envelope: WatchEnvelope = { version: 2, type: value.type as WatchEnvelope["type"], from: value.from, serial: value.serial, userId: value.userId, partner: value.partner };
+  if (value.type === "watch-leave") {
+    if (value.sessionId !== undefined && !identifier(value.sessionId)) return null;
+    if (identifier(value.sessionId)) envelope.sessionId = value.sessionId;
+  }
   if (value.type !== "watch-state") return envelope;
   const state = value.snapshot;
-  if (!object(state) || !identifier(state.sessionId) || !identifier(state.controllerId) || !counter(state.revision) || !counter(state.sequence) ||
+  if (!object(state) || !identifier(state.sessionId) || !identifier(state.controllerId) || !identifier(state.hostId) || !identifier(state.hostUserId) ||
+      state.hostId !== value.from || state.controllerId !== state.hostId || state.hostUserId !== value.userId || state.hostPartner !== value.partner || !counter(state.revision) || !counter(state.sequence) ||
       typeof state.playing !== "boolean" || typeof state.position !== "number" || !Number.isFinite(state.position) || state.position < 0 || state.position > maxPosition ||
       typeof state.rate !== "number" || !Number.isFinite(state.rate) || state.rate < 0.25 || state.rate > 2 || !object(state.source) || typeof state.source.url !== "string") return null;
   let source: WatchSource;
@@ -104,15 +114,34 @@ export function parseWatchEnvelope(value: unknown, receivedAt = Date.now()): Wat
   catch { return null; }
   if (source.kind !== state.source.kind || (source.kind === "youtube" && source.videoId !== state.source.videoId)) return null;
   if (source.kind === "site" && (!siteSessionPattern.test(state.sessionId) || state.position > SITE_WATCH_MAX_POSITION)) return null;
-  envelope.snapshot = { sessionId: state.sessionId, source, playing: state.playing, position: state.position, rate: state.rate, revision: state.revision, controllerId: state.controllerId, sequence: state.sequence, receivedAt };
+  envelope.snapshot = { sessionId: state.sessionId, source, playing: state.playing, position: state.position, rate: state.rate, revision: state.revision, controllerId: state.controllerId, hostId: state.hostId, hostUserId: state.hostUserId, hostPartner: value.partner, sequence: state.sequence, receivedAt };
   return envelope;
 }
 
-/** Concurrent controls converge by Lamport revision and a stable instance tie-breaker. */
-export function shouldAcceptWatchSnapshot(current: WatchSnapshot | null, incoming: WatchSnapshot): boolean {
+/** Only the owner of this session may advance it; viewers never become controllers. */
+export function isWatchHost(snapshot: WatchSnapshot | null, instanceId: string, userId?: string | null): boolean {
+  return !!snapshot && snapshot.hostId === instanceId && (!userId || snapshot.hostUserId === userId);
+}
+
+interface WatchAcceptance {
+  hostGone?: boolean;
+  competingClaim?: boolean;
+  retiredSessions?: ReadonlySet<string>;
+}
+/** Separate an initial simultaneous claim from control of an already established session. */
+export function shouldAcceptWatchSnapshot(current: WatchSnapshot | null, incoming: WatchSnapshot, options: WatchAcceptance = {}): boolean {
+  if (options.retiredSessions?.has(incoming.sessionId)) return false;
   if (!current) return true;
-  if (incoming.revision !== current.revision) return incoming.revision > current.revision;
-  if (incoming.controllerId !== current.controllerId) return incoming.controllerId > current.controllerId;
-  if (incoming.sessionId !== current.sessionId || incoming.source.url !== current.source.url || incoming.source.kind !== current.source.kind) return false;
-  return incoming.sequence > current.sequence;
+  const sameHost = incoming.hostId === current.hostId && incoming.hostUserId === current.hostUserId && incoming.hostPartner === current.hostPartner;
+  if (incoming.sessionId === current.sessionId) {
+    if (!sameHost || incoming.source.url !== current.source.url || incoming.source.kind !== current.source.kind) return false;
+    if (incoming.revision !== current.revision) return incoming.revision > current.revision;
+    return incoming.sequence > current.sequence;
+  }
+  if (!sameHost) {
+    if (options.hostGone) return true;
+    // The short initial election window converges on both peers without wall-clock ordering.
+    return !!options.competingClaim && incoming.hostId > current.hostId;
+  }
+  return incoming.revision > current.revision;
 }

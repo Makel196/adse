@@ -47,9 +47,20 @@ describe("official YouTube player integration", () => {
     assert.equal(url.searchParams.get("playsinline"), "1");
     assert.equal(url.searchParams.get("fs"), "1");
     assert.equal(url.searchParams.get("autoplay"), "0");
+    assert.equal(url.searchParams.get("controls"), "1");
+    assert.equal(url.searchParams.get("disablekb"), "0");
     assert.equal(new URL(youtubeEmbedUrl("M7lc1UVf-VE", "http://127.0.0.1:3337")).searchParams.get("origin"), "http://127.0.0.1:3337");
     for (const id of ["", "too-short", "../bad-path", 'M7lc1UVf-"E']) assert.throws(() => youtubeEmbedUrl(id, "https://example.com"));
     for (const origin of ["file:///app", "javascript:alert(1)", "http://example.com", "https://user:secret@example.com"]) assert.throws(() => youtubeEmbedUrl("M7lc1UVf-VE", origin));
+  });
+
+  it("hides viewer transport and keyboard controls while keeping the official fullscreen permission", () => {
+    const url = new URL(youtubeEmbedUrl("M7lc1UVf-VE", "https://makel196.github.io", false));
+    assert.equal(url.searchParams.get("controls"), "0");
+    assert.equal(url.searchParams.get("disablekb"), "1");
+    assert.equal(url.searchParams.get("enablejsapi"), "1");
+    assert.equal(url.searchParams.get("fs"), "1");
+    assert.equal(url.searchParams.get("autoplay"), "0");
   });
 
   it("distinguishes embedding restrictions, missing videos and missing client identity", () => {

@@ -2,7 +2,7 @@
 
 Bu dosya uygulama içi gelen kutusunu ve Android kapalıyken gerçek FCM bildirimlerini kuran geliştirici adımlarını açıklar. Kodun hazırlanması, Firebase hesabı/anahtarlarının tanımlandığı veya canlı SQL/Edge Function kurulumunun yapıldığı anlamına gelmez. Kurulum eksikse uygulama bunu açıkça gösterir; telefon arka planda WebView sorgulaması veya sürekli çalışan servis ile taklit bildirim üretmez.
 
-12 Aralık 2026 kurulum durumu: Firebase `adse-913a9` Spark projesi/Android kaydı ve sınırlı FCM servis hesabı hazır; açık sertifika Google'da aktiftir. Migration, `push-dispatch`, `pg_net`, `pg_cron` ve tek yeniden deneme işi canlı kurulmuştur. Android 2.5.0 APK yerelde imzalanmıştır. Supabase özel değer girişi ve gerçek teslim kontrolü tamamlanmadan web/APK yayımlanmamıştır. Özel değerler girilince `scripts/Configure-ADSEPush.ps1` webhook'u yalnız sunucu ortamından yapılandırır ve Google yetkisini kuyruk gönderim çağrısıyla kontrol eder. Gerçek değerler SQL Editor metnine veya loglara yazılmaz.
+13 Aralık 2026 kurulum durumu: Firebase `adse-913a9` Spark projesi/Android kaydı, sınırlı FCM servis hesabı ve Google’daki açık sertifika hazırdır. Migration, `push-dispatch`, `pg_net`, `pg_cron` ve tek yeniden deneme işi canlıdır. Kullanıcı iki özel Supabase değerini kaydetti; `scripts/Configure-ADSEPush.ps1` sunucu webhook’unu yapılandırdı ve Google OAuth/gönderim yetkisi kontrolünden geçti. Bu doğrulama çağrısında gönderilen iş sayısı 0’dı; fiziksel telefona teslim doğrulandı anlamına gelmez. Güncel Android APK her iki telefonda kurulmalı, bildirim izni ve uygulamadaki cihaz bağlantısı tamamlanmalıdır. Gerçek anahtarlar SQL Editor metnine, loglara, GitHub’a veya APK’ya yazılmaz.
 
 ## Kaynak ve kapsam
 

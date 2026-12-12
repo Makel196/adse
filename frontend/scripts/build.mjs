@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Film sayfası hataları ve yeniden yükleme davranışı düzeltildi. Bildirim izinleri için tekrar deneme ve Android ayarlarına dönüş eklendi. Birlikte başlat ve Duraklat düğmelerinin yüksekliği eşitlendi.",
+          "Videoyu odaya getiren kişi yönetici olur. Başlatma, duraklatma, zaman ve hız yöneticiden takip edilir; izleyenin ses ve tam ekranı kendine özeldir. Bu davranış için iki telefonda da güncel arayüz gerekir.",
       },
       null,
       2,

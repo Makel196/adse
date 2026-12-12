@@ -35,6 +35,12 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
         if (next === "ready") callbacks.current.onReady();
       },
       onState(state) { if (isCurrent() && callbacks.current.connected !== false) callbacks.current.onPlayback(state.playing, state.position, state.rate); },
+      onLocalStart(state) {
+        // The viewer's first real Play unlocks this phone, then follows the host.
+        // A host's initial baseline must never replace the shared playback state.
+        if (isCurrent() && callbacks.current.connected !== false && callbacks.current.canControl === false)
+          callbacks.current.onPlayback(state.playing, state.position, state.rate);
+      },
       onClosed(state) { if (isCurrent()) callbacks.current.onClosed?.(state.position, state.rate); },
     });
     controller.current = player;
@@ -62,13 +68,13 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
   const opening = status === "opening";
   return <Surface background={colors.mintSoft} padding={16}>
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}><Icon name="film" size={30} /><strong style={{ fontSize: 14 }}>Film penceresi · Deneysel</strong></div>
-    <p style={{ margin: "10px 0", fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>İkiniz de film penceresini açıp sitenin Oynat düğmesine dokunun. Desteklenen oynatıcılarda oynatma, duraklatma, zaman ve hız birlikte ilerler. Sesli görüşmeyi ADSE’den başlatıp film penceresini açabilirsin. Tam ekran ve ses seviyesi bu telefona özeldir.</p>
+    <p style={{ margin: "10px 0", fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>İkiniz de film penceresini açıp sitenin Oynat düğmesine bir kez dokunun. Videoyu odaya getiren kişi oynatma, duraklatma, zaman ve hızı yönetir; diğer telefon onu takip eder. Sesli görüşmeyi ADSE’den başlatıp film penceresini açabilirsin. Tam ekran ve ses seviyesi bu telefona özeldir.</p>
     {!supported ? <p role="status" style={{ margin: 0, fontSize: 12, lineHeight: 1.7 }}>Bu özellik ADSE’nin güncel Android uygulamasında kullanılabilir. Tarayıcıda ve eski kurulumlarda film sitesi eşitlenmez.</p> : <>
       <Button fullWidth icon="play-video" disabled={!bridgeReady || props.connected === false || opening} onClick={() => {
         if (!controller.current?.open()) { setStatus("error"); setMessage("Film penceresi açılamadı. Birkaç saniye sonra yeniden dene."); }
       }}>{opening ? "Oynatıcı hazırlanıyor…" : "Bu telefonda film penceresini aç"}</Button>
       {message && <p role={status === "error" ? "alert" : "status"} style={{ margin: "10px 0 0", fontSize: 12, lineHeight: 1.7, color: status === "error" ? colors.danger : colors.textSecondary }}>{message}</p>}
     </>}
-    <p style={{ margin: "10px 0 0", fontSize: 11, lineHeight: 1.7, color: colors.textSecondary }}>Her film ve alternatif oynatıcı desteklenmeyebilir. Oynatıcı hazır olmadan ortak kontrol başlamaz. Film penceresini kapatmak filmi ikiniz için duraklatır.</p>
+    <p style={{ margin: "10px 0 0", fontSize: 11, lineHeight: 1.7, color: colors.textSecondary }}>Her film ve alternatif oynatıcı desteklenmeyebilir. Oynatıcı hazır olmadan ortak kontrol başlamaz. {props.canControl === false ? "Film penceresini kapatman diğer kişinin filmini durdurmaz." : "Film penceresini kapatırsan ortak film duraklar."}</p>
   </Surface>;
 });

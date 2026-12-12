@@ -5,6 +5,8 @@ export interface YouTubePlayer {
   getCurrentTime(): number;
   getDuration(): number;
   getPlayerState(): number;
+  getPlaybackRate(): number;
+  setPlaybackRate(rate: number): void;
   setVolume(volume: number): void;
   destroy(): void;
 }
@@ -14,6 +16,7 @@ export interface YouTubeApi {
     events: {
       onReady: () => void;
       onStateChange: (event: { data: number }) => void;
+      onPlaybackRateChange: (event: { data: number }) => void;
       onError: (event: { data: number }) => void;
       onAutoplayBlocked: () => void;
     };
@@ -83,13 +86,13 @@ export function loadYouTubeApi(options: { timeoutMs?: number } = {}): Promise<Yo
   return pending;
 }
 
-export function youtubeEmbedUrl(videoId: string, pageOrigin: string): string {
+export function youtubeEmbedUrl(videoId: string, pageOrigin: string, canControl = true): string {
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) throw new Error("Geçerli bir YouTube videosu seç.");
   const origin = new URL(pageOrigin);
   if ((origin.protocol !== "https:" && !(origin.protocol === "http:" && ["localhost", "127.0.0.1"].includes(origin.hostname))) || origin.username || origin.password)
     throw new Error("YouTube için güvenli bir uygulama adresi gerekiyor.");
   const embed = new URL(`https://www.youtube.com/embed/${videoId}`);
-  embed.search = new URLSearchParams({ enablejsapi: "1", origin: origin.origin, playsinline: "1", fs: "1", autoplay: "0" }).toString();
+  embed.search = new URLSearchParams({ enablejsapi: "1", origin: origin.origin, playsinline: "1", fs: "1", autoplay: "0", controls: canControl ? "1" : "0", disablekb: canControl ? "0" : "1" }).toString();
   return embed.href;
 }
 

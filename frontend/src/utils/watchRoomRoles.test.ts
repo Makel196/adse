@@ -1,0 +1,155 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import vm from "node:vm";
+import { createRequire } from "node:module";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { createNativeSiteWatchController, type SitePlayback } from "../services/nativeSiteWatchService";
+
+const fixtures: Record<string, string> = {
+  "@/hooks/useCloudAccount": "export function useCloudAccount(){return globalThis.fixture.cloud}",
+  "@/hooks/useAppStore": "export function useAppStore(){return globalThis.fixture.store}",
+  "@/hooks/useWatchTogether": "export function useWatchTogether(){return globalThis.fixture.watch}",
+  "@/hooks/useWatchVoice": "export function useWatchVoice(){return globalThis.fixture.voice}",
+  "@/services/cloudService": "export async function getRoomVoiceIceServers(){return []}",
+  "@/components/organisms/SharedVideoPlayer": "import React from 'react';export function SharedVideoPlayer(p){globalThis.fixture.player=p;p.ref.current=globalThis.fixture.media;return React.createElement('div',{'data-player':'shared'})}",
+  "@/components/molecules/BottomSheet": "import React from 'react';export function BottomSheet(p){globalThis.fixture.sheet=p;return React.createElement('div',{role:'dialog'},p.children)}",
+  "@/components/atoms/Button": "import React from 'react';export function Button(p){globalThis.fixture.buttons.push(p);return React.createElement('button',{disabled:p.disabled},p.children)}",
+  "@/components/atoms/Input": "import React from 'react';export function Input(p){return React.createElement('input',{'aria-label':p.label,value:p.value,readOnly:true})}",
+  "@/components/atoms/Surface": "import React from 'react';export function Surface(p){return React.createElement('section',null,p.children)}",
+  "@/components/atoms/Squircle": "import React from 'react';export function Squircle(p){return React.createElement(p.as||'div',null,p.children)}",
+  "@/components/atoms/Icon": "export function Icon(){return null}",
+};
+const bundle = (await build({
+  entryPoints: [fileURLToPath(new URL("../components/organisms/WatchTogetherSheet/WatchTogetherSheet.tsx", import.meta.url))],
+  bundle: true, write: false, platform: "node", format: "cjs", jsx: "automatic",
+  external: ["react", "react/jsx-runtime", "react-dom"],
+  alias: { "@": fileURLToPath(new URL("../", import.meta.url)), "@shared": fileURLToPath(new URL("../../../shared", import.meta.url)) },
+  plugins: [{ name: "room-role-fixtures", setup(builder) {
+    builder.onResolve({ filter: /^@\// }, args => fixtures[args.path] ? { path: args.path, namespace: "fixture" } : undefined);
+    builder.onLoad({ filter: /.*/, namespace: "fixture" }, args => ({ contents: fixtures[args.path] }));
+  } }],
+})).outputFiles[0].text;
+
+const now = 2_000_000;
+function harness({ host = false, playing = true, hostPresent = true, kind = "video" } = {}) {
+  const updates: unknown[][] = [], applies: SitePlayback[] = [], volumes: number[] = [], seeks: number[] = [];
+  const buttons: any[] = [], ranges: any[] = [];
+  const state = { playing, position: 60, rate: 1.25 };
+  let closes = 0, hangups = 0;
+  const fixture = {
+    buttons, player: null as any, sheet: null as any,
+    cloud: { user: { id: host ? "user-host" : "user-viewer" }, room: { id: "room-private", partner: host ? "adil" : "sevgi", members: [{ userId: "user-host" }, { userId: "user-viewer" }] }, networkOnline: true, offlineWorld: null },
+    store: { state: { partnerProfiles: { adil: { name: "Adil" }, sevgi: { name: "Sevgi" } } } },
+    watch: {
+      scope: "room+current-owner", instanceId: host ? "host-instance" : "viewer-instance", connection: "connected", error: null,
+      isHost: host, hostPresent, canShare: host || !hostPresent,
+      snapshot: { sessionId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", source: { kind, url: kind === "site" ? "https://www.hdfilmcehennemi.nl/the-thing/" : "https://media.example.invalid/movie.mp4" }, ...state, hostId: "host-instance", hostUserId: "user-host", hostPartner: "adil", controllerId: "host-instance", receivedAt: now, revision: 1, sequence: 1 },
+      peers: [{ userId: host ? "user-viewer" : "user-host", instanceId: host ? "viewer-instance" : "host-instance", partner: host ? "sevgi" : "adil" }],
+      async updatePlayback(...args: unknown[]) { updates.push(args); }, async requestSync() {}, async shareSource() {},
+    },
+    voice: { status: "idle", muted: false, error: null, needsAudioTap: false, remoteAudioRef: { current: null }, hangUp() { hangups++; }, async call() {}, async accept() {}, decline() {}, toggleMute() {}, async resumeAudio() {} },
+    media: {
+      getCurrentTime: () => state.position, getDuration: () => 7200, isPlaying: () => state.playing,
+      setVolume(value: number) { volumes.push(value); }, seek(value: number) { seeks.push(value); state.position = value; },
+      async play() { state.playing = true; }, pause() { state.playing = false; },
+      apply(next: SitePlayback) { applies.push({ playing: next.playing, position: next.position, rate: next.rate }); Object.assign(state, next); },
+    },
+  };
+  const actualRequire = createRequire(import.meta.url);
+  const jsxRuntime = actualRequire("react/jsx-runtime");
+  const captureJsx = (name: "jsx" | "jsxs") => (type: unknown, props: any, key: unknown) => {
+    if (type === "input" && props["aria-label"]) ranges.push(props);
+    return jsxRuntime[name](type, props, key);
+  };
+  const module = { exports: {} as { WatchTogetherSheet: React.ComponentType<{ onClose: () => void }> } };
+  vm.runInNewContext(bundle, {
+    module, exports: module.exports, fixture, navigator: { userAgent: "Android ADSEAndroid/2.8" },
+    document: { visibilityState: "visible" }, window: {},
+    Date: class extends Date { static now() { return now; } },
+    require: (name: string) => name === "react/jsx-runtime" ? { ...jsxRuntime, jsx: captureJsx("jsx"), jsxs: captureJsx("jsxs") } : actualRequire(name),
+  });
+  const html = renderToStaticMarkup(React.createElement(module.exports.WatchTogetherSheet, { onClose: () => { closes++; } }));
+  return { fixture, html, buttons, ranges, updates, applies, volumes, seeks, state, closes: () => closes, hangups: () => hangups };
+}
+
+describe("watch room host and viewer UI integration", () => {
+  it("keeps the active viewer's controls read-only while preserving its local volume", () => {
+    const h = harness();
+    assert.equal(h.fixture.player.canControl, false);
+    assert.ok(!h.buttons.some(button => ["Birlikte başlat", "Duraklat", "Videoyu değiştir"].includes(button.children)));
+    assert.ok(!h.html.includes("Başka bir video seç"));
+    const timeline = h.ranges.find(range => range["aria-label"] === "Video zamanı");
+    const volume = h.ranges.find(range => range["aria-label"] === "Video ses seviyesi");
+    assert.equal(timeline.disabled, true);
+    assert.equal(volume.disabled, false);
+    timeline.onChange({ target: { value: "120" } });
+    volume.onChange({ target: { value: "40" } });
+    assert.equal(h.seeks.length, 0, "even an invoked disabled viewer timeline cannot move the room");
+    assert.deepEqual(h.volumes, [0.4]);
+    assert.equal(h.updates.length, 0);
+  });
+  it("corrects viewer play, pause, seek and rate changes immediately after ready without broadcasting", () => {
+    for (const playing of [true, false]) {
+      const h = harness({ playing });
+      h.fixture.player.onReady();
+      for (const [localPlaying, position, rate] of [[!playing, 60, 1.25], [playing, 180, 1.25], [playing, 60, 2]] as const) {
+        h.applies.length = 0;
+        h.fixture.player.onPlayback(localPlaying, position, rate);
+        assert.deepEqual(h.applies.at(-1), { playing, position: 60, rate: 1.25 });
+      }
+      assert.equal(h.updates.length, 0);
+    }
+  });
+  it("never pauses the host when a viewer closes its site window or the watch room", () => {
+    const h = harness({ kind: "site" });
+    h.fixture.player.onReady();
+    h.fixture.player.onClosed(80, 1);
+    h.fixture.sheet.onClose();
+    assert.equal(h.updates.length, 0);
+    assert.equal(h.closes(), 1);
+    assert.equal(h.hangups(), 1);
+  });
+  it("lets the host control and pause the room while a missing host leaves the viewer waiting", () => {
+    const host = harness({ host: true });
+    assert.equal(host.fixture.player.canControl, true);
+    assert.ok(host.buttons.some(button => button.children === "Duraklat"));
+    assert.ok(host.html.includes("Başka bir video seç"));
+    host.fixture.player.onReady(); host.fixture.player.onClosed(80, 1.5);
+    assert.deepEqual(host.updates[0], [false, 80, 1.5]);
+    const hostRoom = harness({ host: true }); hostRoom.fixture.sheet.onClose();
+    assert.equal(hostRoom.updates[0][0], false);
+    const waiting = harness({ hostPresent: false });
+    assert.ok(waiting.html.includes("Yönetici odadan ayrıldı"));
+    assert.ok(waiting.html.includes("Başka bir video seç"));
+    waiting.fixture.player.onReady(); waiting.fixture.player.onPlayback(true, 60, 1.25);
+    assert.equal(waiting.applies.at(-1)?.playing, false);
+    assert.equal(waiting.updates.length, 0);
+  });
+  it("corrects a site's initial observed Play to the host's paused or playing snapshot after an earlier follow command", () => {
+    for (const playing of [false, true]) {
+    const h = harness({ playing, kind: "site" }); h.fixture.player.onReady();
+    const events = new EventTarget(), documentEvents = new EventTarget();
+    const session = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const controller = createNativeSiteWatchController({
+      url: h.fixture.watch.snapshot.source.url, isCurrent: () => true,
+      onStatus() {}, onState: state => h.fixture.player.onPlayback(state.playing, state.position, state.rate),
+      onLocalStart: state => h.fixture.player.onPlayback(state.playing, state.position, state.rate), onClosed() {},
+    }, {
+      events, documentEvents, visible: () => true, token: () => "a".repeat(32), supported: () => true, newSession: () => session,
+      send() {}, now: () => now, setTimer: () => 1, clearTimer() {},
+    });
+    const fire = (type: string, detail: unknown) => events.dispatchEvent(Object.assign(new Event(type), { detail }));
+    controller.open(); fire("adse-site-watch-status", { session, status: "ready", message: "ready" });
+    controller.apply({ playing, position: 60, rate: 1.25 });
+    fire("adse-site-watch-state", { session, sequence: 1, initial: true, playing: true, position: 0, rate: 1 });
+    assert.equal(controller.hasStarted(), true);
+    assert.equal(controller.getCurrentTime(), 60);
+    assert.deepEqual(h.applies.at(-1), { playing, position: 60, rate: 1.25 });
+    assert.equal(h.updates.length, 0);
+    controller.dispose();
+    }
+  });
+});

@@ -15,11 +15,11 @@ const second = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 function snapshot(changes: Partial<WatchSnapshot> = {}): WatchSnapshot {
   return {
     sessionId: "session-one", source: parseWatchSource(`https://youtu.be/${video}`),
-    playing: true, position: 60, rate: 1, revision: 2, controllerId: first,
+    playing: true, position: 60, rate: 1, revision: 2, controllerId: first, hostId: first, hostUserId: first, hostPartner: "adil",
     receivedAt: 1000, sequence: 3, ...changes,
   };
 }
-const wire = (state: unknown = snapshot()) => ({ version: 1, type: "watch-state", from: first, userId: first, partner: "adil", snapshot: state });
+const wire = (state: unknown = snapshot()) => ({ version: 2, serial: 1, type: "watch-state", from: first, userId: first, partner: "adil", snapshot: state });
 
 describe("private shared watching", () => {
   it("recognizes official YouTube formats without trusting suffix lookalikes", () => {
@@ -83,12 +83,21 @@ describe("private shared watching", () => {
     assert.equal(parseWatchEnvelope({ ...wire(), from: "" }), null);
     assert.equal(parseWatchEnvelope({ ...wire(), type: "voice-offer" }), null);
   });
-  it("orders simultaneous controls identically on both devices", () => {
-    const left = snapshot({ revision: 7, controllerId: first, position: 10 });
-    const right = snapshot({ revision: 7, controllerId: second, position: 70 });
-    assert.equal(shouldAcceptWatchSnapshot(left, right), true);
-    assert.equal(shouldAcceptWatchSnapshot(right, left), false);
-    assert.equal(shouldAcceptWatchSnapshot(right, snapshot({ revision: 8, controllerId: first })), true);
+  it("keeps the established session host despite a viewer's newer revision", () => {
+    const current = snapshot({ revision: 7, position: 10 });
+    const viewer = snapshot({ sessionId: "viewer-session", revision: 999, controllerId: second, hostId: second, hostUserId: second, hostPartner: "sevgi", position: 70 });
+    assert.equal(shouldAcceptWatchSnapshot(current, viewer), false);
+    assert.equal(shouldAcceptWatchSnapshot(current, viewer, { hostGone: true }), true);
+    assert.equal(shouldAcceptWatchSnapshot(current, viewer, { competingClaim: true }), true);
+    assert.equal(shouldAcceptWatchSnapshot(viewer, current, { competingClaim: true }), false);
+    assert.equal(shouldAcceptWatchSnapshot(current, snapshot({ revision: 8 })), true);
+    assert.equal(shouldAcceptWatchSnapshot(current, { ...viewer, sessionId: current.sessionId }), false);
+  });
+  it("binds state to its declared host and rejects old collaborative clients", () => {
+    assert.equal(parseWatchEnvelope({ ...wire(), version: 1 }), null);
+    for (const changes of [{ hostId: second }, { hostUserId: second }, { hostPartner: "sevgi" }, { controllerId: second }])
+      assert.equal(parseWatchEnvelope(wire({ ...snapshot(), ...changes })), null);
+    assert.equal(shouldAcceptWatchSnapshot(snapshot(), snapshot({ revision: 999, sessionId: "retired" }), { retiredSessions: new Set(["retired"]) }), false);
   });
   it("rejects replayed controls and delayed heartbeats from retired sessions", () => {
     const current = snapshot({ sequence: 20 });
@@ -109,12 +118,12 @@ describe("private shared watching", () => {
   });
   it("accepts bounded viewer discovery and explicit leave independently of media", () => {
     for (const type of ["watch-hello", "watch-request", "watch-leave"]) {
-      const parsed = parseWatchEnvelope({ version: 1, type, from: first, userId: second, partner: "sevgi" });
+      const parsed = parseWatchEnvelope({ version: 2, serial: 1, type, from: first, userId: second, partner: "sevgi" });
       assert.equal(parsed?.type, type);
       assert.equal(parsed?.snapshot, undefined);
     }
-    assert.equal(parseWatchEnvelope({ version: 2, type: "watch-hello", from: first, userId: second, partner: "sevgi" }), null);
-    assert.equal(parseWatchEnvelope({ version: 1, type: "watch-hello", from: first, userId: second, partner: "someone" }), null);
+    assert.equal(parseWatchEnvelope({ version: 1, serial: 1, type: "watch-hello", from: first, userId: second, partner: "sevgi" }), null);
+    assert.equal(parseWatchEnvelope({ version: 2, serial: 1, type: "watch-hello", from: first, userId: second, partner: "someone" }), null);
   });
 });
 

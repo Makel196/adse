@@ -17,6 +17,7 @@ export interface SharedVideoPlayerProps {
   sessionId?: string;
   scopeKey?: string;
   connected?: boolean;
+  canControl?: boolean;
   onReady: () => void;
   onReadyChange?: (ready: boolean) => void;
   onClosed?: (position: number, rate: number) => void;

@@ -1,5 +1,6 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { Squircle } from "@/components/atoms/Squircle";
+import { Button } from "@/components/atoms/Button";
 import { colors, radii } from "@/constants/theme";
 import { loadYouTubeApi, youtubeEmbedUrl, youtubePlayerErrorMessage, type YouTubePlayer } from "@/services/youtubePlayer";
 import type { SharedPlayerHandle, SharedVideoPlayerProps } from "./SharedVideoPlayer.types";
@@ -13,17 +14,22 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
   const callbacks = useRef(props);
   callbacks.current = props;
   const video = useRef<HTMLVideoElement | null>(null);
+  const fullscreenRoot = useRef<HTMLDivElement | null>(null);
   const iframe = useRef<HTMLIFrameElement | null>(null);
   const youtube = useRef<YouTubePlayer | null>(null);
   const ready = useRef(false);
   const command = useRef<PlayerCommand | null>(null);
-  const sample = useRef<{ position: number; at: number; playing: boolean } | null>(null);
+  const commandRate = useRef<number | null>(null);
+  const sample = useRef<{ position: number; at: number; playing: boolean; rate: number } | null>(null);
   const pendingSeek = useRef<number | null>(null);
   const localVolume = useRef(1);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [fullscreenError, setFullscreenError] = useState<string | null>(null);
   const { source } = props;
-  const sourceKey = `${source.kind}:${source.url}:${source.videoId ?? ""}`;
+  const canControl = props.canControl !== false;
+  const sourceKey = `${source.kind}:${source.url}:${source.videoId ?? ""}:${canControl ? "host" : "viewer"}`;
   const activeSource = useRef({ key: sourceKey, alive: true });
   if (activeSource.current.key !== sourceKey) activeSource.current = { key: sourceKey, alive: true };
   const active = () => activeSource.current.alive && activeSource.current.key === sourceKey;
@@ -42,6 +48,12 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
       return !!video.current && !video.current.paused && !video.current.ended;
     } catch { return false; }
   };
+  const playbackRate = () => {
+    try {
+      const value = youtube.current?.getPlaybackRate() ?? video.current?.playbackRate ?? 1;
+      return Number.isFinite(value) && value >= 0.25 && value <= 2 ? value : 1;
+    } catch { return 1; }
+  };
   const settled = () => {
     try {
       if (youtube.current) return [0, 1, 2].includes(youtube.current.getPlayerState());
@@ -58,25 +70,31 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
   const acknowledge = (isPlaying: boolean, current: number, sampled: boolean) => {
     const result = observePlayerCommand(command.current, { playing: isPlaying, position: current, at: now(), settled: settled(), sampled });
     command.current = result.command;
+    if (!result.command) commandRate.current = null;
     if (result.pauseAgain) {
       youtube.current?.pauseVideo();
       video.current?.pause();
     }
     return result.suppress;
   };
+
+  const issueCommand = (isPlaying: boolean, nextPosition: number, rate = playbackRate()) => {
+    command.current = playerCommand(isPlaying, nextPosition, now());
+    commandRate.current = rate;
+  };
   const emitPlayback = (isPlaying: boolean) => {
     if (!active() || !ready.current) return;
     const current = position();
-    sample.current = { position: current, at: now(), playing: isPlaying };
+    sample.current = { position: current, at: now(), playing: isPlaying, rate: playbackRate() };
     if (acknowledge(isPlaying, current, false)) return;
-    callbacks.current.onPlayback(isPlaying, current);
+    callbacks.current.onPlayback(isPlaying, current, playbackRate());
   };
 
   useImperativeHandle(ref, () => ({
     async play() {
       if (!ready.current) throw new Error("Video henüz hazır değil.");
       if (!command.current && playing()) return;
-      if (command.current?.playing !== true) command.current = playerCommand(true, command.current?.position ?? position(), now());
+      if (command.current?.playing !== true) issueCommand(true, command.current?.position ?? position());
       if (youtube.current) {
         youtube.current.playVideo();
         return;
@@ -92,7 +110,7 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
     },
     pause() {
       if (!command.current && !playing()) return;
-      if (command.current?.playing !== false) command.current = playerCommand(false, command.current?.position ?? position(), now());
+      if (command.current?.playing !== false) issueCommand(false, command.current?.position ?? position());
       if (ready.current) youtube.current?.pauseVideo();
       video.current?.pause();
     },
@@ -100,7 +118,7 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
       const total = duration();
       const next = Math.min(finite(nextPosition), total || finite(nextPosition));
       const continuePlaying = command.current?.playing ?? playing();
-      command.current = playerCommand(continuePlaying, next, now());
+      issueCommand(continuePlaying, next);
       sample.current = null;
       if (youtube.current && ready.current) {
         youtube.current.seekTo(next, true);
@@ -109,6 +127,43 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
       }
       else if (video.current && video.current.readyState >= 1) video.current.currentTime = next;
       else pendingSeek.current = next;
+    },
+    apply(next) {
+      if (!ready.current || !Number.isFinite(next.position) || next.position < 0 ||
+          !Number.isFinite(next.rate) || next.rate < 0.25 || next.rate > 2) return;
+      const nextPosition = Math.min(next.position, duration() || next.position);
+      const seekRequired = Math.abs(position() - nextPosition) > 1.5;
+      const rateRequired = Math.abs(playbackRate() - next.rate) > 0.001;
+      const pendingConflict = command.current && (command.current.playing !== next.playing ||
+        Math.abs(command.current.position - nextPosition) > 1.5 || commandRate.current !== next.rate);
+      if (!seekRequired && !rateRequired && playing() === next.playing && !pendingConflict) return;
+      issueCommand(next.playing, nextPosition, next.rate);
+      sample.current = null;
+      try {
+        if (rateRequired) {
+          if (youtube.current) youtube.current.setPlaybackRate(next.rate);
+          else if (video.current) video.current.playbackRate = next.rate;
+        }
+        if (seekRequired) {
+          if (youtube.current) youtube.current.seekTo(nextPosition, true);
+          else if (video.current) video.current.currentTime = nextPosition;
+        }
+        if (!next.playing) {
+          youtube.current?.pauseVideo();
+          video.current?.pause();
+        } else if (!playing()) {
+          if (youtube.current) youtube.current.playVideo();
+          else if (video.current) void video.current.play().catch((cause: unknown) => {
+            if (!active()) return;
+            command.current = null;
+            if (cause instanceof DOMException && cause.name === "NotAllowedError") callbacks.current.onAutoplayBlocked();
+            else reportError("Video oynatılamadı. Bağlantıyı kontrol edip yeniden deneyin.");
+          });
+        }
+      } catch {
+        command.current = null;
+        reportError("Oynatıcı eşitlenemedi. Videoyu yeniden açmayı deneyin.");
+      }
     },
     getCurrentTime: position,
     getDuration: duration,
@@ -128,6 +183,7 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
     setError(null);
     sample.current = null;
     command.current = null;
+    commandRate.current = null;
     pendingSeek.current = null;
     if (source.kind !== "youtube") return () => {
       if (activeSource.current.key === sourceKey) activeSource.current.alive = false;
@@ -159,6 +215,9 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
             if (!alive || !active() || !ready.current) return;
             if (data === 1) emitPlayback(true);
             else if (data === 0 || data === 2) emitPlayback(false);
+          },
+          onPlaybackRateChange: () => {
+            if (alive && active() && ready.current) emitPlayback(playing());
           },
           onError: ({ data }) => {
             clearTimeout(readyTimer);
@@ -193,9 +252,9 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
       const isPlaying = playing();
       const at = now();
       const previous = sample.current;
-      sample.current = { position: current, at, playing: isPlaying };
+      sample.current = { position: current, at, playing: isPlaying, rate: playbackRate() };
       if (acknowledge(isPlaying, current, true) || !previous || source.kind !== "youtube") return;
-      const predicted = previous.position + (previous.playing ? (at - previous.at) / 1000 : 0);
+      const predicted = previous.position + (previous.playing ? (at - previous.at) / 1000 * previous.rate : 0);
       if (Math.abs(current - predicted) > 1.75) emitPlayback(isPlaying);
     }, 500);
     return () => window.clearInterval(timer);
@@ -209,17 +268,35 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
       element.removeAttribute("src");
       element.load();
     };
-  }, [source.kind, source.url]);
+  }, [sourceKey]);
+
+  useEffect(() => {
+    const changed = () => setFullscreen(document.fullscreenElement === fullscreenRoot.current);
+    document.addEventListener("fullscreenchange", changed);
+    return () => document.removeEventListener("fullscreenchange", changed);
+  }, []);
+
+  function toggleFullscreen() {
+    setFullscreenError(null);
+    try {
+      // Keep this call in the real click: fullscreen is local and never changes playback.
+      const action = document.fullscreenElement === fullscreenRoot.current
+        ? document.exitFullscreen()
+        : fullscreenRoot.current?.requestFullscreen();
+      if (!action) { setFullscreenError("Bu telefonda tam ekran açılamadı."); return; }
+      void action.catch(() => setFullscreenError("Tam ekran açılamadı. Yeniden deneyebilirsin."));
+    } catch { setFullscreenError("Bu telefonda tam ekran açılamadı."); }
+  }
 
   let embed: string | null = null;
   if (source.kind === "youtube") {
-    try { embed = youtubeEmbedUrl(source.videoId ?? "", window.location.origin); }
+    try { embed = youtubeEmbedUrl(source.videoId ?? "", window.location.origin, canControl); }
     catch { /* The shared source parser normally rejects this before rendering. */ }
   }
-  return <div style={{ width: "100%", minWidth: 0, display: "flex", flexDirection: "column", gap: 8, flexShrink: 0 }}>
-    <Squircle radius={radii.media} background="#101014" clip style={{ width: "100%", minWidth: 200, minHeight: 200, aspectRatio: "16 / 9", position: "relative", flexShrink: 0, overflow: "hidden" }}>
+  return <div ref={fullscreenRoot} style={{ width: "100%", minWidth: 0, display: "flex", flexDirection: "column", justifyContent: fullscreen ? "center" : undefined, gap: 8, flexShrink: 0, height: fullscreen ? "100%" : undefined, background: fullscreen ? "#101014" : undefined }}>
+    <Squircle radius={fullscreen ? 0 : radii.media} background="#101014" clip style={{ width: "100%", minWidth: 200, minHeight: 200, maxHeight: fullscreen ? "calc(100dvh - 110px)" : undefined, aspectRatio: "16 / 9", position: "relative", flexShrink: 0, overflow: "hidden" }}>
       {source.kind === "youtube" ? embed ? <iframe
-        key={source.url}
+        key={sourceKey}
         ref={iframe}
         src={embed}
         title="Birlikte izlediğimiz YouTube videosu"
@@ -228,10 +305,10 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
         referrerPolicy="strict-origin-when-cross-origin"
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%", minHeight: 200, border: 0 }}
       /> : <p role="alert" style={{ padding: 16, color: "#fff" }}>Geçerli bir YouTube videosu seçin.</p> : <video
-        key={source.url}
+        key={sourceKey}
         ref={video}
         src={source.url}
-        controls
+        controls={canControl}
         controlsList="noremoteplayback"
         disableRemotePlayback
         disablePictureInPicture
@@ -253,10 +330,16 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
         onPause={() => { if (ready.current && video.current?.paused) emitPlayback(false); }}
         onEnded={() => emitPlayback(false)}
         onSeeked={() => { if (ready.current) emitPlayback(playing()); }}
+        onRateChange={() => { if (ready.current) emitPlayback(playing()); }}
         onError={() => reportError("Bu video bağlantısı açılamadı. Doğrudan oynatılabilir bir video seçin veya bağlantıyı dışarıda açın.")}
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%", minHeight: 200, objectFit: "contain", background: "#101014" }}
       />}
     </Squircle>
+    {!canControl && <>
+      <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: fullscreen ? "#fff" : colors.textSecondary }}>Oynatmayı odanın yöneticisi kontrol ediyor. Ses seviyesi ve tam ekran sana özel.</p>
+      <Button fullWidth variant="secondary" onClick={toggleFullscreen}>{fullscreen ? "Tam ekrandan çık" : "Bu telefonda tam ekran"}</Button>
+    </>}
+    {fullscreenError && <p role="status" style={{ margin: 0, fontSize: 12, color: colors.textSecondary }}>{fullscreenError}</p>}
     {loading && !error && <p role="status" style={{ margin: 0, fontSize: 12, color: colors.textSecondary }}>Video hazırlanıyor…</p>}
     {error && <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: colors.danger }}>{error}</p>}
   </div>;

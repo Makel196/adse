@@ -336,3 +336,17 @@ Tür kontrolü, **259 frontend**, **11 ses**, gerçek PGlite dahil **23 push**, 
 
 
 2.8.0 yayımlandı: kaynak `341d0e1`, GitHub latest `v2.8.0`, Pages `2.8.0-20261212222704909`. Herkese açık sabit sürüm APK’sı anonim indirilip boyut/özet eşleştirildi. Canlı ana sayfa, `version.json` ve service worker aynı build ile doğrulandı; Android code9 ve SHA-256 yerel paketle eşleşti. Sürüm bildirimi scripti, özel sunucu kurulumu eksik olduğundan başarısız döndü; yeni web/APK yayını çalışır durumda kaldı. Kapalı uygulamaya bildirim gönderildi veya telefonda filmin oynadığı doğrulandı diye sayılmaz.
+
+## 2.8.1 yöneticiyle izleme ve bildirim sunucusunun bağlanması
+
+Videoyu odaya getiren kişi oturumun yöneticisidir. Başlat/duraklat, zaman, hız ve video değiştirme yalnız bu istemciden yayınlanır. İzleyen kendi görüntüsünü yöneticinin durumuna düzeltir; sesi/tam ekranı yereldir ve pencereyi kapatması ortak filmi durdurmaz. Yönetici ayrılınca video bekler; kendiliğinden kontrol devri olmaz. Yönetici yokken açıkça yeni bir video seçmek yeni oturum açar.
+
+Yeni özel izleme mesajları sürüm 2'dir; yönetici kimliği aynı oturumda değişmez. Eski ortak kontrol mesajları kabul edilmez; iki telefon da güncel arayüzde olmalıdır. Başlangıçtaki eşzamanlı video seçimi, eski oturum paketleri, görünürlük, bağlantı dönüşü ve yönetici kaybı ayrı ele alınır. Bu istemci protokolü, mevcut özel oda üyeliğinin üstünde normal ADSE istemcilerini düzenler; sunucuda ek rol yetkilendirmesi değildir. Yetkili bir oda üyesinin elle sahte mesaj üretmesine karşı yeni bir sunucu güvenlik garantisi verilmez.
+
+İzleyenin YouTube/doğrudan video oynatma ve klavye kontrolleri kapalıdır; ayrı tam ekran düğmesi kalır. Programatik play/pause/seek/rate geri yayına dönüşmez. Site oynatıcısında izleyenin yerel değişikliği yöneticinin durumuna geri alınır; ilk gerçek Oynat dokunuşu korunur. Hazır olma/ilk oynatma callback'inde React durumu henüz işlenmemiş olsa da yöneticinin duraklatılmış durumu uygulanır. Android 2.8 API'si yeterlidir; native dosya veya yeni APK değişikliği yoktur.
+
+Kullanıcı özel Supabase değerlerini kaydettiğini bildirdi. `Configure-ADSEPush.ps1` başarıyla sunucu yapılandırmasını ve Google OAuth/gönderim yetkisini doğruladı; o çağrıda 0 iş gönderildi. Bu kayıt fiziksel telefona teslim testi anlamına gelmez. Sunucu sırları Git'e, APK'ya veya araç çıktılarına alınmadı.
+
+Mesajlar yönetici ve oturum kimliğine ek olarak gönderici bazında artan sıra taşır. Ayrılmadan önce yollanıp geciken oynatma/merhaba mesajı yöneticiyi yeniden var saydıramaz; gerçek geri dönüşün yeni sıra numarası kabul edilir. Eski videoya ait ayrılma yeni videoyu durdurmaz. Yerleşmiş yönetici video değiştirince ilk seçim yarışı yeniden açılmaz. Görünürlük olayı gecikse bile gerçek native arka plan bildirimi, yönetici yanıtlarını ve kalp atışlarını durdurur.
+
+Tür kontrolü, **279 frontend**, **11 ses**, gerçek PGlite dahil **23 push** ve **9 yayın/Git** kontrolü geçti. Bunlar gerçek iki hook örneğinin mesaj alışverişini, eski/sırası bozuk paketleri, yönetici ayrılması/geri gelmesini ve gerçek izleme panelinin mock medya üzerindeki izleyici/kapama davranışını kapsar. YouTube'un gecikmiş Play cevabı duraklatılmış yöneticiyi geçersiz kılamaz; rate/seek/play/pause komutları geri yayınlanmaz. Üretim build ve Pages dry-run geçti. Android kaynakları ve imzalı APK değişmedi; iki fiziksel telefonda son film/voice/fullscreen teslim doğrulaması yerine geçmez.

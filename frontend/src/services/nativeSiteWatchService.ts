@@ -48,6 +48,8 @@ interface SiteWatchOptions {
   isCurrent(): boolean;
   onStatus(status: NativeSiteWatchStatus, message: string): void;
   onState(state: SitePlayback): void;
+  /** A local Play may arrive in the first baseline after a ready-triggered follow command. */
+  onLocalStart?(state: SitePlayback): void;
   onClosed(state: SitePlayback): void;
 }
 function browserDependencies(): SiteWatchDependencies {
@@ -108,10 +110,15 @@ export function createNativeSiteWatchController(options: SiteWatchOptions, depen
     const state = parseNativeSiteWatchState((event as CustomEvent).detail);
     if (!validPage() || !ready || !state || state.session !== session || state.sequence <= sequence) return;
     sequence = state.sequence;
+    const firstLocalPlay = state.playing && !locallyStarted;
     if (state.playing) locallyStarted = true;
-    if (state.initial && applied) return;
+    if (state.initial && applied) {
+      if (firstLocalPlay) options.onLocalStart?.({ playing: state.playing, position: state.position, rate: state.rate });
+      return;
+    }
     playback = { playing: state.playing, position: state.position, rate: state.rate, at: environment.now() };
     if (!state.initial) options.onState(sample());
+    else if (firstLocalPlay) options.onLocalStart?.(sample());
   };
   const onStatus: EventListener = event => {
     const state = parseNativeSiteWatchStatus((event as CustomEvent).detail);

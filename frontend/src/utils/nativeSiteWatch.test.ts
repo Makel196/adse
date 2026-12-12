@@ -5,14 +5,14 @@ import { createNativeSiteWatchController, parseNativeSiteWatchState, parseNative
 const film = "https://www.hdfilmcehennemi.nl/the-thing-sey-1-hd-hdf-hdf-7/";
 const token = "a".repeat(32);
 function fixture() {
-  const model = { visible: true, current: true, token, supported: true, now: 1000, next: 0, failSession: false, sent: [] as string[], status: [] as string[], messages: [] as string[], states: [] as any[], closed: [] as any[] };
+  const model = { visible: true, current: true, token, supported: true, now: 1000, next: 0, failSession: false, sent: [] as string[], status: [] as string[], messages: [] as string[], states: [] as any[], localStarts: [] as any[], closed: [] as any[] };
   const events = new EventTarget();
   const documentEvents = new EventTarget();
   const timers = new Map<number, () => void>(); let timerId = 0;
   const player = createNativeSiteWatchController({
     url: film, isCurrent: () => model.current,
     onStatus: (status, message) => { model.status.push(status); model.messages.push(message); },
-    onState: state => model.states.push(state), onClosed: state => model.closed.push(state),
+    onState: state => model.states.push(state), onLocalStart: state => model.localStarts.push(state), onClosed: state => model.closed.push(state),
   }, {
     events, documentEvents, visible: () => model.visible, token: () => model.token, supported: () => model.supported,
     newSession: () => { if (model.failSession) throw new Error("Unavailable randomUUID"); return `aaaaaaaa-aaaa-4aaa-8aaa-${String(++model.next).padStart(12, "0")}`; },
@@ -58,6 +58,44 @@ describe("bounded native site watch", () => {
     assert.equal(f.player.apply({ playing: true, position: 100, rate: 2 }), true);
     assert.equal(new URL(f.model.sent.at(-1)!).searchParams.get("playing"), "1");
     assert.equal(f.model.states.length, 1, "applying a remote control must not echo as a local change");
+    f.player.dispose();
+  });
+  it("a first local Play in an already-playing baseline unlocks follow mode without replacing its remote cursor", () => {
+    const f = fixture(); f.player.open(); f.status();
+    f.player.apply({ playing: false, position: 45, rate: 1.25 });
+    f.state({ initial: true, playing: true, position: 0, rate: 1 });
+    assert.equal(f.player.hasStarted(), true);
+    assert.equal(f.model.states.length, 0, "a host's first baseline must never publish a playback change");
+    assert.equal(f.model.localStarts.length, 1, "the viewer can reapply the host after its local Play unlocks");
+    assert.equal(f.model.localStarts[0].playing, true, "the viewer must correct actual observed Play even while its held host sample is paused");
+    assert.equal(f.model.localStarts[0].position, 0, "the callback reports the real player, while the held host cursor stays unchanged");
+    assert.equal(f.player.getCurrentTime(), 45, "the observed baseline never overwrites the newer applied host cursor");
+    f.player.apply({ playing: false, position: 45, rate: 1.25 });
+    assert.equal(new URL(f.model.sent.at(-1)!).searchParams.get("playing"), "0");
+    assert.equal(f.player.hasStarted(), true, "following a paused host retains this document's real Play unlock");
+    f.player.apply({ playing: true, position: 50, rate: 1.25 });
+    assert.equal(new URL(f.model.sent.at(-1)!).searchParams.get("playing"), "1");
+    assert.equal(f.model.states.length, 0, "follow corrections do not echo as local controls");
+    f.state({ sequence: 2, initial: true, playing: true });
+    assert.equal(f.model.localStarts.length, 1, "an already unlocked baseline does not request a second correction");
+    f.player.dispose();
+  });
+  it("a viewer's first Play can be corrected to a paused host and a new document requires a fresh local Play", () => {
+    const f = fixture(); f.player.open(); f.status(); f.state({ initial: true });
+    f.state({ sequence: 2, playing: true, position: 10 });
+    assert.equal(f.player.hasStarted(), true);
+    assert.equal(f.model.states.length, 1);
+    f.player.apply({ playing: false, position: 30, rate: 1 });
+    assert.equal(f.player.isPlaying(), false);
+    assert.equal(f.player.hasStarted(), true);
+    f.player.apply({ playing: true, position: 30, rate: 1 });
+    assert.equal(new URL(f.model.sent.at(-1)!).searchParams.get("playing"), "1");
+    f.status("opening"); f.status("ready");
+    assert.equal(f.player.hasStarted(), false);
+    f.player.apply({ playing: true, position: 40, rate: 1 });
+    assert.equal(new URL(f.model.sent.at(-1)!).searchParams.get("playing"), "0", "a reload cannot inherit an old document's autoplay unlock");
+    f.state({ sequence: 3, initial: true, playing: true });
+    assert.equal(f.model.localStarts.length, 1);
     f.player.dispose();
   });
   it("rejects duplicate, out-of-order, wrong-view and retired-open samples while allowing a new open's sequence", () => {
