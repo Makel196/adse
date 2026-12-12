@@ -1,14 +1,14 @@
-# ADSE — Adil & Sevgi
+# ADSE — İkimizin dünyası
 
-ADSE 1.9.2; ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defteri için telefona odaklanan bir uygulama. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
+ADSE 2.0.0; her çiftin kendi özel dünyasını kurup ortak film listesi, aylık birikim, küçük oyunlar, keşif planları ve şiir defterini paylaşabildiği telefona odaklanan bir uygulama. Kullanıcı isimleri kendi dünyasına aittir; uygulamanın adı ADSE olarak kalır. Yumuşak köşeler, Manrope yazı tipi, pastel renkler ve birbirine sarılan iki karakterden oluşan kendi ikonunu kullanır.
 
 ## Şu anki durum
 
-[GitHub deposu](https://github.com/Makel196/adse) ve public Supabase yayın ayarları hazırdır. GitHub hesabındaki faturalama kilidi nedeniyle Actions işi başlatılamadığı için hazır uygulama dosyaları **`codex/pages` yayın dalına** gönderilmiştir. Pages kaynağı bu dalın kökü olarak ayarlanmıştır. **Uygulama yayında:** [makel196.github.io/adse](https://makel196.github.io/adse/). Güncel web sürümü `1.9.2`; [APK indirme bağlantısı](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) `1.9.2` Android kabuğunu kurar ve bu kabuk güncel web sürümünü açar.
+[GitHub deposu](https://github.com/Makel196/adse) ve public Supabase yayın ayarları hazırdır. GitHub hesabındaki faturalama kilidi nedeniyle Actions işi başlatılamadığı için hazır uygulama dosyaları **`codex/pages` yayın dalına** gönderilmiştir. Pages kaynağı bu dalın kökü olarak ayarlanmıştır. **Uygulama yayında:** [makel196.github.io/adse](https://makel196.github.io/adse/). Güncel web sürümü `2.0.0`; [APK indirme bağlantısı](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) `1.9.2` Android kabuğunu kurar ve bu kabuk güncel web sürümünü açar. Bu arayüz güncellemesi için APK değişmez.
 
 ADSE'nin ayrı Supabase projesi `kyohigqvchetmnijjpuh` hazırlanmış, özel oda şeması ve cihaz bazlı çevrimiçi güncellemesi uygulanmıştır. Proje, **Kestrim adlı organizasyonun içinde ayrı bir veritabanıdır**; Kestrim uygulamasının tabloları veya kayıtları kullanılmaz.
 
-Kullanıcı tercihiyle **e-postasız cihaz girişi açıktır**. Adil kendi profilini seçip alanı oluşturur; Sevgi özel davetle aynı alana gelir. Telefonlar kendi oturumunu hatırlar. İsteğe bağlı tek kullanımlık giriş anahtarı, telefon değiştirirken aynı profili taşır. [Yayın ve hesap kılavuzu](docs/YAYIN.md).
+**E-postasız cihaz girişi açıktır**. İlk kişi kendi adını ve sevgilisinin adını yazarak özel alanı oluşturur; diğer kişi özel davetle aynı alana gelir. Telefonlar kendi oturumunu hatırlar. İsteğe bağlı tek kullanımlık giriş anahtarı, telefon değiştirirken aynı profili taşır. [Yayın ve hesap kılavuzu](docs/YAYIN.md).
 
 ## Uygulamada neler var?
 
@@ -23,11 +23,11 @@ Kullanıcı tercihiyle **e-postasız cihaz girişi açıktır**. Adil kendi prof
 | Sesler      | Minik Kalpler ve Ay Işığı temaları; ses açma/kapatma, seviye ve dinleme örnekleri                     |
 | Görünüm     | Açık, koyu ve telefonun temasını izleyen sistem seçimi; her cihazda ayrı saklanır                  |
 
-Kırk ikon kendi parçalarıyla hareket eder: kumbaraya para düşer, pusula yön bulur, kalp çift atar. Görünür olduklarında kısa bir kez oynar; düğmeye dokununca tekrar ederler. Yükleme döngüleri görünmeyen ekranda durur. Her tam açılışta Adil ve Sevgi'nin karakterleri buluşur ve ADSE yazısı belirir; açılış kendiliğinden tamamlanır ve geçme düğmesi içermez. Uygulamada hareketi azaltma ayarı yoktur.
+Kırk ikon kendi parçalarıyla hareket eder: kumbaraya para düşer, pusula yön bulur, kalp çift atar. Görünür olduklarında kısa bir kez oynar; düğmeye dokununca tekrar ederler. Yükleme döngüleri görünmeyen ekranda durur. Her tam açılışta iki karakter buluşur ve ADSE yazısı belirir; açılış kendiliğinden tamamlanır ve geçme düğmesi içermez. Uygulamada hareketi azaltma ayarı yoktur.
 
 ADSE simgesine giriş, başlık veya ayarlarda dokununca karakterler sarılır, göz kırpar ve kalp iki kez atar. Profil girişinde kişiye özel **Hoş geldin Adil/Sevgi** sahnesi görünür. İlk ortak alan yüklenirken iki taraf arasında kalp ilerler; güncellemede renkli parçalar birleşir. Bu sahnelerde logonun kendi katmanları ayrı hareket eder. Açılış 2,3 saniyedir; yazı tamamlandıktan sonra kısa süre görünür kalır. Arka plandaki olağan eşitlemeler tam ekran geçiş açmaz. Kayıtlı bir dünyaya dönüşte profil seçimi yeniden gösterilmez; oturum açılana kadar splash devamındaki yükleme sahnesi bekler.
 
-İlk görme **11.10.2025**, ilk konuşma **14.10.2025**, sevgili olma **25.10.2025** olarak kayıtlıdır. Doğum günleri Adil için **21 Şubat**, Sevgi için **28 Kasım**; doğum yılı gösterilmez. Tarih düzeltmesi eski kurulumlara bir kez uygulanır, diğer kayıtlar korunur.
+Yeni dünyada isimler, ilişki tarihi ve özel günler hazır gelmez. Oluştururken iki isim ve isteğe bağlı başlangıç tarihi girilir. **Ayarlar → İsimlerimiz** üzerinden isimler; **Hikâyemiz ne zaman başladı?** alanından ilişki tarihi değiştirilebilir. Doğum günleri ve diğer tarihler **Keşfet → Özel günler** alanına eklenir. Eski kişisel dünyaların kayıtlı isimleri ve tarihleri korunur; bunlar yeni dünyalara taşınmaz.
 
 Başlangıçta listeler boştur; birikimler ve oyun puanları sıfırdır. Hazır yarışma, aktivite, şiir ve 5.000 TL aylık hedef eklenmez. Şiir ve birikim alanları ilk kaydınızı bekler; paylaşılmamış ruh halleri seçilmiş gibi gösterilmez. Eski sürümlerin dokunulmamış örnekleri tam içerik ve ilk zaman damgasıyla tanınarak temizlenir; kullanıcı düzenlemeleri, gerçek kayıtlar ve cihaz eşleşmesi korunur. Temizlenen örnekler eski bulut kaydından geri gelmez.
 
@@ -37,7 +37,7 @@ Uygulamanın telefon ölçeği sabittir; iki parmakla ve çift dokunarak yakınl
 
 ## İki telefondan birlikte kullanım
 
-Adil **Adil benim** düğmesiyle başlar, ardından **Sevgi’yi davet et** üzerinden özel bağlantıyı kopyalar. Sevgi bu bağlantıdan **Sevgi benim** düğmesine dokunur; diğer profil sunucu tarafından atanır. Bağlandıktan sonra telefonlar birbirinin profiline geçemez. Ortak film, birikim ve planlar aynıdır; kayıt sahibi ve kişisel durum ayrı tutulur. E-posta, şifre veya GitHub token istenmez.
+İlk kişi **Yeni dünya** alanına iki ismi yazar ve **Dünyamızı oluştur** düğmesine dokunur. Ardından **Sevgilini davet et** üzerinden özel bağlantıyı paylaşır. Diğer kişi bağlantıdan **Davetle katıl** der; diğer profil sunucu tarafından atanır. Bağlandıktan sonra telefonlar birbirinin profiline geçemez. Her çift ayrı bir özel dünyada ortak film, birikim ve planları görür; kayıt sahibi ve kişisel durum ayrı tutulur. Görünen isimleri değiştirmek hesap üyeliğini değiştirmez. E-posta, şifre veya GitHub token istenmez.
 
 Ortak kayıtlar üyelikle korunan Supabase alanında tutulur. Yazım sırasında belge sürümü kontrol edilir; başka cihaz önce yazdıysa yeniden okunup birleştirilir. Aynı kayıttaki eşzamanlı alan değişiklikleri hâlâ zaman damgasıyla çözülür; alan bazında tam birleştirme garantisi verilmez.
 

@@ -1,6 +1,6 @@
+import { getPartners, getCoupleName } from "@/utils/partners";
 import { useMemo, useState } from "react";
 import type { MovieItem, MovieMediaType, MovieStatus } from "@shared/types";
-import { PARTNERS } from "@shared/constants";
 import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
@@ -44,6 +44,7 @@ export function MoviesScreen() {
     notify,
   } = useAppStore();
   const me = activePartner ?? "adil";
+  const partners = getPartners(state);
   const [filter, setFilter] = useState<MovieFilter>("watchlist");
   const [search, setSearch] = useState("");
   const [addOpen, setAddOpen] = useState(false);
@@ -90,7 +91,7 @@ export function MoviesScreen() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+    <div style={{ overflowWrap: "anywhere", display: "flex", flexDirection: "column", gap: 18 }}>
       <ScreenHeading
         eyebrow="AYNI FİLM, İKİ EKRAN"
         title="Bizim sinemamız"
@@ -285,7 +286,7 @@ export function MoviesScreen() {
                       {movie.title}
                     </h3>
                     <span style={{ fontSize: 12, color: colors.textSecondary }}>
-                      {PARTNERS[movie.addedBy].name} ekledi
+                      {partners[movie.addedBy].name} ekledi
                     </span>
                   </div>
                   <Squircle
@@ -376,7 +377,7 @@ export function MoviesScreen() {
                         color: colors.textSecondary,
                       }}
                     >
-                      {PARTNERS[me].name}, senin puanın
+                      {partners[me].name}, senin puanın
                     </span>
                     <div style={{ display: "flex" }}>
                       {[1, 2, 3, 4, 5].map((star) => (
@@ -400,9 +401,9 @@ export function MoviesScreen() {
                     </div>
                   </div>
                   <span style={{ fontSize: 12, color: colors.textSecondary }}>
-                    Adil {movie.ratings.adil || "—"} ★{" "}
+                    {partners.adil.name} {movie.ratings.adil || "—"} ★{" "}
                     <span style={{ margin: "0 6px", opacity: 0.4 }}>/</span>{" "}
-                    Sevgi {movie.ratings.sevgi || "—"} ★
+                    {partners.sevgi.name} {movie.ratings.sevgi || "—"} ★
                   </span>
                 </div>
               </div>
@@ -515,7 +516,7 @@ export function MoviesScreen() {
                 setMovieStatus(pickedMovie.id, "watching");
                 setFilter("watching");
                 setPickedMovie(null);
-                notify("İyi seyirler, Adil & Sevgi!", "success");
+                notify(`İyi seyirler, ${getCoupleName(state)}!`, "success");
               }}
             >
               Başlıyoruz!

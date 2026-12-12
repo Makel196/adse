@@ -1,3 +1,4 @@
+import { getPartners } from "@/utils/partners";
 import { useMemo, useState } from "react";
 import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
@@ -31,6 +32,7 @@ export function GamesScreen() {
     deleteChallenge,
     notify,
   } = useAppStore();
+  const partners = getPartners(state);
 
   const [subTab, setSubTab] = useState<GameSubTab>("challenges");
   const [addOpen, setAddOpen] = useState(false);
@@ -55,9 +57,9 @@ export function GamesScreen() {
 
   const leader =
     totalScores.adil > totalScores.sevgi
-      ? "Adil Önde!"
+      ? `${partners.adil.name} Önde!`
       : totalScores.sevgi > totalScores.adil
-        ? "Sevgi Önde!"
+        ? `${partners.sevgi.name} Önde!`
         : "Tam Berabere!";
 
   function handleAddChallenge() {
@@ -86,7 +88,7 @@ export function GamesScreen() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div style={{ overflowWrap: "anywhere", display: "flex", flexDirection: "column", gap: 14 }}>
       <ScreenHeading
         eyebrow="KAZANAN HEP İKİMİZİZ"
         title="Tatlı bir rekabet"
@@ -131,7 +133,7 @@ export function GamesScreen() {
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "1fr auto 1fr",
+              gridTemplateColumns: "minmax(0, 1fr) auto minmax(0, 1fr)",
               alignItems: "center",
               gap: 10,
             }}
@@ -269,8 +271,8 @@ export function GamesScreen() {
                                 adilWon && sevgiWon
                                   ? "İkiniz de hedefe ulaştınız!"
                                   : adilWon
-                                    ? "Adil hedefe ulaştı!"
-                                    : "Sevgi hedefe ulaştı!"
+                                    ? `${partners.adil.name} hedefe ulaştı!`
+                                    : `${partners.sevgi.name} hedefe ulaştı!`
                               }
                               background={colors.mint}
                               color={colors.green}
@@ -313,7 +315,7 @@ export function GamesScreen() {
                     <div
                       style={{
                         display: "grid",
-                        gridTemplateColumns: "1fr 1fr",
+                        gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
                         gap: 8,
                       }}
                     >
@@ -327,7 +329,7 @@ export function GamesScreen() {
                             background={
                               isAdil ? colors.lavenderSoft : colors.roseSoft
                             }
-                            style={{ padding: 10 }}
+                            style={{ padding: 10, minWidth: 0 }}
                           >
                             <div
                               style={{
@@ -341,6 +343,8 @@ export function GamesScreen() {
                                   display: "flex",
                                   justifyContent: "space-between",
                                   alignItems: "center",
+                                  flexWrap: "wrap",
+                                  gap: 6,
                                 }}
                               >
                                 <Badge partner={partner} />
@@ -368,7 +372,7 @@ export function GamesScreen() {
                                   }
                                   radius={radii.xs}
                                   background={colors.surface}
-                                  aria-label={`${partner === "adil" ? "Adil" : "Sevgi"} puanını bir azalt`}
+                                  aria-label={`${partners[partner].name} puanını bir azalt`}
                                   disabled={score <= 0}
                                   style={{
                                     flex: 1,
@@ -390,7 +394,7 @@ export function GamesScreen() {
                                   background={
                                     isAdil ? colors.blue : colors.primary
                                   }
-                                  aria-label={`${partner === "adil" ? "Adil" : "Sevgi"} puanını bir artır`}
+                                  aria-label={`${partners[partner].name} puanını bir artır`}
                                   style={{
                                     flex: 2,
                                     minHeight: 44,

@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { PARTNERS } from "@shared/constants";
 import { BrandLogo } from "@/components/atoms/BrandLogo";
 import "@/styles/transition-scenes.css";
 import type { TransitionSplashProps } from "./TransitionSplash.types";
@@ -63,14 +62,14 @@ function SyncingScene() {
   </>;
 }
 
-function ActiveTransitionSplash({ variant, partner = "adil", subtitle }: TransitionSplashProps) {
+function ActiveTransitionSplash({ variant, partner = "adil", displayName, subtitle }: TransitionSplashProps) {
   const [paused, setPaused] = useState(() => typeof document !== "undefined" && document.visibilityState === "hidden");
   useEffect(() => {
     const update = () => setPaused(document.visibilityState === "hidden");
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
-  const title = variant === "welcome" ? "Hoş geldin " + PARTNERS[partner].name + "!"
+  const title = variant === "welcome" ? (displayName ? `Hoş geldin ${displayName}!` : "Hoş geldin!")
     : variant === "updating" ? "Dünyamıza yeni güzellikler" : "İkimizin dünyası buluşuyor";
   const description = subtitle ?? (variant === "welcome" ? "Sen gelince burası daha güzel."
     : variant === "updating" ? "ADSE'nin yeni sürümü açılıyor." : "Birlikte biriktirdiklerimiz hazırlanıyor.");
@@ -83,8 +82,8 @@ function ActiveTransitionSplash({ variant, partner = "adil", subtitle }: Transit
         <BrandLogo size={156} mode={variant} className="transition-logo" />
       </div>
       <div className="transition-copy">
-        <span className="transition-eyebrow">ADİL &amp; SEVGİ</span>
-        <h2>{title}</h2>
+        <span className="transition-eyebrow">ADSE · İKİMİZİN DÜNYASI</span>
+        <h2 style={{ overflowWrap: "anywhere" }}>{title}</h2>
         <p>{description}</p>
       </div>
       {variant !== "welcome" && <div className="transition-waiting" aria-hidden="true"><i /><i /><i /></div>}

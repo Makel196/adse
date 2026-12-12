@@ -21,6 +21,7 @@ import {
   getMyRoom,
   createCloudRoom,
   joinCloudRoom,
+  readCloudRoomState,
   rotateCloudInvite,
   makeRecoveryKeyCloud,
   recoverDeviceCloud,
@@ -42,6 +43,7 @@ import {
   matchesCloudAuth,
   type CloudAuthKind,
 } from "@/utils/cloudEpoch";
+import { hasCloudRoomState, rememberCloudRoomState } from "@/utils/cloudStateScope";
 
 declare const __ADSE_SUPABASE_URL__: string;
 declare const __ADSE_SUPABASE_PUBLISHABLE_KEY__: string;
@@ -226,6 +228,15 @@ export function CloudProvider({ children }: { children: ReactNode }) {
         !accountEpoch.current.current(owner)
       )
         return;
+      if (nextRoom && nextUser && expectedConfig) {
+        const scope = { project: expectedConfig.url, userId: nextUser.id, roomId: nextRoom.id };
+        if (!hasCloudRoomState(scope)) {
+          const initial = await readCloudRoomState(nextRoom.id);
+          if (current !== generation.current || expectedConfig !== configRef.current ||
+              !accountEpoch.current.current(owner)) return;
+          rememberCloudRoomState(scope, initial);
+        }
+      }
       roomRef.current = nextRoom;
       setRoom(nextRoom);
       if (nextRoom) rememberVerifiedRoom(nextRoom);
@@ -489,6 +500,11 @@ export function CloudProvider({ children }: { children: ReactNode }) {
       try {
         const result = await createCloudRoom(partner, state);
         if (!current()) throw staleAction();
+        if (!expectedConfig || !owner.userId) throw staleAction();
+        rememberCloudRoomState(
+          { project: expectedConfig.url, userId: owner.userId, roomId: result.room.id },
+          state,
+        );
         generation.current += 1;
         roomRef.current = result.room;
         setRoom(result.room);
@@ -520,6 +536,11 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     try {
       const next = await joinCloudRoom(token);
       if (!current()) throw staleAction();
+      const initial = await readCloudRoomState(next.id);
+      if (!current() || !expectedConfig || !owner.userId) throw staleAction();
+      rememberCloudRoomState(
+        { project: expectedConfig.url, userId: owner.userId, roomId: next.id }, initial,
+      );
       generation.current += 1;
       roomRef.current = next;
       setRoom(next);
@@ -600,6 +621,11 @@ export function CloudProvider({ children }: { children: ReactNode }) {
     try {
       const next = await recoverDeviceCloud(key);
       if (!current()) throw staleAction();
+      const initial = await readCloudRoomState(next.id);
+      if (!current() || !expectedConfig || !owner.userId) throw staleAction();
+      rememberCloudRoomState(
+        { project: expectedConfig.url, userId: owner.userId, roomId: next.id }, initial,
+      );
       generation.current += 1;
       roomRef.current = next;
       setRoom(next);

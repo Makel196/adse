@@ -1,7 +1,7 @@
+import { getPartners } from "@/utils/partners";
 import { useMemo, useState } from "react";
 import {
   DEFAULT_MONTHLY_TARGET,
-  PARTNERS,
   QUICK_SAVING_AMOUNTS,
 } from "@shared/constants";
 import { Badge } from "@/components/atoms/Badge";
@@ -44,6 +44,7 @@ export function SavingsScreen() {
   } = useAppStore();
 
   const me = activePartner ?? "adil";
+  const partners = getPartners(state);
   const [selectedMonth, setSelectedMonth] = useState<string>(() =>
     getCurrentMonthKey(),
   );
@@ -159,7 +160,7 @@ export function SavingsScreen() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <div style={{ overflowWrap: "anywhere", display: "flex", flexDirection: "column", gap: 16 }}>
       <ScreenHeading
         eyebrow="KÜÇÜK KATKILAR, BÜYÜK HAYALLER"
         title="Hayal kumbaramız"
@@ -325,10 +326,10 @@ export function SavingsScreen() {
             }}
           >
             <span style={{ color: colors.blue }}>
-              Adil: {formatCurrencyTRY(adilMonthTotal)}
+              {partners.adil.name}: {formatCurrencyTRY(adilMonthTotal)}
             </span>
             <span style={{ color: colors.primary }}>
-              Sevgi: {formatCurrencyTRY(sevgiMonthTotal)}
+              {partners.sevgi.name}: {formatCurrencyTRY(sevgiMonthTotal)}
             </span>
           </div>
         </div>
@@ -347,7 +348,7 @@ export function SavingsScreen() {
             }}
           >
             <span style={{ fontSize: 14, fontWeight: 800, color: colors.ink }}>
-              {PARTNERS[me].name}, bugün ne ekleyelim?
+              {partners[me].name}, bugün ne ekleyelim?
             </span>
             <Button
               variant="ghost"

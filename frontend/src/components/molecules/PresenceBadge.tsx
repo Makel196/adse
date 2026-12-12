@@ -1,6 +1,7 @@
+import { getPartners } from "@/utils/partners";
+import { useAppStore } from "@/hooks/useAppStore";
 import { useEffect, useState } from "react";
 import type { PartnerId } from "@shared/types";
-import { PARTNERS } from "@shared/constants";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { Squircle } from "@/components/atoms/Squircle";
 import { colors } from "@/constants/theme";
@@ -22,6 +23,8 @@ function lastSeenLabel(iso: string | null, now: number): string {
 }
 
 export function PresenceBadge({ partner }: { partner: PartnerId }) {
+  const { state } = useAppStore();
+  const partners = getPartners(state);
   const { room, offlineWorld, presence } = useCloudAccount();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -42,7 +45,7 @@ export function PresenceBadge({ partner }: { partner: PartnerId }) {
     <span
       className={`presence-badge ${online ? "online" : ""}`}
       role="status"
-      aria-label={`${PARTNERS[partner].name}: ${label}`}
+      aria-label={`${partners[partner].name}: ${label}`}
     >
       <Squircle
         as="span"

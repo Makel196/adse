@@ -1,5 +1,6 @@
+import { getPartners, getCoupleName } from "@/utils/partners";
 import { useEffect, useMemo, useState } from "react";
-import { LEGACY_STARTER_TIMESTAMP, MOOD_OPTIONS, PARTNERS } from "@shared/constants";
+import { LEGACY_STARTER_TIMESTAMP, MOOD_OPTIONS } from "@shared/constants";
 import type { MoodType } from "@shared/types";
 import { Button } from "@/components/atoms/Button";
 import { CoupleArt } from "@/components/atoms/CoupleArt";
@@ -41,6 +42,7 @@ export function HomeScreen() {
     setSyncSheetOpen,
   } = useAppStore();
   const me = activePartner ?? "adil";
+  const partners = getPartners(state);
   const myStatus = state.partnerStatuses[me];
   const [moodOpen, setMoodOpen] = useState(false);
   const [storyOpen, setStoryOpen] = useState(false);
@@ -84,9 +86,13 @@ export function HomeScreen() {
     "birthday-adil",
     "birthday-sevgi",
   ];
-  const storyDates = storyIds
-    .map((id) => state.specialDates.find((d) => d.id === id && !d.deleted))
-    .filter((d) => d !== undefined);
+  const storyDates = state.specialDates
+    .filter((date) => !date.deleted)
+    .sort((a, b) => {
+      const aIndex = storyIds.indexOf(a.id);
+      const bIndex = storyIds.indexOf(b.id);
+      return (aIndex < 0 ? storyIds.length : aIndex) - (bIndex < 0 ? storyIds.length : bIndex) || a.date.localeCompare(b.date);
+    });
   const latestNote = [...state.loveNotes]
     .filter((n) => !n.deleted && !isPoemText(n.text))
     .sort((a, b) => b.updatedAt - a.updatedAt)[0];
@@ -150,16 +156,16 @@ export function HomeScreen() {
     );
   }
   return (
-    <div className="home-page">
+    <div className="home-page" style={{ overflowWrap: "anywhere" }}>
       <div className="home-greeting">
-        <div>
+        <div style={{ minWidth: 0 }}>
           <span className="eyebrow">BUGÜN DE BİRLİKTE</span>
-          <h1>
-            Merhaba, {PARTNERS[me].name}
+          <h1 style={{ overflowWrap: "anywhere" }}>
+            Merhaba, {partners[me].name}
             <span className="greeting-heart"> ♡</span>
           </h1>
         </div>
-        <Squircle as="span" radius={12} background={colors.surfaceAlt} className="today-label">
+        <Squircle as="span" radius={12} background={colors.surfaceAlt} className="today-label" style={{ flexShrink: 0 }}>
           {new Date().toLocaleDateString("tr-TR", {
             day: "numeric",
             month: "short",
@@ -169,11 +175,11 @@ export function HomeScreen() {
       {cloud.room && cloud.room.members.length < 2 && (
         <Surface background={colors.cardLavender} padding={18}>
           <p style={{ margin: "0 0 12px", fontSize: 13, lineHeight: 1.7 }}>
-            {me === "adil" ? "Sevgi" : "Adil"} de geldiğinde filmleriniz,
+            {partners[me === "adil" ? "sevgi" : "adil"].name} de geldiğinde filmleriniz,
             şiirleriniz ve bütün planlarınız burada buluşacak.
           </p>
           <Button fullWidth icon="gift" variant="secondary" onClick={() => setSyncSheetOpen(true)}>
-            {me === "adil" ? "Sevgi’yi davet et" : "Adil’i davet et"}
+            Sevgilini davet et
           </Button>
         </Surface>
       )}
@@ -183,11 +189,12 @@ export function HomeScreen() {
         style={{ position: "relative", overflow: "hidden", minHeight: 214 }}
       >
         <div className="together-copy">
-          <Squircle as="span" radius={9} background={colors.surfaceRaised} className="together-pill">
-            <Icon name="heart" size={14} /> ADİL & SEVGİ
+          <Squircle as="span" radius={9} background={colors.surfaceRaised} className="together-pill" style={{ maxWidth: "100%" }}>
+            <Icon name="heart" size={14} /> <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{getCoupleName(state)}</span>
           </Squircle>
           <div
             className={`together-number ${hasStartDate ? "" : "together-new"}`}
+            style={hasStartDate ? undefined : { fontSize: 24, maxWidth: 180 }}
           >
             {hasStartDate ? (
               <>
@@ -196,7 +203,7 @@ export function HomeScreen() {
               </>
             ) : (
               <>
-                Sen <span>&</span> ben
+                Hikâyemizin<br /><span>ilk günü</span>
               </>
             )}
           </div>
@@ -254,8 +261,8 @@ export function HomeScreen() {
                     <Icon name={mood.icon} size={26} />
                   </Squircle>
                   <span className="mood-copy">
-                    <strong>
-                      {PARTNERS[id].name}
+                    <strong style={{ overflowWrap: "anywhere" }}>
+                      {partners[id].name}
                       {id === me ? (
                         <span className="you-label"> · sen</span>
                       ) : (
@@ -359,7 +366,7 @@ export function HomeScreen() {
             <div className="love-note">
               <Icon name="note" size={24} />
               <p>“{latestNote.text}”</p>
-              <span>Sevgiyle, {PARTNERS[latestNote.author].name}</span>
+              <span>Sevgiyle, {partners[latestNote.author].name}</span>
             </div>
           )}
           <form
@@ -418,6 +425,11 @@ export function HomeScreen() {
           kalbimizde kalır.
         </p>
         <div className="story-timeline">
+          {storyDates.length === 0 && (
+            <p style={{ margin: "0 0 14px", fontSize: 13, lineHeight: 1.8, color: colors.textSecondary, textAlign: "center" }}>
+              Hikâyeniz size ait. İlk gününüzü ayarlardan, doğum günlerini ve diğer güzel tarihleri Keşfet → Özel günler alanından ekleyin.
+            </p>
+          )}
           {storyDates.map((date, index) => (
             <div className="story-event" key={date.id}>
               <Squircle

@@ -45,6 +45,7 @@ import { useAppUpdates } from "@/hooks/useAppUpdates";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { syncCloudState } from "@/services/cloudService";
 import { playSound, type SoundCue } from "@/services/soundService";
+import { getPartners, normalizePartnerName } from "@/utils/partners";
 import {
   cloudOwner,
   cloudScopeKey,
@@ -76,6 +77,7 @@ interface AppContextValue {
   setSyncSheetOpen: (open: boolean) => void;
   notify: (text: string, tone?: ToastMessage["tone"], sound?: SoundCue) => void;
   updateRelationshipStartDate: (isoDate: string) => void;
+  updatePartnerNames: (names: Partial<Record<PartnerId, string>>) => boolean;
   updateMood: (mood: MoodType, message: string) => void;
   sendMissYouPing: () => void;
   addMovie: (input: {
@@ -500,6 +502,40 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [mutateState, notify],
   );
 
+  const updatePartnerNames = useCallback(
+    (names: Partial<Record<PartnerId, string>>): boolean => {
+      try {
+        const normalized: Partial<Record<PartnerId, string>> = {};
+        for (const partner of ["adil", "sevgi"] as const) {
+          if (names[partner] !== undefined)
+            normalized[partner] = normalizePartnerName(names[partner]!);
+        }
+        mutateState((prev) => {
+          const partnerProfiles = {
+            adil: prev.partnerProfiles?.adil ?? { name: "", updatedAt: 0 },
+            sevgi: prev.partnerProfiles?.sevgi ?? { name: "", updatedAt: 0 },
+          };
+          for (const partner of ["adil", "sevgi"] as const) {
+            const name = normalized[partner];
+            if (name !== undefined && name !== partnerProfiles[partner].name) {
+              partnerProfiles[partner] = {
+                name,
+                updatedAt: Math.max(Date.now(), prev.lastModifiedAt + 1, partnerProfiles[partner].updatedAt + 1),
+              };
+            }
+          }
+          return { ...prev, partnerProfiles };
+        });
+        notify("İsimleriniz güncellendi.", "success");
+        return true;
+      } catch (error) {
+        notify(error instanceof Error ? error.message : "İsimleri kontrol et.", "danger");
+        return false;
+      }
+    },
+    [mutateState, notify],
+  );
+
   const updateMood = useCallback(
     (mood: MoodType, message: string) => {
       const now = Date.now();
@@ -521,14 +557,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const sendMissYouPing = useCallback(() => {
     const now = Date.now();
-    const otherName = currentPartner === "adil" ? "Sevgi" : "Adil";
+    const otherName = getPartners(stateRef.current)[currentPartner === "adil" ? "sevgi" : "adil"].name;
     mutateState((prev) => ({
       ...prev,
       partnerStatuses: {
         ...prev.partnerStatuses,
         [currentPartner]: {
           mood: "ozledim",
-          message: `${otherName}'yi çok özledim! 💗`,
+          message: `${otherName}, seni çok özledim! 💗`,
           updatedAt: now,
         },
       },
@@ -1261,6 +1297,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setSyncSheetOpen,
       notify,
       updateRelationshipStartDate,
+      updatePartnerNames,
       updateMood,
       sendMissYouPing,
       addMovie,
@@ -1315,6 +1352,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       setActivePartner,
       notify,
       updateRelationshipStartDate,
+      updatePartnerNames,
       updateMood,
       sendMissYouPing,
       addMovie,

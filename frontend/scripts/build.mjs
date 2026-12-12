@@ -150,7 +150,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         buildId: meta.buildId,
         builtAt: meta.builtAt,
         notes:
-          "Uygulamada iki parmakla ve çift dokunarak yakınlaştırma kapatıldı; kaydırma korunur.",
+          "ADSE artık herkesin kendi isimleriyle özel dünyasını oluşturmasına hazır. Yeni dünyalar boş başlar.",
       },
       null,
       2,

@@ -14,7 +14,7 @@ function prefersSimpleEntrance() {
   }
 }
 
-export function SplashScreen({ onDone }: SplashScreenProps) {
+export function SplashScreen({ onDone, coupleName }: SplashScreenProps) {
   const [exiting, setExiting] = useState(false);
   const [simple] = useState(prefersSimpleEntrance);
   const onDoneRef = useRef(onDone);
@@ -72,7 +72,7 @@ export function SplashScreen({ onDone }: SplashScreenProps) {
           <span aria-hidden="true">e</span>
           <span className="entrance-wordmark-dot" aria-hidden="true">.</span>
         </h1>
-        <p className="entrance-names">Adil <span aria-hidden="true">&amp;</span> Sevgi</p>
+        <p className="entrance-names" style={{ overflowWrap: "anywhere" }}>{coupleName || "Sen, ben ve güzel şeyler"}</p>
         <p id="adse-entrance-description" className="entrance-tagline">İkimizin küçük dünyası.</p>
       </div>
       <span className="entrance-bottom-heart" aria-hidden="true">♥</span>

@@ -123,10 +123,28 @@ const partnerStatus = object({
   message: text,
   updatedAt: timestamp,
 });
+const profileName: Check = (value, path) => {
+  text(value, path);
+  const name = value as string;
+  if (name !== name.trim() || Array.from(name).length > 40 || /[\p{Cc}\u2028\u2029]/u.test(name)) {
+    invalid(path, "tek satır, kırpılmış ve en fazla 40 karakter olmalı");
+  }
+};
+const partnerProfile: Check = (value, path) => {
+  object({ name: profileName, updatedAt: timestamp })(value, path);
+  if (isObject(value) && Object.keys(value).some((key) => key !== "name" && key !== "updatedAt")) {
+    invalid(path, "yalnız isim ve güncelleme zamanı içermeli");
+  }
+};
+const partnerProfiles: Check = (value, path) => {
+  map(partnerProfile, isPartner)(value, path);
+  object({ adil: partnerProfile, sevgi: partnerProfile })(value, path);
+};
 
 const schema: Fields = {
   version: number(1, true),
   personalDatesVersion: number(0, true),
+  partnerProfiles,
   relationshipStartDate: (value, path) => {
     if (value !== "") date(value, path);
   },

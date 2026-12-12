@@ -15,11 +15,11 @@ Supabase organizasyonunun adının Kestrim olması, uygulamaların aynı veritab
 
 Kullanıcının açık tercihiyle **Allow anonymous sign-ins açılmış ve API üzerinden doğrulanmıştır**. Uygulama e-posta veya şifre istemez. Profil seçimi sırasında Supabase cihaza özel kimlik üretir; veriler yine oda üyeliğiyle korunur. E-posta doğrulaması önceki açık onayla kapalıdır; yeni akış e-posta sağlayıcısını kullanmaz.
 
-Ortak alan özel davetle iki kişiyle sınırlıdır. Adil **Adil benim** diyerek oluşturur; Sevgi daveti açıp **Sevgi benim** der. Diğer profil sunucu tarafından atanır. Her iki telefon aynı ortak kayıtları görür ve kendi profilinde kalır. Gizli oturum ve giriş anahtarları repository'ye eklenmez.
+Her çift ayrı bir özel dünya oluşturur; bir dünya davetle iki kişiyle sınırlıdır. İlk kişi iki ismi ve isteğe bağlı ilişki tarihini girip **Dünyamızı oluştur** der. Diğer kişi özel davetten **Davetle katıl** düğmesine dokunur; diğer profil sunucu tarafından atanır. Her iki telefon kendi dünyasının ortak kayıtlarını görür ve kendi profilinde kalır. İsim değişikliği hesap yetkilerini değiştirmez. Gizli oturum ve giriş anahtarları repository'ye eklenmez.
 
 Authentication → URL Configuration içinde Site URL ve izinli Redirect URL, **https://makel196.github.io/adse/** olarak kaydedilmiştir. Yerel deneme adresleri gerekiyorsa ayrıca izinli olmalıdır. Bu sürümde parola sıfırlama arayüzü yoktur; e-posta ile sıfırlama daha sonra eklenirse uygun SMTP kurulumu da gerekir. [Supabase SMTP açıklaması](https://supabase.com/docs/guides/auth/auth-smtp).
 
-Güncel sürüm `1.9.2`'dir. [Canlı sürüm kaydı](https://makel196.github.io/adse/version.json), [Android sürümü](https://github.com/Makel196/adse/releases/tag/v1.9.2) ve ayrıntılı [doğrulama kaydı](DOGRULAMA.md) üzerinden yayın kontrol edilebilir.
+Güncel web sürümü `2.0.0`, Android kabuğu `1.9.2`'dir. [Canlı sürüm kaydı](https://makel196.github.io/adse/version.json), [Android sürümü](https://github.com/Makel196/adse/releases/tag/v1.9.2) ve ayrıntılı [doğrulama kaydı](DOGRULAMA.md) üzerinden yayın kontrol edilebilir. İsim ve dünya kişiselleştirmesi mevcut APK'ya web güncellemesi olarak gelir.
 
 ## Doğrudan yayın
 
@@ -28,7 +28,7 @@ Varsayılan yol, uygulamayı bilgisayarda derleyip yalnızca hazır dosyaları `
 1. `ADSE-Guncelle-Yayinla.cmd` dosyasını açın. Tür kontrolü, testler ve üretim derlemesi yerelde çalışır; public Supabase bağlantısı eksikse işlem durur.
 2. Kaynak kod normal commit/push ile `main` dalına gönderilir. Sonra `frontend/dist` içindeki izinli statik dosyalar, `.nojekyll` dosyasıyla birlikte `codex/pages` dalına gönderilir. Çalışma dalı, çalışma dosyaları ve index bu statik adımda değiştirilmez; yayın geçmişi korunur ve zorla push yapılmaz.
 3. **Settings → Pages** içinde kaynak **Deploy from a branch**, dal **codex/pages**, klasör **/ (root)** olmalıdır. Git gönderimi başarılı olsa da dağıtım tamamlanana kadar site eski sürümde kalabilir. HTTPS adresinden yeni sürümü kontrol edin.
-4. İki telefona da APK’yi kurun. Adil **Adil benim** ile başlasın; ana ekrandaki **Sevgi’yi davet et** üzerinden bağlantıyı kopyalasın. Sevgi bağlantıyı açsın, tarayıcıdaysa **Android uygulamasında aç** desin ve **Sevgi benim** düğmesine dokunsun. Davet APK içindeki alana yapıştırılarak da kullanılabilir.
+4. İki telefona da APK’yi kurun. İlk kişi iki isimle yeni dünya oluştursun; **Sevgilini davet et** üzerinden bağlantıyı paylaşsın. Diğer kişi bağlantıyı açıp tarayıcıdaysa **Android’de aç veya kur**, uygulamada **Davetle katıl** desin. Davet APK içindeki alana yapıştırılarak da kullanılabilir. Mevcut dünyası olan cihaz yeni dünya oluşturarak kayıtlarını sıfırlamaz; kendi dünyasına döner.
 
 Yalnızca hazır yayını doğrulamak için (ağ/ref/index/push değiştirmez; yerel Git nesneleri oluşturur):
 

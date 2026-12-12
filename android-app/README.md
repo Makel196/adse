@@ -5,7 +5,7 @@
 ## Kurma ve davete katılma
 
 1. Yayımlanan `ADSE.apk` dosyasını telefona indirip açın. Android isterse dosyayı açtığınız tarayıcı/dosya uygulaması için bu APK'nın kurulmasına izin verin.
-2. ADSE ikonunu açın. Adil **Adil benim** düğmesine dokunsun ve **Sevgi’yi davet et** üzerinden bağlantıyı kopyalasın. Sevgi bu davetten gelip **Sevgi benim** düğmesine dokunsun. E-posta veya şifre gerekmez.
+2. ADSE ikonunu açın. İlk kişi kendi adını ve sevgilisinin adını yazarak **Dünyamızı oluştur** desin; **Sevgilini davet et** üzerinden bağlantıyı paylaşsın. Diğer kişi bu davetten **Davetle katıl** düğmesine dokunsun. Her çift ayrı dünyadadır; e-posta veya şifre gerekmez. İsimler daha sonra ayarlardan değiştirilebilir.
 3. Davet Chrome'da açıldıysa **Android uygulamasında aç** düğmesi `adse://join?invite=…` üzerinden kurulu ADSE'ye aktarır. Davet bağlantısı uygulamaya elle de yapıştırılabilir.
 
 APK'nın oturumu Chrome'dan ayrıdır; Chrome'da giriş yapılmış olması APK'da oturum açıldığı anlamına gelmez. Doğrulanmış HTTPS App Links iddiası yoktur. Dış uygulamalara kayıtlı özel şema yalnızca `adse://open` ve 64 hexadecimal karakterli `adse://join?invite=…` biçimini kabul eder; başka bir adresi uygulamanın içine taşımaz.

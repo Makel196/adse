@@ -20,7 +20,7 @@ export async function createSharedGist(
     method: "POST",
     headers: githubHeaders(token),
     body: JSON.stringify({
-      description: "ADSE — Adil & Sevgi Ortak Veri Odasi",
+      description: "ADSE — Özel ortak dünya",
       public: false,
       files: {
         [GIST_FILENAME]: {

@@ -6,6 +6,7 @@ import { UpdateDialog } from "@/components/organisms/UpdateDialog";
 import { OfflineAccess } from "@/components/organisms/OfflineAccess";
 import { Squircle } from "@/components/atoms/Squircle";
 import { colors } from "@/constants/theme";
+import { getCoupleName } from "@/utils/partners";
 import { ExploreScreen } from "@/components/screens/ExploreScreen";
 import { GamesScreen } from "@/components/screens/GamesScreen";
 import { HomeScreen } from "@/components/screens/HomeScreen";
@@ -46,7 +47,7 @@ export function AppShell() {
   }, []);
   useSoundInteractions();
   const cloud = useCloudAccount();
-  const { activePartner, activeTab, toast, updates } = useAppStore();
+  const { state, activePartner, activeTab, toast, updates } = useAppStore();
   const [knownWorld, setKnownWorld] = useState(() => Boolean(activePartner));
   const [launchStage, setLaunchStage] = useState<"checking" | "intro" | "ready">("intro");
   const [welcome, setWelcome] = useState<{ key: string; partner: PartnerId } | null>(null);
@@ -104,7 +105,7 @@ export function AppShell() {
       {launchStage === "checking" ? (
         <TransitionSplash visible variant="syncing" />
       ) : launchStage === "intro" ? (
-        <SplashScreen onDone={finishEntrance} />
+        <SplashScreen onDone={finishEntrance} coupleName={(usableWorld || !cloud.configured && activePartner) ? getCoupleName(state) : undefined} />
       ) : (
         <>
           <div
@@ -134,7 +135,7 @@ export function AppShell() {
           {updates.applying ? (
             <TransitionSplash visible variant="updating" />
           ) : welcome ? (
-            <TransitionSplash key={welcome.key} visible variant="welcome" partner={welcome.partner} />
+            <TransitionSplash key={welcome.key} visible variant="welcome" partner={welcome.partner} displayName={state.partnerProfiles?.[welcome.partner]?.name.trim() || undefined} />
           ) : (
             <TransitionSplash visible={connecting} variant="syncing" />
           )}

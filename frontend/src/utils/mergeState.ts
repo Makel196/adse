@@ -1,4 +1,4 @@
-import type { CoupleAppState, PartnerId } from "@shared/types";
+import type { CoupleAppState, PartnerId, PartnerProfile } from "@shared/types";
 import {
   DEFAULT_ACTIVITIES,
   LEGACY_DEFAULT_CHALLENGES,
@@ -12,6 +12,33 @@ type TimestampedEntity = {
   id: string;
   updatedAt: number;
 };
+
+/** Old personal builds had no profiles. Recognize their dates without changing them. */
+function restoredProfiles(state: CoupleAppState): Record<PartnerId, PartnerProfile> {
+  if (state.partnerProfiles) return state.partnerProfiles;
+  const personalFingerprints = PERSONAL_SPECIAL_DATES.filter((known) =>
+    (state.specialDates ?? []).some((item) => item.id === known.id && item.title === known.title && item.date === known.date),
+  );
+  const personal = (state.personalDatesVersion ?? 0) >= PERSONAL_DATES_VERSION && personalFingerprints.length >= 2;
+  return {
+    adil: { name: personal ? "Adil" : "", updatedAt: 0 },
+    sevgi: { name: personal ? "Sevgi" : "", updatedAt: 0 },
+  };
+}
+
+function mergeProfiles(local: CoupleAppState, remote: CoupleAppState): Record<PartnerId, PartnerProfile> {
+  const left = restoredProfiles(local);
+  const right = restoredProfiles(remote);
+  const merged = { ...left };
+  for (const id of ["adil", "sevgi"] as const) {
+    const l = left[id];
+    const r = right[id];
+    // Blank compatibility defaults never erase an entered name, even with a newer document timestamp.
+    if (r.name.trim() && (!l.name.trim() || r.updatedAt > l.updatedAt ||
+      (r.updatedAt === l.updatedAt && r.name > l.name))) merged[id] = r;
+  }
+  return merged;
+}
 
 const starterChallengeScores = [
   { adil: 4, sevgi: 5 }, { adil: 3, sevgi: 3 }, { adil: 2, sevgi: 1 },
@@ -175,29 +202,36 @@ export function updateRelationshipDate(
   return {
     ...state,
     relationshipStartDate: isoDate,
-    specialDates: state.specialDates.map((item) =>
+    specialDates: state.specialDates.some((item) => item.id === "milestone-relationship")
+      ? state.specialDates.map((item) =>
       item.id === "milestone-relationship"
         ? {
             ...item,
             date: isoDate,
+            deleted: false,
             updatedAt: Math.max(updatedAt, item.updatedAt + 1),
           }
         : item,
-    ),
+      )
+      : [...state.specialDates, {
+          id: "milestone-relationship", title: "Hikâyemizin başlangıcı", date: isoDate,
+          repeatYearly: true, icon: "heart", updatedAt,
+        }],
     lastModifiedAt: updatedAt,
   };
 }
 
-/** Restore personal collections and remove only untouched legacy starter records. */
+/** Restore the saved world's own dates and collections; new worlds stay neutral. */
 export function restoreAppState(
   defaults: CoupleAppState,
   stored: CoupleAppState | null,
 ): CoupleAppState {
   if (!stored) return defaults;
-  return removeUntouchedStarterContent(applyPersonalDatesMigration({
+  return removeUntouchedStarterContent({
     ...defaults,
     ...stored,
     personalDatesVersion: stored.personalDatesVersion ?? 0,
+    partnerProfiles: restoredProfiles(stored),
     partnerStatuses: { ...defaults.partnerStatuses, ...stored.partnerStatuses },
     movies: stored.movies ?? [],
     savingEntries: stored.savingEntries ?? [],
@@ -215,7 +249,7 @@ export function restoreAppState(
     activities: stored.activities ?? [],
     specialDates: stored.specialDates ?? [],
     loveNotes: stored.loveNotes ?? [],
-  }));
+  });
 }
 
 function mergeCollectionById<T extends TimestampedEntity>(
@@ -279,14 +313,9 @@ export function mergeAppState(
   const localDatesVersion = local.personalDatesVersion ?? 0;
   const remoteDatesVersion = remote.personalDatesVersion ?? 0;
   const relationshipStartDate =
-    remoteDatesVersion > localDatesVersion
+    remote.relationshipStartDate && (!local.relationshipStartDate || remote.lastModifiedAt > local.lastModifiedAt)
       ? remote.relationshipStartDate
-      : localDatesVersion > remoteDatesVersion
-        ? local.relationshipStartDate
-        : remote.lastModifiedAt > local.lastModifiedAt &&
-            remote.relationshipStartDate
-          ? remote.relationshipStartDate
-          : local.relationshipStartDate;
+      : local.relationshipStartDate;
 
   const personalDatesVersion = Math.max(localDatesVersion, remoteDatesVersion);
   const specialDates = mergeCollectionById(
@@ -303,6 +332,7 @@ export function mergeAppState(
   return removeUntouchedStarterContent({
     version: Math.max(local.version, remote.version ?? 1),
     personalDatesVersion,
+    partnerProfiles: mergeProfiles(local, remote),
     relationshipStartDate,
     partnerStatuses,
     movies: mergeCollectionById(local.movies, remote.movies ?? []),

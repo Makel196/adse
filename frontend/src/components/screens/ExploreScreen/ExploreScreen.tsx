@@ -1,10 +1,10 @@
+import { getPartners } from "@/utils/partners";
 import { useMemo, useState } from "react";
 import type {
   ActivityCategory,
   FoodCategory,
   PlaceCategory,
 } from "@shared/types";
-import { PARTNERS } from "@shared/constants";
 import { isPoemText } from "@/utils/poetry";
 import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
@@ -73,6 +73,7 @@ export function ExploreScreen() {
   } = useAppStore();
 
   const me = activePartner ?? "adil";
+  const partners = getPartners(state);
   const [subTab, setSubTab] = useState<ExploreSubTab>("activities");
   const [actFilter, setActFilter] = useState<ActivityCategory | "all">("all");
   const [randomAct, setRandomAct] = useState<string | null>(null);
@@ -162,7 +163,7 @@ export function ExploreScreen() {
   }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+    <div style={{ overflowWrap: "anywhere", display: "flex", flexDirection: "column", gap: 14 }}>
       <ScreenHeading
         eyebrow="BİRİKTİRECEK ÇOK ANIMIZ VAR"
         title="Küçük keşiflerimiz"
@@ -773,7 +774,7 @@ export function ExploreScreen() {
                             color: colors.ink,
                           }}
                         >
-                          {PARTNERS[me].name}:
+                          {partners[me].name}:
                         </span>
                         {[1, 2, 3, 4, 5].map((star) => (
                           <button
@@ -798,7 +799,7 @@ export function ExploreScreen() {
                       <span
                         style={{ fontSize: 12, color: colors.textSecondary }}
                       >
-                        Adil {food.ratings.adil || "—"} ★ · Sevgi{" "}
+                        {partners.adil.name} {food.ratings.adil || "—"} ★ · {partners.sevgi.name}{" "}
                         {food.ratings.sevgi || "—"} ★
                       </span>
                       <Button
@@ -903,7 +904,7 @@ export function ExploreScreen() {
               <Input
                 multiline
                 rows={3}
-                label={`${PARTNERS[me].name}, içinden geçenleri yaz`}
+                label={`${partners[me].name}, içinden geçenleri yaz`}
                 placeholder="Bugün seni düşündüm, çünkü..."
                 value={noteDraft}
                 onChange={setNoteDraft}
@@ -1192,7 +1193,7 @@ export function ExploreScreen() {
       >
         <Input
           label="Başlık"
-          placeholder="Örn: Sevgi'nin Doğum Günü"
+          placeholder="Örn: Doğum günü"
           value={dateTitle}
           onChange={setDateTitle}
         />

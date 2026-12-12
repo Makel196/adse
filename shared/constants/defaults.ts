@@ -66,16 +66,16 @@ export const PARTNERS: Record<
 > = {
   adil: {
     id: "adil",
-    name: "Adil",
-    initial: "A",
+    name: "Birinci kişi",
+    initial: "1",
     accent: "#315EF5",
     soft: "#E9EDFF",
     badgeText: "#1E45CC",
   },
   sevgi: {
     id: "sevgi",
-    name: "Sevgi",
-    initial: "S",
+    name: "İkinci kişi",
+    initial: "2",
     accent: "#F46B8A",
     soft: "#FDEAF0",
     badgeText: "#C63B5D",
@@ -426,12 +426,16 @@ export const LEGACY_DEFAULT_CHALLENGES: Omit<ChallengeItem, "updatedAt">[] = [
 ];
 
 export function createInitialAppState(): CoupleAppState {
-  const baseTs = LEGACY_STARTER_TIMESTAMP;
+  const baseTs = 0;
 
   return {
     version: APP_STATE_VERSION,
-    personalDatesVersion: PERSONAL_DATES_VERSION,
-    relationshipStartDate: PERSONAL_RELATIONSHIP_START_DATE,
+    personalDatesVersion: 0,
+    partnerProfiles: {
+      adil: { name: "", updatedAt: 0 },
+      sevgi: { name: "", updatedAt: 0 },
+    },
+    relationshipStartDate: "",
     partnerStatuses: {
       adil: { mood: "sakin", message: "", updatedAt: baseTs },
       sevgi: { mood: "sakin", message: "", updatedAt: baseTs },
@@ -447,10 +451,7 @@ export function createInitialAppState(): CoupleAppState {
     places: [],
     foods: [],
     activities: [],
-    specialDates: PERSONAL_SPECIAL_DATES.map((item) => ({
-      ...item,
-      updatedAt: baseTs,
-    })),
+    specialDates: [],
     loveNotes: [],
     lastModifiedAt: baseTs,
   };

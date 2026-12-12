@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { PARTNERS } from "@shared/constants";
+import { getPartners } from "@/utils/partners";
 import { BrandLogo } from "@/components/atoms/BrandLogo";
 import { Icon } from "@/components/atoms/Icon";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
@@ -9,9 +9,10 @@ import { colors } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 
 export function AppHeader() {
-  const { activePartner, setActivePartner, setSyncSheetOpen } = useAppStore();
+  const { state, activePartner, setActivePartner, setSyncSheetOpen } = useAppStore();
   const [profilesOpen, setProfilesOpen] = useState(false);
   const me = activePartner ?? "adil";
+  const partners = getPartners(state);
   return (
     <>
       <header className="app-header">
@@ -33,7 +34,7 @@ export function AppHeader() {
             aria-label="Profil seç"
             onClick={() => setProfilesOpen(true)}
           >
-            {PARTNERS[me].initial}
+            {partners[me].initial}
           </Squircle>
           <Squircle
             as="button"
@@ -69,9 +70,9 @@ export function AppHeader() {
                 background={id === "adil" ? colors.lavenderSoft : colors.roseSoft}
                 className={`header-avatar ${id}`}
               >
-                {PARTNERS[id].initial}
+                {partners[id].initial}
               </Squircle>
-              <strong>{PARTNERS[id].name}</strong>
+              <strong style={{ minWidth: 0, flex: 1, overflowWrap: "anywhere" }}>{partners[id].name}</strong>
               {id === me && <Icon name="check" size={20} />}
             </span>
           </Surface>

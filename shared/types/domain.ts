@@ -147,9 +147,16 @@ export interface PartnerStatus {
   updatedAt: number;
 }
 
+/** Stable seat IDs identify ownership; the name belongs to each private world. */
+export interface PartnerProfile {
+  name: string;
+  updatedAt: number;
+}
+
 export interface CoupleAppState {
   version: number;
   personalDatesVersion?: number;
+  partnerProfiles?: Record<PartnerId, PartnerProfile>;
   relationshipStartDate: string;
   partnerStatuses: Record<PartnerId, PartnerStatus>;
   movies: MovieItem[];

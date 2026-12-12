@@ -12,19 +12,12 @@ function legacyStarterState(): CoupleAppState {
 }
 
 describe("createInitialAppState", () => {
-  it("yeni kurulumda kullanicinin verdigi tarihler disinda sahte birikim veya kisisel gecmis bulunmaz", () => {
+  it("yeni kurulumda isim, tarih, sahte birikim veya kisisel gecmis bulunmaz", () => {
     const state = createInitialAppState();
-    assert.equal(state.relationshipStartDate, "2025-10-25");
-    assert.equal(state.personalDatesVersion, 1);
-    assert.deepEqual(state.specialDates.map(({ id, date }) => ({ id, date })), [
-      { id: "milestone-first-seen", date: "2025-10-11" },
-      { id: "milestone-first-talk", date: "2025-10-14" },
-      { id: "milestone-relationship", date: "2025-10-25" },
-      { id: "birthday-sevgi", date: "2026-11-28" },
-      { id: "birthday-adil", date: "2026-02-21" },
-    ]);
-    assert.ok(state.specialDates.every((item) => item.repeatYearly));
-    assert.ok(state.specialDates.filter((item) => item.id.startsWith("birthday-")).every((item) => item.omitYear === true));
+    assert.equal(state.relationshipStartDate, "");
+    assert.equal(state.personalDatesVersion, 0);
+    assert.deepEqual(state.partnerProfiles, { adil: { name: "", updatedAt: 0 }, sevgi: { name: "", updatedAt: 0 } });
+    assert.deepEqual(state.specialDates, []);
     for (const records of [state.movies, state.savingEntries, state.savingGoals,
       state.places, state.foods, state.loveNotes, state.activities, state.challenges,
       state.quizRounds]) {
@@ -62,10 +55,10 @@ describe("untouched starter content cleanup", () => {
       assert.ok(records.every((item) => item.deleted));
       assert.ok(records.every((item) => item.updatedAt === LEGACY_STARTER_TIMESTAMP + 1));
     }
-    assert.equal(cleaned.specialDates.filter((item) => !item.deleted).length, 5);
+    assert.equal(cleaned.specialDates.filter((item) => !item.deleted).length, 1);
     assert.equal(cleaned.specialDates.find((item) => item.id === "spd-2")?.deleted, true);
-    assert.equal(cleaned.relationshipStartDate, "2025-10-25");
-    assert.equal(cleaned.specialDates.find((item) => item.id === "birthday-sevgi")?.date, "2026-11-28");
+    assert.equal(cleaned.relationshipStartDate, "2025-06-14");
+    assert.equal(cleaned.specialDates.find((item) => item.id === "birthday-sevgi"), undefined);
     assert.equal(cleaned.monthlyTargets["2026-12"].amount, 0);
     assert.deepEqual(cleaned.bonusPoints, { adil: 0, sevgi: 0 });
     for (const status of Object.values(cleaned.partnerStatuses)) {
@@ -131,14 +124,14 @@ describe("untouched starter content cleanup", () => {
       }
       assert.equal(merged.monthlyTargets["2026-12"].amount, 0);
       assert.equal(merged.partnerStatuses.adil.message, "");
-      assert.equal(merged.specialDates.filter((item) => !item.deleted).length, 5);
+      assert.equal(merged.specialDates.filter((item) => !item.deleted).length, 1);
       assert.deepEqual(mergeAppState(merged, oldCloud), merged);
     }
   });
 });
 
 describe("personal dates migration", () => {
-  it("eski kurulumu bir defa duzeltir, tum diger kayitlari ve ozel tarihleri korur", () => {
+  it("geri yukleme kisiye ozel sabit tarihleri eski veya kismi yedeklere eklemez", () => {
     const base = createInitialAppState();
     const customDate = {
       id: "our-trip", title: "Bizim gezimiz", date: "2026-08-01", repeatYearly: false,
@@ -161,15 +154,14 @@ describe("personal dates migration", () => {
       }],
     };
     const restored = restoreAppState(base, legacy);
-    assert.equal(restored.relationshipStartDate, "2025-10-25");
-    assert.equal(restored.personalDatesVersion, 1);
-    assert.ok(restored.lastModifiedAt > legacy.lastModifiedAt);
+    assert.equal(restored.relationshipStartDate, "2025-06-14");
+    assert.equal(restored.personalDatesVersion, 0);
+    assert.equal(restored.lastModifiedAt, legacy.lastModifiedAt);
     assert.deepEqual(restored.savingEntries, legacy.savingEntries);
-    assert.equal(restored.specialDates.find((item) => item.id === "spd-1")?.deleted, true);
+    assert.equal(restored.specialDates.find((item) => item.id === "spd-1")?.deleted, undefined);
     assert.deepEqual(restored.specialDates.find((item) => item.id === "our-trip"), customDate);
     assert.equal(restored.specialDates.find((item) => item.id === "different-id")?.deleted, undefined);
-    assert.equal(restored.specialDates.filter((item) => item.id === "milestone-first-talk").length, 1);
-    assert.equal(restored.specialDates.find((item) => item.id === "milestone-first-talk")?.date, "2025-10-14");
+    assert.equal(restored.specialDates.find((item) => item.id === "milestone-first-talk"), undefined);
   });
 
   it("sonraki kullanici tarih duzenlemelerini yeniden yazmaz", () => {
@@ -181,15 +173,15 @@ describe("personal dates migration", () => {
     assert.equal(applyPersonalDatesMigration(edited, 1800000010000), edited);
   });
 
-  it("esitlemede migration isaretini ve duzeltilmis tarihi eski odadan korur", () => {
-    const current = createInitialAppState();
+  it("eski kisisel migration isareti yeni kullanicinin tarihini gecersiz kilmaz", () => {
+    const current = { ...createInitialAppState(), relationshipStartDate: "2026-02-14", lastModifiedAt: 2000 };
     const old = {
-      ...current, personalDatesVersion: undefined, relationshipStartDate: "2025-06-14",
-      lastModifiedAt: current.lastModifiedAt + 999999,
+      ...current, personalDatesVersion: 1, relationshipStartDate: "2025-10-25",
+      lastModifiedAt: 1000,
     };
     for (const merged of [mergeAppState(current, old), mergeAppState(old, current)]) {
       assert.equal(merged.personalDatesVersion, 1);
-      assert.equal(merged.relationshipStartDate, "2025-10-25");
+      assert.equal(merged.relationshipStartDate, "2026-02-14");
     }
     assert.equal(mergeAppState(current, { ...current, personalDatesVersion: 2 }).personalDatesVersion, 2);
   });
@@ -203,7 +195,7 @@ describe("personal dates migration", () => {
     const edited = updateRelationshipDate(current, "2026-12-12", now);
     assert.equal(edited.relationshipStartDate, "2026-12-12");
     assert.equal(edited.specialDates.find((item) => item.id === "milestone-relationship")?.date, "2026-12-12");
-    assert.equal(edited.specialDates.find((item) => item.id === "milestone-first-seen")?.date, "2025-10-11");
+    assert.equal(edited.specialDates.find((item) => item.id === "milestone-first-seen"), undefined);
   });
 });
 

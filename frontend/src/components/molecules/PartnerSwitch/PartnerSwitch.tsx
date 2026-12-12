@@ -1,14 +1,17 @@
+import { getPartners } from "@/utils/partners";
+import { useAppStore } from "@/hooks/useAppStore";
 import type { PartnerId } from "@shared/types";
-import { PARTNERS } from "@shared/constants";
 import { Squircle } from "@/components/atoms/Squircle";
 import { colors, radii } from "@/constants/theme";
 import type { PartnerSwitchProps } from "./PartnerSwitch.types";
 
 /**
- * Adil ↔ Sevgi hızlı profil geçiş kapsülü.
+ * İki kişi arasında hızlı profil geçiş kapsülü.
  * Path: src/components/molecules/PartnerSwitch/PartnerSwitch.tsx
  */
 export function PartnerSwitch({ activePartner, onSelect }: PartnerSwitchProps) {
+  const { state } = useAppStore();
+  const partners = getPartners(state);
   const list: PartnerId[] = ["adil", "sevgi"];
 
   return (
@@ -22,10 +25,12 @@ export function PartnerSwitch({ activePartner, onSelect }: PartnerSwitchProps) {
         alignItems: "center",
         padding: 3,
         gap: 3,
+        minWidth: 0,
+        maxWidth: "100%",
       }}
     >
       {list.map((id) => {
-        const info = PARTNERS[id];
+        const info = partners[id];
         const selected = activePartner === id;
         return (
           <Squircle
@@ -39,13 +44,15 @@ export function PartnerSwitch({ activePartner, onSelect }: PartnerSwitchProps) {
               alignItems: "center",
               gap: 4,
               padding: "4px 9px",
+              minHeight: 44,
+              minWidth: 0,
               fontSize: 11,
               fontWeight: 700,
               color: selected ? colors.ink : colors.textSecondary,
               transition: "all 160ms ease",
             }}
           >
-            <span>{info.name}</span>
+            <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{info.name}</span>
           </Squircle>
         );
       })}

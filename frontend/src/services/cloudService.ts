@@ -451,6 +451,17 @@ export async function joinCloudRoom(inviteToken: string): Promise<CloudRoom> {
   if (error) throw cloudError(error);
   return cacheRoom(request, parseCloudRoom(data))!;
 }
+
+/** Membership-checked read used to hydrate a world before its first local edit. */
+export async function readCloudRoomState(roomId: string): Promise<CoupleAppState> {
+  const request = await cloudRequest();
+  const { data, error } = await request.client.rpc("adse_read_state", { p_room: roomId });
+  assertRequest(request);
+  if (error) throw cloudError(error);
+  if (!data || !Number.isSafeInteger(data.revision) || data.revision < 0)
+    throw new Error("Dünyanızın kayıtları okunamadı. Bağlantıyı yeniden dene.");
+  return parseAppStateBackup(JSON.stringify(data.payload));
+}
 export async function makeRecoveryKeyCloud(): Promise<string> {
   const request = await cloudRequest();
   const { data, error } = await request.client.rpc("adse_make_recovery_key");

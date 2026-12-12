@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { PARTNERS } from "@shared/constants";
+import { createInitialAppState } from "@shared/constants";
 import { BrandLogo } from "@/components/atoms/BrandLogo";
 import { CoupleArt } from "@/components/atoms/CoupleArt";
 import { Button } from "@/components/atoms/Button";
@@ -12,6 +12,8 @@ import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { ThemeSettings } from "@/components/organisms/ThemeSettings";
 import { colors } from "@/constants/theme";
 import { getCloudUser } from "@/services/cloudService";
+import { getPartners, normalizePartnerName } from "@/utils/partners";
+import { updateRelationshipDate } from "@/utils/mergeState";
 import {
   APK_DOWNLOAD_URL,
   INSTALL_PAGE_URL,
@@ -136,6 +138,7 @@ function CloudAccessView({
 }: CloudAccessProps) {
   const cloud = useCloudAccount();
   const { state, notify } = useAppStore();
+  const partners = getPartners(state);
   const project = cloud.config?.url ?? "";
   const identity = JSON.stringify([project, cloud.user?.id ?? null]);
   const identityRef = useRef(identity);
@@ -151,11 +154,13 @@ function CloudAccessView({
   const inviteInput =
     inviteDraft.identity === identity ? inviteDraft.text : (pending ?? "");
   const [showInvite, setShowInvite] = useState(!!pending);
+  const [profileDraft, setProfileDraft] = useState({ name: "", partnerName: "", startDate: "" });
+  const joining = !!pending || showInvite;
   const [showFirstSetup, setShowFirstSetup] = useState(false);
   const reconnecting = returning && !showFirstSetup;
   const [localError, setLocalError] = useState<string | null>(
     invalidInvitation
-      ? "Davet bağlantısını okuyamadık. Adil’den yeni bir bağlantı iste."
+      ? "Davet bağlantısını okuyamadık. Sevgilinden yeni bir bağlantı iste."
       : null,
   );
   const [busy, setBusy] = useState(false);
@@ -180,7 +185,7 @@ function CloudAccessView({
   );
   const disabled = busy || cloud.loading;
   const error = localError ?? cloud.error;
-  const invitedName = cloud.room?.partner === "sevgi" ? "Adil" : "Sevgi";
+  const invitedName = partners[cloud.room?.partner === "sevgi" ? "adil" : "sevgi"].name;
   const nativeAndroid =
     typeof navigator !== "undefined" &&
     /ADSEAndroid\//i.test(navigator.userAgent);
@@ -206,7 +211,10 @@ function CloudAccessView({
     });
     setRecoveryDraft({ identity, text: "" });
     setRecoveryInputDraft({ identity, text: "" });
-    if (changedIdentity && !operation.current) setLocalError(null);
+    if (changedIdentity && !operation.current) {
+      setLocalError(null);
+      setProfileDraft({ name: "", partnerName: "", startDate: "" });
+    }
   }, [identity]);
 
   function setInviteInput(text: string) {
@@ -233,7 +241,20 @@ function CloudAccessView({
     }
   }
 
-  function continueAsAdil() {
+  function createWorld() {
+    let name: string;
+    let partnerName: string;
+    try {
+      name = normalizePartnerName(profileDraft.name);
+      partnerName = normalizePartnerName(profileDraft.partnerName);
+      // Validate the optional date before opening a device session.
+      if (profileDraft.startDate)
+        updateRelationshipDate(createInitialAppState(), profileDraft.startDate);
+    } catch (cause) {
+      setLocalError(cause instanceof Error ? cause.message : "İsimlerinizi kontrol et.");
+      return;
+    }
+    const startDate = profileDraft.startDate;
     void run(async () => {
       const existing = await cloud.signInDevice();
       if (existing) {
@@ -243,7 +264,18 @@ function CloudAccessView({
       if (!mounted.current) return;
       const owner = await getCloudUser();
       if (!owner || !mounted.current) return;
-      const token = await cloud.createRoom("adil", state);
+      const now = Date.now();
+      let initial = createInitialAppState();
+      initial = {
+        ...initial,
+        partnerProfiles: {
+          adil: { name, updatedAt: now },
+          sevgi: { name: partnerName, updatedAt: now },
+        },
+        lastModifiedAt: now,
+      };
+      if (startDate) initial = updateRelationshipDate(initial, startDate, now);
+      const token = await cloud.createRoom("adil", initial);
       rememberCreated(project, owner.id, token);
       if (mounted.current)
         setCreatedDraft({
@@ -251,20 +283,20 @@ function CloudAccessView({
           token,
         });
       notify(
-        "Dünyanız hazır. Şimdi Sevgi’yi davet et. 💗",
+        "Dünyanız hazır. Şimdi sevgilini davet et. 💗",
         "success",
         "welcome",
       );
     });
   }
 
-  function continueAsSevgi() {
+  function joinWorld() {
     let token: string;
     try {
       token = tokenFromInput(inviteInput || pending || "");
     } catch {
       setShowInvite(true);
-      setLocalError("Adil’in davet bağlantısıyla gel.");
+      setLocalError("Sevgilinin davet bağlantısını yapıştır.");
       return;
     }
     rememberPending(token);
@@ -285,7 +317,7 @@ function CloudAccessView({
         onDone?.();
       }
       notify(
-        "Hoş geldin Sevgi. Artık aynı dünyadasınız. 💗",
+        "Hoş geldin. Artık aynı dünyadasınız. 💗",
         "success",
         "welcome",
       );
@@ -417,7 +449,7 @@ function CloudAccessView({
           )}
           <div style={{ textAlign: embedded ? "left" : "center" }}>
             <span className="eyebrow" style={{ color: colors.primary }}>
-              ADİL & SEVGİ
+              İKİ KALP, BİR DÜNYA
             </span>
             <h1
               style={{
@@ -445,7 +477,7 @@ function CloudAccessView({
                 </>
               ) : (
                 <>
-                  Kendi adına dokun.
+                  İsimlerinizle kendi dünyanızı kurun.
                   <br />
                   İkimizin küçük dünyasında buluşalım.
                 </>
@@ -492,9 +524,9 @@ function CloudAccessView({
                       textAlign: "center",
                     }}
                   >
-                    <strong>Davetin hazır, Sevgi.</strong>
+                    <strong>Davetin hazır.</strong>
                     <br />
-                    Kendi adına dokunman yeterli.
+                    Sevgilinin dünyasına katılabilirsin.
                   </p>
                   {androidBrowser && (
                     <div
@@ -543,62 +575,40 @@ function CloudAccessView({
                   )}
                 </Surface>
               )}
-              <div
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)",
-                  gap: 12,
-                }}
-              >
-                {(["adil", "sevgi"] as const).map((id) => (
-                  <Squircle
-                    as="button"
-                    radius={31}
-                    background={id === "adil" ? colors.lavenderSoft : colors.cardRose}
-                    key={id}
-                    type="button"
-                    disabled={disabled}
-                    onClick={id === "adil" ? continueAsAdil : continueAsSevgi}
-                    style={{
-                      minWidth: 0,
-                      minHeight: 154,
-                      padding: "20px 9px",
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 12,
-                      opacity: disabled ? 0.55 : 1,
-                      color: colors.ink,
-                    }}
-                  >
-                    <Squircle
-                      as="span"
-                      radius={22}
-                      background={id === "adil" ? colors.lavenderSoft : colors.roseSoft}
-                      className={`profile-avatar ${id}`}
-                      style={{ flexShrink: 0 }}
-                    >
-                      {PARTNERS[id].initial}
-                      <Squircle as="span" radius={3} background={colors.background} style={{ position: "absolute", width: 9, height: 9, bottom: 6, right: 6 }} />
-                    </Squircle>
-                    <strong style={{ fontSize: 16 }}>
-                      {PARTNERS[id].name} benim
-                    </strong>
-                    <span
-                      style={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 4,
-                        fontSize: 10,
-                        color: colors.textSecondary,
-                      }}
-                    >
-                      Hadi başlayalım <Icon name="chevron-right" size={13} />
-                    </span>
-                  </Squircle>
-                ))}
-              </div>
+              {!pending && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8 }}>
+                  <Button fullWidth size="sm" variant={joining ? "secondary" : "primary"}
+                    disabled={disabled} onClick={() => { setShowInvite(false); setLocalError(null); }}>
+                    Yeni dünya
+                  </Button>
+                  <Button fullWidth size="sm" variant={joining ? "primary" : "secondary"}
+                    disabled={disabled} onClick={() => { setShowInvite(true); setLocalError(null); }}>
+                    Davetim var
+                  </Button>
+                </div>
+              )}
+              {!joining && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+                  <Input label="Adın" value={profileDraft.name} maxLength={80}
+                    placeholder="Sana nasıl seslenelim?"
+                    onChange={(name) => setProfileDraft((draft) => ({ ...draft, name }))} />
+                  <Input label="Sevgilinin adı" value={profileDraft.partnerName} maxLength={80}
+                    placeholder="Diğer güzel kalbin adı"
+                    onChange={(partnerName) => setProfileDraft((draft) => ({ ...draft, partnerName }))} />
+                  <Input label="Birlikte olduğunuz gün (isteğe bağlı)" variant="date"
+                    value={profileDraft.startDate}
+                    onChange={(startDate) => setProfileDraft((draft) => ({ ...draft, startDate }))} />
+                  <p style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>
+                    İsimlerinizi ve tarihlerinizi daha sonra ayarlardan değiştirebilirsiniz.
+                    Filmleriniz, birikimleriniz ve planlarınız boş başlayacak.
+                  </p>
+                  <Button fullWidth icon="heart" loading={disabled}
+                    disabled={!profileDraft.name.trim() || !profileDraft.partnerName.trim()}
+                    onClick={createWorld}>
+                    Dünyamızı oluştur
+                  </Button>
+                </div>
+              )}
               {disabled && (
                 <p
                   role="status"
@@ -612,7 +622,7 @@ function CloudAccessView({
                   Dünyamız açılıyor…
                 </p>
               )}
-              {showInvite && (
+              {joining && (
                 <Surface background={colors.mintSoft} padding={17}>
                   <div
                     style={{
@@ -629,25 +639,23 @@ function CloudAccessView({
                         margin: 0,
                       }}
                     >
-                      Adil, kendi telefonundan{" "}
-                      <strong>Sevgi’yi davet et</strong> bölümündeki bağlantıyı
-                      sana göndersin. Bağlantıyı açabilir ya da buraya
-                      yapıştırabilirsin.
+                      Sevgilin kendi dünyasındaki davet bağlantısını sana göndersin.
+                      Bağlantıyı açabilir ya da buraya yapıştırabilirsin.
                     </p>
                     <Input
                       label="Davet bağlantın"
                       value={inviteInput}
                       onChange={setInviteInput}
-                      placeholder="Adil’den gelen bağlantı"
+                      placeholder="Sevgilinden gelen bağlantı"
                     />
                     <Button
                       fullWidth
                       loading={disabled}
                       disabled={!inviteInput.trim()}
                       icon="heart"
-                      onClick={continueAsSevgi}
+                      onClick={joinWorld}
                     >
-                      Sevgi olarak devam et
+                      Davetle katıl
                     </Button>
                   </div>
                 </Surface>
@@ -808,7 +816,7 @@ function CloudAccessView({
               }}
             >
               {cloud.room.members.length < 2
-                ? `${invitedName}’yi davet et`
+                ? "Sevgilini davet et"
                 : "Artık aynı dünyadayız."}
             </h2>
             <p
@@ -866,11 +874,11 @@ function CloudAccessView({
                       className={`header-avatar ${id}`}
                       style={{ flexShrink: 0 }}
                     >
-                      {PARTNERS[id].initial}
+                        {partners[id].initial}
                     </Squircle>
                     <span style={{ flex: 1, minWidth: 0 }}>
                       <strong style={{ fontSize: 14 }}>
-                        {PARTNERS[id].name}
+                        {partners[id].name}
                         {cloud.room!.partner === id ? " · sen" : ""}
                       </strong>
                       <span
@@ -911,8 +919,7 @@ function CloudAccessView({
                   color: colors.textSecondary,
                 }}
               >
-                {invitedName}, bu bağlantıyı kendi telefonunda açıp kendi adına
-                dokunsun.
+                {invitedName}, bu bağlantıyı kendi telefonunda açıp davetle katılsın.
               </p>
               {inviteUrl && (
                 <>

@@ -1,5 +1,5 @@
+import { getPartners } from "@/utils/partners";
 import { useMemo, useState } from "react";
-import { PARTNERS } from "@shared/constants";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
 import { Input } from "@/components/atoms/Input";
@@ -17,6 +17,7 @@ import {
 
 export function PoetryCorner() {
   const { state, activePartner, addLoveNote, deleteLoveNote } = useAppStore();
+  const partners = getPartners(state);
   const [composeOpen, setComposeOpen] = useState(false);
   const [notebookOpen, setNotebookOpen] = useState(false);
   const [title, setTitle] = useState("");
@@ -144,7 +145,7 @@ export function PoetryCorner() {
               {latest ? (
                 <>
                   {featured?.poet ? `${featured.poet} · ` : ""}
-                  {PARTNERS[latest.note.author].name} bıraktı
+                  {partners[latest.note.author].name} bıraktı
                 </>
               ) : (
                 "Yalnızca sizin eklediğiniz şiirler burada görünür."
@@ -255,7 +256,7 @@ export function PoetryCorner() {
                   {poem.title || "Kalbinden birkaç dize"}
                 </h3>
                 <span style={{ fontSize: 10, color: colors.textSecondary }}>
-                  {PARTNERS[note.author].name} bıraktı ·{" "}
+                  {partners[note.author].name} bıraktı ·{" "}
                   {formatShortDate(note.createdAt)}
                 </span>
               </div>

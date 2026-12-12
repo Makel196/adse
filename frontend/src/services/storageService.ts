@@ -21,7 +21,7 @@ export const DEFAULT_SYNC_CONFIG: SyncConfig = {
   githubGistId: "",
   supabaseUrl: "",
   supabaseAnonKey: "",
-  supabaseRoomCode: "ADIL-SEVGI",
+  supabaseRoomCode: "",
 };
 
 export function loadStoredState(): CoupleAppState | null {

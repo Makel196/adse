@@ -1,5 +1,5 @@
+import { getPartners } from "@/utils/partners";
 import { useEffect, useRef, useState } from "react";
-import { PARTNERS } from "@shared/constants";
 import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
@@ -12,11 +12,12 @@ import { playSound } from "@/services/soundService";
 type Phase = "idle" | "waiting" | "ready" | "result" | "early";
 
 /**
- * Adil vs Sevgi refleks hız düellosu mini oyunu.
+ * İki kişilik refleks hız düellosu mini oyunu.
  * Path: src/components/organisms/ReflexDuelGame/ReflexDuelGame.tsx
  */
 export function ReflexDuelGame() {
   const { state, activePartner, recordReflexScore } = useAppStore();
+  const partners = getPartners(state);
   const [phase, setPhase] = useState<Phase>("idle");
   const [lastMs, setLastMs] = useState<number | null>(null);
   const startTimeRef = useRef<number>(0);
@@ -60,7 +61,7 @@ export function ReflexDuelGame() {
 
   const adilBest = state.reflexRecords.adil?.bestMs;
   const sevgiBest = state.reflexRecords.sevgi?.bestMs;
-  const currentName = PARTNERS[activePartner ?? "adil"].name;
+  const currentName = partners[activePartner ?? "adil"].name;
 
   const boxBg =
     phase === "ready"

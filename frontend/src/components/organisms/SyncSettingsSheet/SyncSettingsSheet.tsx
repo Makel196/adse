@@ -11,6 +11,8 @@ import { ThemeSettings } from "@/components/organisms/ThemeSettings";
 import { colors } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
+import { getCoupleName, getPartners } from "@/utils/partners";
+import type { PartnerId } from "@shared/types";
 
 type Page = "general" | "connect" | "backup";
 export function SyncSettingsSheet() {
@@ -19,20 +21,34 @@ export function SyncSettingsSheet() {
     syncSheetOpen,
     setSyncSheetOpen,
     updateRelationshipStartDate,
+    updatePartnerNames,
+    activePartner,
     importStateJson,
     exportStateJson,
     notify,
     updates,
   } = useAppStore();
   const cloud = useCloudAccount();
+  const partners = getPartners(state);
+  const me = cloud.room?.partner ?? cloud.offlineWorld?.partner ?? activePartner ?? "adil";
+  const other = me === "adil" ? "sevgi" : "adil";
   const scope = JSON.stringify([
     cloud.config?.url ?? null,
-    cloud.user?.id ?? null,
-    cloud.room?.id ?? null,
+    cloud.user?.id ?? cloud.offlineWorld?.userId ?? null,
+    cloud.room?.id ?? cloud.offlineWorld?.roomId ?? null,
   ]);
   const scopeRef = useRef(scope);
   scopeRef.current = scope;
   const previousScope = useRef(scope);
+  const [namesDraft, setNamesDraft] = useState(() => ({
+    scope,
+    original: { adil: state.partnerProfiles?.adil?.name ?? "", sevgi: state.partnerProfiles?.sevgi?.name ?? "" },
+    values: { adil: state.partnerProfiles?.adil?.name ?? "", sevgi: state.partnerProfiles?.sevgi?.name ?? "" },
+  }));
+  const names = namesDraft.scope === scope ? namesDraft.values : { adil: "", sevgi: "" };
+  function setName(partner: PartnerId, name: string) {
+    setNamesDraft((previous) => ({ ...previous, scope, values: { ...previous.values, [partner]: name } }));
+  }
   const canUseBackup =
     !cloud.configured || (!!cloud.user && !!cloud.room && !cloud.loading);
   const [page, setPage] = useState<Page>("general");
@@ -61,6 +77,8 @@ export function SyncSettingsSheet() {
   useEffect(() => {
     if (syncSheetOpen) {
       setStartDate(state.relationshipStartDate);
+      const currentNames = { adil: state.partnerProfiles?.adil?.name ?? "", sevgi: state.partnerProfiles?.sevgi?.name ?? "" };
+      setNamesDraft({ scope, original: currentNames, values: currentNames });
       setPage("general");
     }
   }, [syncSheetOpen]);
@@ -111,8 +129,8 @@ export function SyncSettingsSheet() {
             }}
           >
             <BrandLogo size={58} interactive />
-            <div>
-              <strong style={{ fontSize: 19 }}>Adil & Sevgi</strong>
+            <div style={{ minWidth: 0, overflowWrap: "anywhere" }}>
+              <strong style={{ fontSize: 19 }}>{getCoupleName(state)}</strong>
               <p
                 style={{
                   color: colors.textSecondary,
@@ -124,6 +142,30 @@ export function SyncSettingsSheet() {
               </p>
             </div>
           </div>
+          <Surface background={colors.lavenderSoft} padding={18}>
+            <div style={{ display: "flex", flexDirection: "column", gap: 13 }}>
+              <strong style={{ fontSize: 15 }}>İsimlerimiz</strong>
+              <Input label="Adın" value={names[me]} onChange={(name) => setName(me, name)} maxLength={80} placeholder="Adını yaz" />
+              <Input label="Sevgilinin adı" value={names[other]} onChange={(name) => setName(other, name)} maxLength={80} placeholder="Sevgilinin adını yaz" />
+              <Button
+                size="sm"
+                fullWidth
+                icon="heart"
+                disabled={!names.adil.trim() || !names.sevgi.trim() || namesDraft.scope !== scope}
+                onClick={() => {
+                  if (namesDraft.scope !== scope) return;
+                  const changed: Partial<Record<PartnerId, string>> = {};
+                  for (const partner of ["adil", "sevgi"] as const) {
+                    if (names[partner] !== namesDraft.original[partner]) changed[partner] = names[partner];
+                  }
+                  if (updatePartnerNames(changed))
+                    setNamesDraft((previous) => ({ ...previous, original: { ...previous.values } }));
+                }}
+              >
+                İsimlerimizi kaydet
+              </Button>
+            </div>
+          </Surface>
           <Surface background={colors.primarySoft} padding={18}>
             <div style={{ display: "flex", flexDirection: "column", gap: 13 }}>
               <Input
@@ -158,9 +200,7 @@ export function SyncSettingsSheet() {
               <span style={{ flex: 1, minWidth: 0 }}>
                 <strong style={{ fontSize: 14 }}>
                   {cloud.room && cloud.room.members.length < 2
-                    ? cloud.room.partner === "adil"
-                      ? "Sevgi’yi davet et"
-                      : "Adil’i davet et"
+                    ? `${partners[other].name} · Davet et`
                     : "Ortak alanımız"}
                 </strong>
                 <span

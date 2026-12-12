@@ -40,7 +40,7 @@ export function BrandLogo({
       viewBox="0 0 512 512"
       fill="none"
       role={interactive ? undefined : "img"}
-      aria-label={interactive ? undefined : "Birbirine sarılan Adil ve Sevgi"}
+      aria-label={interactive ? undefined : "Birbirine sarılan iki karakter"}
       aria-hidden={interactive || undefined}
       focusable="false"
       data-brand-active={!looping || visible}

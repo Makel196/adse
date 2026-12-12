@@ -1,5 +1,5 @@
+import { getPartners } from "@/utils/partners";
 import { useState } from "react";
-import { PARTNERS } from "@shared/constants";
 import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
@@ -16,7 +16,8 @@ import { useAppStore } from "@/hooks/useAppStore";
 export function CoupleQuizGame() {
   const { state, activePartner, createQuizRound, answerQuizRound } = useAppStore();
   const me = activePartner ?? "adil";
-  const partnerName = PARTNERS[me === "adil" ? "sevgi" : "adil"].name;
+  const partners = getPartners(state);
+  const partnerName = partners[me === "adil" ? "sevgi" : "adil"].name;
 
   const [templateIndex, setTemplateIndex] = useState(0);
   const template = QUIZ_TEMPLATES[templateIndex % QUIZ_TEMPLATES.length];
