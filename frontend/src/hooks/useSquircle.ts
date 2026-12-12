@@ -2,40 +2,50 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cornerSmoothing } from "@/constants/theme";
 import { getSquircleGeometry, type SquircleGeometry } from "@/utils/squircleGeometry";
 
+/**
+ * Elemanın padding dahil tam border-box ölçüsünü (getBoundingClientRect) takip eder.
+ * Dinamik mount/unmount edilen bileşenlerde (BottomSheet vb.) observer'ı güvenli yeniler.
+ */
 export function useSquircle(radius: number) {
-  const ref = useRef<HTMLElement | null>(null);
+  const observerRef = useRef<ResizeObserver | null>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
 
-  const attachRef = useCallback((node: HTMLElement | null) => {
-    ref.current = node;
-    if (node) {
-      const rect = node.getBoundingClientRect();
-      const width = Math.round(rect.width);
-      const height = Math.round(rect.height);
-      if (width > 0 && height > 0) {
-        setSize((prev) =>
-          prev.width === width && prev.height === height ? prev : { width, height },
-        );
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0];
-      if (!entry) return;
-      const width = Math.round(entry.contentRect.width);
-      const height = Math.round(entry.contentRect.height);
+  const measureNode = useCallback((node: HTMLElement) => {
+    const rect = node.getBoundingClientRect();
+    const width = Math.round(rect.width);
+    const height = Math.round(rect.height);
+    if (width > 0 && height > 0) {
       setSize((prev) =>
         prev.width === width && prev.height === height ? prev : { width, height },
       );
-    });
+    }
+  }, []);
 
-    observer.observe(node);
-    return () => observer.disconnect();
+  const attachRef = useCallback(
+    (node: HTMLElement | null) => {
+      if (observerRef.current) {
+        observerRef.current.disconnect();
+        observerRef.current = null;
+      }
+      if (!node) return;
+      measureNode(node);
+
+      if (typeof ResizeObserver !== "undefined") {
+        const observer = new ResizeObserver(() => {
+          measureNode(node);
+        });
+        observer.observe(node);
+        observerRef.current = observer;
+      }
+    },
+    [measureNode],
+  );
+
+  useEffect(() => {
+    return () => {
+      observerRef.current?.disconnect();
+      observerRef.current = null;
+    };
   }, []);
 
   const geometry: SquircleGeometry | null = useMemo(

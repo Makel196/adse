@@ -649,7 +649,10 @@ export function ExploreScreen() {
           fullWidth
           icon="check"
           onClick={() => {
-            if (!actTitle.trim()) return notify("Başlık girin.", "danger");
+            if (!actTitle.trim()) {
+              notify("Başlık girin.", "danger");
+              return;
+            }
             addActivity({ title: actTitle, description: actDesc, category: actCat });
             setActTitle("");
             setActDesc("");
@@ -684,7 +687,10 @@ export function ExploreScreen() {
           fullWidth
           icon="check"
           onClick={() => {
-            if (!placeName.trim()) return notify("Yer adını yazın.", "danger");
+            if (!placeName.trim()) {
+              notify("Yer adını yazın.", "danger");
+              return;
+            }
             addPlace({ name: placeName, city: placeCity || "Türkiye", category: placeCat, note: placeNote });
             setPlaceName("");
             setPlaceCity("");
@@ -720,7 +726,10 @@ export function ExploreScreen() {
           fullWidth
           icon="check"
           onClick={() => {
-            if (!foodName.trim()) return notify("Yemek adını yazın.", "danger");
+            if (!foodName.trim()) {
+              notify("Yemek adını yazın.", "danger");
+              return;
+            }
             addFood({ name: foodName, placeName: foodPlace, category: foodCat, note: foodNote });
             setFoodName("");
             setFoodPlace("");
@@ -739,7 +748,7 @@ export function ExploreScreen() {
         onClose={() => setSheetKind(null)}
       >
         <Input label="Başlık" placeholder="Örn: Sevgi'nin Doğum Günü" value={dateTitle} onChange={setDateTitle} />
-        <Input label="Tarih (YYYY-AA-GG)" placeholder="2027-05-20" value={dateIso} onChange={setDateIso} />
+        <Input variant="date" label="Tarih" value={dateIso} onChange={setDateIso} />
         <div style={{ display: "flex", gap: 8 }}>
           <Pill label="Her Yıl Tekrarla" selected={dateYearly} onClick={() => setDateYearly(true)} />
           <Pill label="Tek Seferlik" selected={!dateYearly} onClick={() => setDateYearly(false)} />
@@ -749,7 +758,10 @@ export function ExploreScreen() {
           fullWidth
           icon="check"
           onClick={() => {
-            if (!dateTitle.trim()) return notify("Başlık yazın.", "danger");
+            if (!dateTitle.trim()) {
+              notify("Başlık yazın.", "danger");
+              return;
+            }
             addSpecialDate({ title: dateTitle, date: dateIso, repeatYearly: dateYearly, icon: "calendar" });
             setDateTitle("");
             setSheetKind(null);

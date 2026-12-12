@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/atoms/Button";
 import { Input } from "@/components/atoms/Input";
 import { Pill } from "@/components/atoms/Pill";
@@ -39,6 +39,13 @@ export function SyncSettingsSheet() {
   const [busy, setBusy] = useState(false);
   const [startDate, setStartDate] = useState(state.relationshipStartDate);
   const [backupText, setBackupText] = useState("");
+
+  useEffect(() => {
+    if (syncSheetOpen) {
+      setDraft(syncConfig);
+      setStartDate(state.relationshipStartDate);
+    }
+  }, [syncSheetOpen, syncConfig, state.relationshipStartDate]);
 
   async function handleCreateGist() {
     if (!draft.githubToken.trim()) {
@@ -265,8 +272,8 @@ export function SyncSettingsSheet() {
       {section === "backup" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <Input
-            label="İlişki Başlangıç Tarihi (YYYY-AA-GG)"
-            placeholder="2025-06-14"
+            variant="date"
+            label="İlişki Başlangıç Tarihi"
             value={startDate}
             onChange={setStartDate}
           />

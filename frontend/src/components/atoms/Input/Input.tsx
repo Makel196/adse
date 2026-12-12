@@ -105,6 +105,7 @@ export function Input({
               color: colors.ink,
               fontSize: 14,
               fontWeight: 500,
+              colorScheme: "light",
             }}
           />
         )}

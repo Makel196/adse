@@ -1,10 +1,11 @@
-import React from "react";
+import React, { useId } from "react";
 import { radii } from "@/constants/theme";
 import { useSquircle } from "@/hooks/useSquircle";
 import type { SquircleProps } from "./Squircle.types";
 
 /**
  * Kestrim'deki figma-squircle tabanlı continuous corner konteyneri.
+ * isolation: isolate + zIndex: -1 SVG paint + clipPath border ile taşma/örtüşme olmaz.
  * Path: src/components/atoms/Squircle/Squircle.tsx
  */
 export function Squircle({
@@ -23,10 +24,12 @@ export function Squircle({
   ...rest
 }: SquircleProps) {
   const { attachRef, geometry } = useSquircle(radius);
+  const clipId = `sq-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const isCircular = radius >= 999;
 
   const sharedStyle: React.CSSProperties = {
     position: "relative",
+    isolation: "isolate",
     borderRadius: isCircular ? "999px" : `${radius}px`,
     ...(geometry && !isCircular && clip
       ? { clipPath: `path("${geometry.path}")` }
@@ -43,6 +46,8 @@ export function Squircle({
     ...style,
   };
 
+  const hasBorder = borderWidth > 0 && borderColor !== "transparent";
+
   const paintLayer =
     geometry && !isCircular ? (
       <svg
@@ -57,16 +62,25 @@ export function Squircle({
           width: "100%",
           height: "100%",
           pointerEvents: "none",
-          zIndex: 0,
+          zIndex: -1,
+          overflow: "visible",
         }}
       >
+        {hasBorder && (
+          <defs>
+            <clipPath id={clipId}>
+              <path d={geometry.path} />
+            </clipPath>
+          </defs>
+        )}
         <path d={geometry.path} fill={background} />
-        {borderWidth > 0 && borderColor !== "transparent" && (
+        {hasBorder && (
           <path
             d={geometry.path}
             fill="none"
             stroke={borderColor}
             strokeWidth={borderWidth * 2}
+            clipPath={`url(#${clipId})`}
           />
         )}
       </svg>
@@ -84,15 +98,7 @@ export function Squircle({
         {...rest}
       >
         {paintLayer}
-        <span
-          style={{
-            position: "relative",
-            zIndex: 1,
-            display: "contents",
-          }}
-        >
-          {children}
-        </span>
+        {children}
       </button>
     );
   }

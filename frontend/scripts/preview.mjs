@@ -167,18 +167,41 @@ function buildPreviewHtml() {
         box-shadow: 0 28px 70px rgba(23, 39, 39, 0.24), inset 0 0 0 2px rgba(255,255,255,0.12);
         transition: width 240ms ease, height 240ms ease;
         position: relative;
+        display: flex;
+      }
+      .phone-viewport {
+        width: 100%;
+        height: 100%;
+        border-radius: 36px;
+        background: #F6F4EF;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+      .phone-statusbar {
+        height: 36px;
+        background: #F6F4EF;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 22px;
+        flex-shrink: 0;
+        position: relative;
+      }
+      .status-time {
+        font-size: 12px;
+        font-weight: 800;
+        color: #172727;
       }
       .phone-notch {
         position: absolute;
-        top: 20px;
+        top: 8px;
         left: 50%;
         transform: translateX(-50%);
         width: 96px;
         height: 22px;
         border-radius: 999px;
         background: #0E1717;
-        z-index: 5;
-        pointer-events: none;
         display: flex;
         align-items: center;
         justify-content: flex-end;
@@ -190,13 +213,30 @@ function buildPreviewHtml() {
         border-radius: 999px;
         background: #223B4E;
       }
+      .status-battery {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .status-signal {
+        width: 14px;
+        height: 9px;
+        border-radius: 3px;
+        background: #172727;
+        opacity: 0.78;
+      }
+      .status-cell {
+        width: 22px;
+        height: 11px;
+        border-radius: 4px;
+        background: #286B51;
+      }
       .phone-screen {
         width: 100%;
-        height: 100%;
+        flex: 1;
+        min-height: 0;
         border: 0;
-        border-radius: 36px;
         background: #F6F4EF;
-        overflow: hidden;
         display: block;
       }
     </style>
@@ -220,8 +260,17 @@ function buildPreviewHtml() {
     </div>
 
     <div class="phone-bezel" id="bezel" style="width: 414px; height: 820px;">
-      <div class="phone-notch"><div class="phone-camera"></div></div>
-      <iframe class="phone-screen" id="app-frame" src="./" title="ADSE Telefon Önizleme"></iframe>
+      <div class="phone-viewport">
+        <div class="phone-statusbar">
+          <span class="status-time" id="status-clock">12:30</span>
+          <div class="phone-notch"><div class="phone-camera"></div></div>
+          <div class="status-battery">
+            <span class="status-signal"></span>
+            <span class="status-cell"></span>
+          </div>
+        </div>
+        <iframe class="phone-screen" id="app-frame" src="./" title="ADSE Telefon Önizleme"></iframe>
+      </div>
     </div>
 
     <script>
@@ -230,6 +279,14 @@ function buildPreviewHtml() {
       const btnIphone = document.getElementById("btn-iphone");
       const btnAndroid = document.getElementById("btn-android");
       const btnReload = document.getElementById("btn-reload");
+      const clock = document.getElementById("status-clock");
+
+      function updateClock() {
+        const now = new Date();
+        clock.textContent = now.toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+      }
+      updateClock();
+      setInterval(updateClock, 30000);
 
       function setSize(w, h, activeBtn, otherBtn) {
         const maxH = Math.min(h, window.innerHeight - 120);

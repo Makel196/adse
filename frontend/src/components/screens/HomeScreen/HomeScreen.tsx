@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MOOD_OPTIONS, PARTNERS } from "@shared/constants";
 import type { MoodType } from "@shared/types";
 import { Badge } from "@/components/atoms/Badge";
@@ -38,6 +38,11 @@ export function HomeScreen() {
   const [moodSheetOpen, setMoodSheetOpen] = useState(false);
   const [moodDraft, setMoodDraft] = useState<MoodType>(myStatus.mood);
   const [messageDraft, setMessageDraft] = useState(myStatus.message);
+
+  useEffect(() => {
+    setMoodDraft(myStatus.mood);
+    setMessageDraft(myStatus.message);
+  }, [me, myStatus.mood, myStatus.message]);
   const [noteInput, setNoteInput] = useState("");
   const [surprisePick, setSurprisePick] = useState<string | null>(null);
 
