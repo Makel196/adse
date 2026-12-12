@@ -1,7 +1,7 @@
 {
-  "version": "2.8.0",
-  "buildId": "2.8.0-20261212222704909",
-  "builtAt": "2026-12-12T22:27:04.909Z",
+  "version": "2.8.1",
+  "buildId": "2.8.1-20261212224428836",
+  "builtAt": "2026-12-12T22:44:28.836Z",
   "android": {
     "runtimeVersion": "2.8",
     "version": "2.8.0",
@@ -10,5 +10,5 @@
     "size": 2986701,
     "url": "https://github.com/Makel196/adse/releases/download/v2.8.0/ADSE.apk"
   },
-  "notes": "Film sayfası hataları ve yeniden yükleme davranışı düzeltildi. Bildirim izinleri için tekrar deneme ve Android ayarlarına dönüş eklendi. Birlikte başlat ve Duraklat düğmelerinin yüksekliği eşitlendi."
+  "notes": "Videoyu odaya getiren kişi yönetici olur. Başlatma, duraklatma, zaman ve hız yöneticiden takip edilir; izleyenin ses ve tam ekranı kendine özeldir. Bu davranış için iki telefonda da güncel arayüz gerekir."
 }
