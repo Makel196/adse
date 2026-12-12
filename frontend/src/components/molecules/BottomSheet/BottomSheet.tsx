@@ -140,7 +140,7 @@ export function BottomSheet({
             aria-label="Kapat"
             style={{ background: colors.primarySoft, flexShrink: 0 }}
           >
-            <Icon name="close" size={28} color={colors.ink} />
+            <Icon name="close" size={22} color={colors.ink} />
           </button>
         </div>
         <div

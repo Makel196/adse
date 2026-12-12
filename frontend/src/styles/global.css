@@ -173,12 +173,12 @@ textarea::placeholder {
   background: var(--surface);
 }
 .sheet-close-button {
-  width: 52px;
-  height: 52px;
-  min-width: 52px;
-  min-height: 52px;
-  border-radius: 18px;
-  padding: 12px;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 16px;
+  padding: 11px;
   touch-action: manipulation;
 }
 .bottom-navigation {

@@ -95,3 +95,11 @@ Kırk SVG ikonun parçaları kendi anlamına göre hareket eder. Varsayılan `au
 ADSE açılışı gerçek uygulama kabuğuna bağlanmıştır. Mevcut ikonun lavanta ve pembe karakterleri ayrı SVG katmanlarıyla buluşur; kalp, sarılma ve ADSE harfleri sırayla görünür. Açılış normalde 1.850 ms sürer; 44 px Geç düğmesi ve Escape ile geçilebilir. Kimlik sağlayıcıları açılış sırasında başlar ve davet adresi hemen yakalanır. Açılış boyunca alttaki giriş/ana ekran oluşturulmaz. Uygulamada hareketi azaltma seçeneği yoktur; platformun erişilebilirlik tercihi otomatik izlenir. Android kabuğu ve özel ortak kayıtlar değişmez; yeni APK kurmak gerekmez.
 
 Gerçek bileşenleri kullanan izole StrictMode galerisinde 320×568 ve 390×844 ölçülerinde açık/koyu tema kontrol edildi. Kırk ikonun görünür olan parçalarında farklı animasyon adları ölçüldü; `sync` yükleme döngüsü görünürken `running/infinite`, ekran dışına çıktığında `paused` oldu. Tekil dokunma ve toplu tetikleme oynattı; kapatma sayacı animasyon sürerken hemen arttı. Açılış kendiliğinden bitti ve Geç ile kapandı; açılış sırasında tek düğme Geç idi, odak bu düğmedeydi ve yüksekliği 44 px ölçüldü. Yatay taşma veya uygulama konsol hatası görülmedi. Galeri Supabase/hesap/oda bağlantısı kurmaz; fiziksel telefon performans testi değildir.
+
+1.6.0 yayınında kaynak commit `4bfcb9c`, build `1.6.0-20261212133915348`. Tür kontrolü, 70 birim ve 7 yayın/Git testi geçti. Canlı sürüm kaydı, kurulum sayfası, index, JS ve CSS HTTP 200 döndürdü ve yerel üretim dosyalarıyla birebir eşleşti.
+
+## 1.6.1 kapatma düğmesi dengesi
+
+Kullanıcı geri bildirimiyle ortak alt panelin kapatma düğmesi 52×52 yerine 44×44 px, X ikonu 28 yerine 22 px oldu. Yuvarlatılmış dolu X korunur. Tüm ortak alt panellere aynı ölçü uygulanır; kapatma ve odak davranışı değişmez.
+
+Gerçek BottomSheet bileşeniyle 320×568 açık ve 390×844 koyu temada düğme 44×44, SVG 22×22 px ölçüldü. Uzun başlık düğmeye değmeden sarıldı; yatay taşma görülmedi. Kapatma, yeniden açma, Escape ile kapatma ve odağın açan düğmeye dönmesi doğrulandı; konsol hatası yoktu. Yerel fikstür gerçek hesap veya ortak veri kullanmadı.
