@@ -1,0 +1,496 @@
+import { useMemo, useState } from "react";
+import { DEFAULT_MONTHLY_TARGET, PARTNERS, QUICK_SAVING_AMOUNTS } from "@shared/constants";
+import { Badge } from "@/components/atoms/Badge";
+import { Button } from "@/components/atoms/Button";
+import { Icon } from "@/components/atoms/Icon";
+import { Input } from "@/components/atoms/Input";
+import { Pill } from "@/components/atoms/Pill";
+import { ProgressBar } from "@/components/atoms/ProgressBar";
+import { Squircle } from "@/components/atoms/Squircle";
+import { Surface } from "@/components/atoms/Surface";
+import { BottomSheet } from "@/components/molecules/BottomSheet";
+import { EmptyState } from "@/components/molecules/EmptyState";
+import { ScreenHeading } from "@/components/molecules/ScreenHeading";
+import { SectionTitle } from "@/components/molecules/SectionTitle";
+import { MonthlySavingsChart } from "@/components/organisms/MonthlySavingsChart";
+import { colors, radii } from "@/constants/theme";
+import { useAppStore } from "@/hooks/useAppStore";
+import {
+  formatCurrencyTRY,
+  formatMonthLabel,
+  formatShortDate,
+  getCurrentMonthKey,
+  shiftMonthKey,
+} from "@/utils/format";
+
+/**
+ * Ortak Kumbara ekranı: "Bu ay şu kadar para biriktirebildik", hızlı ekleme, 6 aylık grafik ve hedefler.
+ * Path: src/components/screens/SavingsScreen/SavingsScreen.tsx
+ */
+export function SavingsScreen() {
+  const {
+    state,
+    activePartner,
+    addSavingEntry,
+    deleteSavingEntry,
+    setMonthlyTarget,
+    addSavingGoal,
+    deleteSavingGoal,
+    notify,
+  } = useAppStore();
+
+  const me = activePartner ?? "adil";
+  const [selectedMonth, setSelectedMonth] = useState<string>(() => getCurrentMonthKey());
+  const [entrySheetOpen, setEntrySheetOpen] = useState(false);
+  const [targetSheetOpen, setTargetSheetOpen] = useState(false);
+  const [goalSheetOpen, setGoalSheetOpen] = useState(false);
+
+  const [amountInput, setAmountInput] = useState("");
+  const [noteInput, setNoteInput] = useState("");
+  const [goalIdInput, setGoalIdInput] = useState("");
+  const [targetInput, setTargetInput] = useState(String(DEFAULT_MONTHLY_TARGET));
+  const [goalTitle, setGoalTitle] = useState("");
+  const [goalTarget, setGoalTarget] = useState("");
+
+  const activeEntries = useMemo(
+    () => state.savingEntries.filter((e) => !e.deleted),
+    [state.savingEntries],
+  );
+  const activeGoals = useMemo(
+    () => state.savingGoals.filter((g) => !g.deleted),
+    [state.savingGoals],
+  );
+
+  const monthEntries = useMemo(
+    () => activeEntries.filter((e) => e.monthKey === selectedMonth),
+    [activeEntries, selectedMonth],
+  );
+
+  const monthTotal = useMemo(
+    () => monthEntries.reduce((sum, e) => sum + e.amount, 0),
+    [monthEntries],
+  );
+
+  const adilMonthTotal = useMemo(
+    () =>
+      monthEntries
+        .filter((e) => e.addedBy === "adil")
+        .reduce((sum, e) => sum + e.amount, 0),
+    [monthEntries],
+  );
+  const sevgiMonthTotal = monthTotal - adilMonthTotal;
+
+  const monthlyTarget =
+    state.monthlyTargets[selectedMonth]?.amount ?? DEFAULT_MONTHLY_TARGET;
+  const pct = monthlyTarget > 0 ? Math.round((monthTotal / monthlyTarget) * 100) : 0;
+
+  const sixMonthPoints = useMemo(() => {
+    const points = [];
+    for (let offset = -5; offset <= 0; offset += 1) {
+      const mKey = shiftMonthKey(selectedMonth, offset);
+      const total = activeEntries
+        .filter((e) => e.monthKey === mKey)
+        .reduce((sum, e) => sum + e.amount, 0);
+      points.push({
+        monthKey: mKey,
+        label: formatMonthLabel(mKey, true),
+        total,
+        isCurrent: offset === 0,
+      });
+    }
+    return points;
+  }, [activeEntries, selectedMonth]);
+
+  const totalAllTime = useMemo(
+    () => activeEntries.reduce((sum, e) => sum + e.amount, 0),
+    [activeEntries],
+  );
+
+  function handleSaveEntry() {
+    const val = Number(amountInput.replace(",", "."));
+    if (!Number.isFinite(val) || val <= 0) {
+      notify("Geçerli bir tutar girin.", "danger");
+      return;
+    }
+    addSavingEntry({
+      amount: val,
+      monthKey: selectedMonth,
+      note: noteInput,
+      goalId: goalIdInput || undefined,
+    });
+    setAmountInput("");
+    setNoteInput("");
+    setGoalIdInput("");
+    setEntrySheetOpen(false);
+  }
+
+  function handleSaveTarget() {
+    const val = Number(targetInput.replace(",", "."));
+    if (!Number.isFinite(val) || val <= 0) {
+      notify("Geçerli bir hedef tutar girin.", "danger");
+      return;
+    }
+    setMonthlyTarget(selectedMonth, val);
+    setTargetSheetOpen(false);
+  }
+
+  function handleCreateGoal() {
+    const val = Number(goalTarget.replace(",", "."));
+    if (!goalTitle.trim() || !Number.isFinite(val) || val <= 0) {
+      notify("Hedef adı ve tutarını doldurun.", "danger");
+      return;
+    }
+    addSavingGoal({
+      title: goalTitle,
+      targetAmount: val,
+      icon: "gift",
+      accent: colors.primary,
+    });
+    setGoalTitle("");
+    setGoalTarget("");
+    setGoalSheetOpen(false);
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+      <ScreenHeading
+        eyebrow="AYLIK BİRİKİM"
+        title="Ortak Kumbara"
+        subtitle="Bu ay ne kadar biriktirdiğinizi ve ortak hayallerinize ne kadar kaldığını takip edin."
+        icon="piggy"
+        iconBg={colors.coralSoft}
+      />
+
+      {/* Ay Seçici */}
+      <Surface radius={radii.lg} padding="10px 14px">
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+          <Squircle
+            as="button"
+            onClick={() => setSelectedMonth((m) => shiftMonthKey(m, -1))}
+            aria-label="Önceki ay"
+            radius={radii.sm}
+            background={colors.surfaceAlt}
+            style={{ width: 38, height: 38, display: "flex", alignItems: "center", justifyContent: "center" }}
+          >
+            <Icon name="chevron-left" size={20} />
+          </Squircle>
+
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+            <span style={{ fontSize: 16, fontWeight: 800, color: colors.ink }}>
+              {formatMonthLabel(selectedMonth)}
+            </span>
+            <span style={{ fontSize: 11, fontWeight: 600, color: colors.textSecondary }}>
+              Toplam birikim: {formatCurrencyTRY(totalAllTime)}
+            </span>
+          </div>
+
+          <Squircle
+            as="button"
+            onClick={() => setSelectedMonth((m) => shiftMonthKey(m, 1))}
+            aria-label="Sonraki ay"
+            radius={radii.sm}
+            background={colors.surfaceAlt}
+            style={{ width: 38, height: 38, display: "flex", alignItems: "center", justifyContent: "center" }}
+          >
+            <Icon name="chevron-right" size={20} />
+          </Squircle>
+        </div>
+      </Surface>
+
+      {/* Bu Ay Biriktirdiğimiz Özet Kartı */}
+      <Squircle
+        radius={radii.card}
+        background={colors.ink}
+        style={{ padding: 20, color: colors.white }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: colors.mint }}>
+              {formatMonthLabel(selectedMonth)} Birikimi
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                setTargetInput(String(monthlyTarget));
+                setTargetSheetOpen(true);
+              }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 5,
+                fontSize: 11,
+                fontWeight: 700,
+                color: colors.onDarkMuted,
+                background: "rgba(255,255,255,0.12)",
+                padding: "5px 10px",
+                borderRadius: 12,
+              }}
+            >
+              <span>Hedef: {formatCurrencyTRY(monthlyTarget)}</span>
+              <Icon name="edit" size={13} color="#C7EFDF" />
+            </button>
+          </div>
+
+          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between" }}>
+            <span style={{ fontSize: 34, fontWeight: 800, letterSpacing: "-1.2px" }}>
+              {formatCurrencyTRY(monthTotal)}
+            </span>
+            <span style={{ fontSize: 13, fontWeight: 800, color: colors.mint }}>
+              %{pct}
+            </span>
+          </div>
+
+          <ProgressBar
+            value={monthTotal}
+            max={monthlyTarget}
+            color={colors.mint}
+            trackColor="rgba(255,255,255,0.16)"
+            height={11}
+          />
+
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, fontWeight: 700 }}>
+            <span style={{ color: "#9AB6FF" }}>
+              Adil: {formatCurrencyTRY(adilMonthTotal)}
+            </span>
+            <span style={{ color: "#FFAEC1" }}>
+              Sevgi: {formatCurrencyTRY(sevgiMonthTotal)}
+            </span>
+          </div>
+        </div>
+      </Squircle>
+
+      {/* Hızlı Kumbara Ekleme */}
+      <Surface radius={radii.card} padding={16}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+            <span style={{ fontSize: 14, fontWeight: 800, color: colors.ink }}>
+              {PARTNERS[me].name} olarak hızlı ekle
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              icon="plus"
+              onClick={() => setEntrySheetOpen(true)}
+            >
+              Özel Tutar
+            </Button>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
+            {QUICK_SAVING_AMOUNTS.map((amt) => (
+              <Squircle
+                key={amt}
+                as="button"
+                onClick={() =>
+                  addSavingEntry({
+                    amount: amt,
+                    monthKey: selectedMonth,
+                    note: "Hızlı kumbara katkısı",
+                  })
+                }
+                radius={radii.md}
+                background={colors.mintSoft}
+                style={{
+                  padding: "11px 6px",
+                  fontSize: 12,
+                  fontWeight: 800,
+                  color: colors.green,
+                  textAlign: "center",
+                }}
+              >
+                +{amt}₺
+              </Squircle>
+            ))}
+          </div>
+        </div>
+      </Surface>
+
+      {/* 6 Aylık Grafik */}
+      <MonthlySavingsChart points={sixMonthPoints} />
+
+      {/* Ortak Hedefler */}
+      <SectionTitle
+        title="Ortak Hayal Hedefleri"
+        actionLabel="+ Yeni Hedef"
+        onAction={() => setGoalSheetOpen(true)}
+      />
+      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        {activeGoals.map((goal) => {
+          const collected = activeEntries
+            .filter((e) => e.goalId === goal.id)
+            .reduce((sum, e) => sum + e.amount, 0);
+          return (
+            <Surface key={goal.id} radius={radii.lg} padding={16}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                    <Squircle
+                      radius={radii.sm}
+                      background={colors.primarySoft}
+                      style={{ width: 40, height: 40, display: "flex", alignItems: "center", justifyContent: "center" }}
+                    >
+                      <Icon name="gift" size={22} />
+                    </Squircle>
+                    <div style={{ display: "flex", flexDirection: "column" }}>
+                      <span style={{ fontSize: 14, fontWeight: 800, color: colors.ink }}>
+                        {goal.title}
+                      </span>
+                      <span style={{ fontSize: 11, fontWeight: 600, color: colors.textSecondary }}>
+                        {formatCurrencyTRY(collected)} / {formatCurrencyTRY(goal.targetAmount)}
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label="Hedefi sil"
+                    onClick={() => deleteSavingGoal(goal.id)}
+                  >
+                    <Icon name="trash" size={17} />
+                  </button>
+                </div>
+
+                <ProgressBar value={collected} max={goal.targetAmount} color={goal.accent} />
+              </div>
+            </Surface>
+          );
+        })}
+      </div>
+
+      {/* Bu Ayın Geçmişi */}
+      <SectionTitle
+        title={`${formatMonthLabel(selectedMonth)} Hareketleri`}
+        subtitle={`${monthEntries.length} kayıt`}
+      />
+      {monthEntries.length === 0 ? (
+        <EmptyState
+          icon="piggy"
+          title="Bu ay henüz birikim girilmemiş"
+          description="Yukarıdaki hızlı butonlarla ilk birikimi ekleyebilirsiniz."
+          actionLabel="Birikim Ekle"
+          onAction={() => setEntrySheetOpen(true)}
+        />
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+          {monthEntries.map((entry) => (
+            <Surface key={entry.id} radius={radii.lg} padding="12px 14px">
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <Badge partner={entry.addedBy} />
+                    <span style={{ fontSize: 11, color: colors.muted, fontWeight: 600 }}>
+                      {formatShortDate(entry.createdAt)}
+                    </span>
+                  </div>
+                  <span style={{ fontSize: 13, fontWeight: 700, color: colors.ink }}>
+                    {entry.note}
+                  </span>
+                </div>
+
+                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontSize: 15, fontWeight: 800, color: colors.green }}>
+                    +{formatCurrencyTRY(entry.amount)}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Kaydı sil"
+                    onClick={() => deleteSavingEntry(entry.id)}
+                  >
+                    <Icon name="trash" size={17} />
+                  </button>
+                </div>
+              </div>
+            </Surface>
+          ))}
+        </div>
+      )}
+
+      {/* Özel Tutar Sheet */}
+      <BottomSheet
+        open={entrySheetOpen}
+        title="Kumbaraya Para Ekle"
+        onClose={() => setEntrySheetOpen(false)}
+      >
+        <Input
+          variant="number"
+          label="Tutar (TL)"
+          placeholder="Örn: 750"
+          value={amountInput}
+          onChange={setAmountInput}
+        />
+        <Input
+          label="Açıklama"
+          placeholder="Örn: Dışarıda yemek yerine evde yaptık"
+          value={noteInput}
+          onChange={setNoteInput}
+        />
+        {activeGoals.length > 0 && (
+          <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <span style={{ fontSize: 12, fontWeight: 700, color: colors.ink }}>
+              Hedefe Bağla (İsteğe bağlı)
+            </span>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+              <Pill
+                label="Genel"
+                selected={goalIdInput === ""}
+                onClick={() => setGoalIdInput("")}
+              />
+              {activeGoals.map((g) => (
+                <Pill
+                  key={g.id}
+                  label={g.title}
+                  selected={goalIdInput === g.id}
+                  onClick={() => setGoalIdInput(g.id)}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+        <Button variant="primary" fullWidth icon="check" onClick={handleSaveEntry}>
+          Kumbaraya Ekle
+        </Button>
+      </BottomSheet>
+
+      {/* Aylık Hedef Düzenleme Sheet */}
+      <BottomSheet
+        open={targetSheetOpen}
+        title={`${formatMonthLabel(selectedMonth)} Hedefi`}
+        onClose={() => setTargetSheetOpen(false)}
+      >
+        <Input
+          variant="number"
+          label="Aylık Hedef Tutar (TL)"
+          placeholder="5000"
+          value={targetInput}
+          onChange={setTargetInput}
+        />
+        <Button variant="primary" fullWidth icon="check" onClick={handleSaveTarget}>
+          Hedefi Güncelle
+        </Button>
+      </BottomSheet>
+
+      {/* Yeni Hayal Hedefi Sheet */}
+      <BottomSheet
+        open={goalSheetOpen}
+        title="Yeni Ortak Hedef"
+        onClose={() => setGoalSheetOpen(false)}
+      >
+        <Input
+          label="Hedef Adı"
+          placeholder="Örn: İtalya Seyahati"
+          value={goalTitle}
+          onChange={setGoalTitle}
+        />
+        <Input
+          variant="number"
+          label="Hedef Tutar (TL)"
+          placeholder="30000"
+          value={goalTarget}
+          onChange={setGoalTarget}
+        />
+        <Button variant="primary" fullWidth icon="check" onClick={handleCreateGoal}>
+          Hedef Oluştur
+        </Button>
+      </BottomSheet>
+    </div>
+  );
+}

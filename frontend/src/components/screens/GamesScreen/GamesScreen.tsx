@@ -1,0 +1,301 @@
+import { useMemo, useState } from "react";
+import { Badge } from "@/components/atoms/Badge";
+import { Button } from "@/components/atoms/Button";
+import { Icon } from "@/components/atoms/Icon";
+import { Input } from "@/components/atoms/Input";
+import { Pill } from "@/components/atoms/Pill";
+import { ProgressBar } from "@/components/atoms/ProgressBar";
+import { Squircle } from "@/components/atoms/Squircle";
+import { Surface } from "@/components/atoms/Surface";
+import { BottomSheet } from "@/components/molecules/BottomSheet";
+import { EmptyState } from "@/components/molecules/EmptyState";
+import { ScreenHeading } from "@/components/molecules/ScreenHeading";
+import { CoupleQuizGame } from "@/components/organisms/CoupleQuizGame";
+import { ReflexDuelGame } from "@/components/organisms/ReflexDuelGame";
+import { SpinDecisionWheel } from "@/components/organisms/SpinDecisionWheel";
+import { WHEEL_CHALLENGES } from "@/constants/quizQuestions";
+import { colors, radii } from "@/constants/theme";
+import { useAppStore } from "@/hooks/useAppStore";
+
+type GameSubTab = "challenges" | "reflex" | "quiz" | "wheel";
+
+/**
+ * Tatlı yarışmalar, refleks oyunu, asenkron çift quizi ve görev çarkı ekranı.
+ * Path: src/components/screens/GamesScreen/GamesScreen.tsx
+ */
+export function GamesScreen() {
+  const {
+    state,
+    addChallenge,
+    incrementChallengeScore,
+    deleteChallenge,
+    notify,
+  } = useAppStore();
+
+  const [subTab, setSubTab] = useState<GameSubTab>("challenges");
+  const [addOpen, setAddOpen] = useState(false);
+  const [title, setTitle] = useState("");
+  const [desc, setDesc] = useState("");
+  const [targetScore, setTargetScore] = useState("10");
+
+  const activeChallenges = useMemo(
+    () => state.challenges.filter((c) => !c.deleted),
+    [state.challenges],
+  );
+
+  const totalScores = useMemo(() => {
+    let adil = state.bonusPoints.adil ?? 0;
+    let sevgi = state.bonusPoints.sevgi ?? 0;
+    for (const c of activeChallenges) {
+      adil += c.scores.adil;
+      sevgi += c.scores.sevgi;
+    }
+    return { adil, sevgi };
+  }, [activeChallenges, state.bonusPoints]);
+
+  const leader =
+    totalScores.adil > totalScores.sevgi
+      ? "Adil Önde!"
+      : totalScores.sevgi > totalScores.adil
+        ? "Sevgi Önde!"
+        : "Tam Berabere!";
+
+  function handleAddChallenge() {
+    if (!title.trim()) {
+      notify("Yarışma adını yazın.", "danger");
+      return;
+    }
+    addChallenge({
+      title,
+      description: desc || "İlk hedef skora ulaşan kazanır!",
+      icon: "trophy",
+      targetScore: Number(targetScore) || 10,
+    });
+    setTitle("");
+    setDesc("");
+    setTargetScore("10");
+    setAddOpen(false);
+  }
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <ScreenHeading
+        eyebrow="ADİL VS SEVGİ"
+        title="Tatlı Yarışlar"
+        subtitle="Günlük mini meydan okumalar, refleks düellosu ve çift quizi ile puan toplayın."
+        icon="trophy"
+        iconBg={colors.goldSoft}
+      />
+
+      {/* Canlı Liderlik Kartı */}
+      <Squircle
+        radius={radii.card}
+        background={colors.ink}
+        style={{ padding: 18, color: colors.white }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <Icon name="crown" size={22} />
+              <span style={{ fontSize: 15, fontWeight: 800, color: colors.mint }}>
+                {leader}
+              </span>
+            </div>
+            <span style={{ fontSize: 11, fontWeight: 600, color: colors.onDarkMuted }}>
+              Genel Skor Tablosu
+            </span>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", gap: 10 }}>
+            <Squircle radius={radii.md} background="rgba(49,94,245,0.28)" style={{ padding: 12, textAlign: "center" }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#BFD0FF" }}>ADİL</div>
+              <div style={{ fontSize: 28, fontWeight: 800 }}>{totalScores.adil}</div>
+            </Squircle>
+
+            <span style={{ fontSize: 13, fontWeight: 800, color: colors.onDarkMuted }}>VS</span>
+
+            <Squircle radius={radii.md} background="rgba(244,107,138,0.28)" style={{ padding: 12, textAlign: "center" }}>
+              <div style={{ fontSize: 11, fontWeight: 700, color: "#FFC7D5" }}>SEVGİ</div>
+              <div style={{ fontSize: 28, fontWeight: 800 }}>{totalScores.sevgi}</div>
+            </Squircle>
+          </div>
+        </div>
+      </Squircle>
+
+      {/* Alt Sekmeler */}
+      <div style={{ display: "flex", gap: 8, overflowX: "auto" }} className="no-scrollbar">
+        <Pill
+          label="Yarışmalar"
+          icon="trophy"
+          selected={subTab === "challenges"}
+          onClick={() => setSubTab("challenges")}
+        />
+        <Pill
+          label="Refleks"
+          icon="bolt"
+          selected={subTab === "reflex"}
+          onClick={() => setSubTab("reflex")}
+        />
+        <Pill
+          label="Çift Quiz"
+          icon="spark"
+          selected={subTab === "quiz"}
+          onClick={() => setSubTab("quiz")}
+        />
+        <Pill
+          label="Görev Çarkı"
+          icon="dice"
+          selected={subTab === "wheel"}
+          onClick={() => setSubTab("wheel")}
+        />
+      </div>
+
+      {subTab === "challenges" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <Button variant="primary" fullWidth icon="plus" onClick={() => setAddOpen(true)}>
+            Yeni Mini Yarışma Ekle
+          </Button>
+
+          {activeChallenges.length === 0 ? (
+            <EmptyState
+              icon="trophy"
+              title="Aktif yarışma yok"
+              description="İlk tatlı rekabetinizi oluşturun; örneğin kitap bitirme veya yürüyüş adımı!"
+              actionLabel="Yarışma Başlat"
+              onAction={() => setAddOpen(true)}
+            />
+          ) : (
+            activeChallenges.map((ch) => {
+              const adilWon = ch.scores.adil >= ch.targetScore;
+              const sevgiWon = ch.scores.sevgi >= ch.targetScore;
+              return (
+                <Surface key={ch.id} radius={radii.card} padding={16}>
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+                      <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                          <Badge label={`Hedef: ${ch.targetScore}`} background={colors.goldSoft} color={colors.ink} />
+                          {(adilWon || sevgiWon) && (
+                            <Badge
+                              label={adilWon ? "Adil Kazandı!" : "Sevgi Kazandı!"}
+                              background={colors.mint}
+                              color={colors.green}
+                            />
+                          )}
+                        </div>
+                        <h3 style={{ margin: "2px 0 0", fontSize: 16, fontWeight: 800, color: colors.ink }}>
+                          {ch.title}
+                        </h3>
+                        <span style={{ fontSize: 12, color: colors.textSecondary }}>
+                          {ch.description}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        aria-label="Yarışmayı sil"
+                        onClick={() => deleteChallenge(ch.id)}
+                      >
+                        <Icon name="trash" size={18} />
+                      </button>
+                    </div>
+
+                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                      {(["adil", "sevgi"] as const).map((partner) => {
+                        const score = ch.scores[partner];
+                        const isAdil = partner === "adil";
+                        return (
+                          <Squircle
+                            key={partner}
+                            radius={radii.md}
+                            background={isAdil ? colors.primarySoft : colors.roseSoft}
+                            style={{ padding: 10 }}
+                          >
+                            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                                <Badge partner={partner} />
+                                <span style={{ fontSize: 18, fontWeight: 800, color: colors.ink }}>
+                                  {score}
+                                </span>
+                              </div>
+                              <ProgressBar
+                                value={score}
+                                max={ch.targetScore}
+                                color={isAdil ? colors.primary : colors.rose}
+                                height={7}
+                              />
+                              <div style={{ display: "flex", gap: 6 }}>
+                                <Squircle
+                                  as="button"
+                                  onClick={() => incrementChallengeScore(ch.id, partner, -1)}
+                                  radius={radii.xs}
+                                  background={colors.surface}
+                                  style={{ flex: 1, padding: "6px 0", fontSize: 13, fontWeight: 800 }}
+                                >
+                                  -1
+                                </Squircle>
+                                <Squircle
+                                  as="button"
+                                  onClick={() => incrementChallengeScore(ch.id, partner, 1)}
+                                  radius={radii.xs}
+                                  background={isAdil ? colors.primary : colors.rose}
+                                  style={{ flex: 2, padding: "6px 0", fontSize: 13, fontWeight: 800, color: colors.white }}
+                                >
+                                  +1 Puan
+                                </Squircle>
+                              </div>
+                            </div>
+                          </Squircle>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </Surface>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {subTab === "reflex" && <ReflexDuelGame />}
+      {subTab === "quiz" && <CoupleQuizGame />}
+      {subTab === "wheel" && (
+        <SpinDecisionWheel
+          title="Tatlı Görev Çarkı"
+          subtitle="Karşılıklı minik sürpriz görevleri rastgele çekin"
+          items={WHEEL_CHALLENGES}
+          buttonLabel="Görev Çek"
+        />
+      )}
+
+      <BottomSheet
+        open={addOpen}
+        title="Yeni Yarışma Oluştur"
+        onClose={() => setAddOpen(false)}
+      >
+        <Input
+          label="Yarışma Başlığı"
+          placeholder="Örn: Haftalık 10.000 Adım"
+          value={title}
+          onChange={setTitle}
+        />
+        <Input
+          label="Kural / Açıklama"
+          placeholder="Hedefe ulaşan günün puanını alır"
+          value={desc}
+          onChange={setDesc}
+        />
+        <Input
+          variant="number"
+          label="Kazanan Hedef Puan"
+          placeholder="10"
+          value={targetScore}
+          onChange={setTargetScore}
+        />
+        <Button variant="primary" fullWidth icon="check" onClick={handleAddChallenge}>
+          Yarışmayı Başlat
+        </Button>
+      </BottomSheet>
+    </div>
+  );
+}
