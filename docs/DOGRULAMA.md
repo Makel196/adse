@@ -490,3 +490,5 @@ YouTube türünde ADSE’nin özel video kontrol şeridi kaldırıldı; resmi if
 - Bu kontroller fiziksel telefon, gerçek TV, her harici sitenin oynatıcısı veya farklı mobil ağlardaki ses bağlantısı için doğrulama sağlamaz.
 
 2.13.0 yayını tamamlandı. `v2.13.0` etiketi `6e93015` kaydını, Pages dalı `0e1f17e` kaydını gösteriyor. Canlı sürüm `2.13.0-20261213140552747`. Oturum açmadan kontrol edilen sürüm dosyası, ana sayfa, service worker ve kurulum bağlantısı aynı dağıtımla eşleşti. GitHub son sürüm bağlantısı 2.13.0 APK’sine yönlendi. İndirilen dosyanın boyutu ve SHA-256 özeti yerel paketle aynı. Bildirim servisi 8 dünya için sürüm kaydı oluşturdu ve 2 telefon gönderimi bildirdi. Cihazlarda görüntülenme doğrulanmadı.
+
+Android API 36 emülatöründe temiz 2.13.0 kurulumundan sonra yeni dünya ve davet ekranı açıldı. Ayrı bir denemede 2.12.2 (15) üzerine ADB ile 2.13.0 (16) kuruldu. İlk kurulum zamanı aynı kaldı ve Android etkinliği başarılı başlangıç bildirdi. Bu denemede uygulama içi indirme ve kurulum onayı kullanılmadı. Ortak dünya oluşturulmadı. Yalnız deneme için yüklenen paket kaldırıldı.
