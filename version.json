@@ -1,7 +1,7 @@
 {
-  "version": "2.9.0",
-  "buildId": "2.9.0-20261212234019618",
-  "builtAt": "2026-12-12T23:40:19.618Z",
+  "version": "2.9.1",
+  "buildId": "2.9.1-20261213000526040",
+  "builtAt": "2026-12-13T00:05:26.040Z",
   "android": {
     "runtimeVersion": "2.9",
     "version": "2.9.0",
@@ -10,5 +10,5 @@
     "size": 3051145,
     "url": "https://github.com/Makel196/adse/releases/download/v2.9.0/ADSE.apk"
   },
-  "notes": "Desteklenen film oynatıcıları ilk oynatma sonrası ADSE izleme alanına yerleşir. Film açılış başlığı ADSE temasına uyar; yönetici kontrolleri, yerel ses ve tam ekran uygulamanın içindedir. Android 2.9 gereklidir."
+  "notes": "İzleme odasından sevgiline özel birlikte izleme daveti gönderebilirsin. Daveti kabul edince aynı odaya katılır. Geçici izleme bağlantısı hataları bağlantı düzeldiğinde temizlenir."
 }
