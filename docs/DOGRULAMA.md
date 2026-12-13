@@ -389,3 +389,5 @@ Direct ve Play Java derleme/lint, **454 Java politika/geometri/lifecycle kontrol
 ## 2.9.2 Ayarlara dönüş düğmesi
 
 13 Aralık 2026: Bağlantı ve yedekleme alt sayfalarındaki 11 px metin bağlantısı ortak secondary Button ile değiştirildi. Soft tema rengi, 12 px squircle köşeler, 48 px dokunma alanı, 14 px yazı ve solda 18 px geri oku kullanılır. Aynı mevcut `setPage("general")` işlemi korunur. Tür kontrolü, üretim build ve Pages dry-run geçti; bu görünüm değişikliği için yeni test veya Android APK eklenmedi.
+
+Kaynak `5d1e390`, canlı build `2.9.2-20261213001920583`. Anonim HTTPS kontrolünde manifest, ana sayfa ve service worker aynı build’i gösterdi; Android bütünlük bilgisi değişmedi. Sürüm duyurusu 8 dünya kaydı ve bu dispatch çağrısında 1 kabul edilen FCM gönderimi döndürdü; fiziksel telefon görünümü ayrıca doğrulanmadı.
