@@ -29,7 +29,7 @@ Varsayılan yol, uygulamayı bilgisayarda derleyip yalnızca hazır dosyaları `
 
 1. `ADSE-Guncelle-Yayinla.cmd` dosyasını açın. Tür kontrolü, testler ve üretim derlemesi yerelde çalışır; public Supabase bağlantısı eksikse işlem durur.
 2. Kaynak kod normal commit/push ile `main` dalına gönderilir. Sonra `frontend/dist` içindeki izinli statik dosyalar, `.nojekyll` dosyasıyla birlikte `codex/pages` dalına gönderilir. Çalışma dalı, çalışma dosyaları ve index bu statik adımda değiştirilmez; yayın geçmişi korunur ve zorla push yapılmaz.
-3. **Settings → Pages** içinde kaynak **Deploy from a branch**, dal **codex/pages**, klasör **/ (root)** olmalıdır. Git gönderimi başarılı olsa da dağıtım tamamlanana kadar site eski sürümde kalabilir. HTTPS adresinden yeni sürümü kontrol edin.
+3. **Settings → Pages** içinde kaynak **Deploy from a branch**, dal **codex/pages**, klasör **/ (root)** olmalıdır. Git gönderimi başarılı olsa da dağıtım tamamlanana kadar site eski sürümde kalabilir. Bildirim aracı en fazla 10 dakika boyunca canlı sürüm kimliğini kontrol eder. Yalnızca yeni sürüm göründüğünde bildirimi gönderir. Süre aşılırsa yerel derlemeyi değiştirmeden yayın tamamlandıktan sonra `scripts/Notify-ADSERelease.ps1` dosyasını yeniden çalıştırın.
 4. İki telefona da APK’yi kurun. İlk kişi iki isimle yeni dünya oluştursun; **Sevgilini davet et** üzerinden bağlantıyı paylaşsın. Diğer kişi bağlantıyı açıp tarayıcıdaysa **Android’de aç veya kur**, uygulamada **Davetle katıl** desin. Davet APK içindeki alana yapıştırılarak da kullanılabilir. Mevcut dünyası olan cihaz yeni dünya oluşturarak kayıtlarını sıfırlamaz; kendi dünyasına döner.
 
 Yalnızca hazır yayını doğrulamak için (ağ/ref/index/push değiştirmez; yerel Git nesneleri oluşturur):

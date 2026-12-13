@@ -503,3 +503,16 @@ Android API 36 emülatöründe temiz 2.13.0 kurulumundan sonra yeni dünya ve da
 - Android API 36 üzerinde ayrı bir emülatörde son paketin 2.13.0 üzerine kurulumu ilk yükleme zamanını korudu. READ_STEPS izni pakette yer alıyor. Eski Android sürümlerinin kullandığı izin açıklaması eylemi paket adıyla açıldı. Türkçe açıklama 320 × 640 ekranda kaydırıldı ve Kapat düğmesi çalıştı. Android 14 ve sonrası için izin açıklaması bileşeni çözümlendi. Emülatöre sağlık izni verilmedi.
 
 2.14.0 yayını tamamlandı. `v2.14.0` etiketi `11255c2` kaydını, Pages dalı `823d0de` kaydını gösteriyor. Canlı sürüm `2.14.0-20261213143723224`. Canlı sürüm dosyası, ana sayfa, service worker ve kurulum bağlantısı doğrulandı. GitHub son sürüm bağlantısı 2.14.0 APK’sine yönlendi. İndirilen dosyanın boyutu ve SHA-256 özeti imzalı yerel paketle aynı. Bildirim servisi 8 dünya için sürüm kaydı oluşturdu ve 2 telefona gönderim bildirdi. Cihazlarda görüntülenme doğrulanmadı.
+
+## 2.15.0 birlikte izleme, TV ve sesli arama
+
+13 Aralık 2026 tarihinde 405 istemci, 11 ses sunucusu, 34 bildirim ve 10 yayın testi geçti. Android sürüm kodu 18 için 982 Java kontrolü, 52 medya gözlemci testi ve Android lint başarılı. Android 16 emülatöründe 2.14.0 üzerine imzalı paketin kurulumu ilk yükleme zamanını korudu. Uygulama açıldı ve Google Cast sağlayıcısı bulundu.
+
+- Yerel oda ile iki ayrı tarayıcı sayfasında yönetici 1,25× hızı seçti, 10 saniye ileri aldı ve durdurdu. İki oynatıcı da yaklaşık 10,25 saniyede durdu. İzleyici sıfır oynatma komutu yayımladı.
+- YouTube’un resmî örnek videosu iki tarayıcı sayfasında birlikte oynadı. İzleyici oynatıcıyı yeniden yükledikten sonra iki zaman sayacı arasındaki fark testin sonunda 0,4 saniyenin altındaydı. Android’de iki fiziksel cihazla doğrulama yapılmadı.
+- İzleyici için yerel film açma adımı 320, 360 ve 430 piksel genişliklerinde örnek Android bağlantısıyla denendi. Üç yerel video sayfasında oynatma ve ADSE görünümüne geçiş denendi. Verilen film sitesinin canlı sayfası HTTP 403 döndürdü. Gerçek oynatıcı ve fiziksel TV’ye aktarım doğrulanmadı.
+- Doğrudan ses testinde aynı makinedeki iki Chromium sayfasında ilk bağlantı teklifi ve ilk yanıt düşürüldü. Yeniden denemeden sonra iki yönde de yapay ses ölçüldü. Görüşme bitince iki tarafta da bağlantı ve ses kanalları kapandı. TURN kurulmadı. Fiziksel telefon mikrofonları ve farklı mobil ağlar test edilmedi.
+
+2.15.0 yayımlandı. `v2.15.0` etiketi `af7503b` kaydını, Pages dalı `ae3f484` kaydını gösteriyor. Canlı sürüm `2.15.0-20261213181530598`. Ana sayfa, service worker, kurulum bağlantısı, sürüm dosyası ve GitHub son sürüm yönlendirmesi doğrulandı. İndirilen APK imzalı yerel paketle aynı boyutta ve aynı SHA-256 özetine sahip.
+
+Pages ilk 50 saniyede eski sürümü gösterdiği için o aşamada bildirim gönderilmedi. Canlı sayfa ve paket doğrulandıktan sonra bildirim servisi 8 dünya için sürüm kaydı oluşturdu ve 2 telefona gönderim bildirdi. Cihazlarda görünme doğrulanmadı. Sonraki yayınlar için bekleme süresi uzatıldı. Yerel denemede gecikmeli yayında yalnızca bir kez bildirim gönderimi istendi ve süre aşımında hiç istenmedi.
