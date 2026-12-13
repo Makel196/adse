@@ -55,6 +55,7 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
         slotObserver.current?.refresh();
       },
       onState(state) { if (isCurrent() && callbacks.current.connected !== false) callbacks.current.onPlayback(state.playing, state.position, state.rate); },
+      onSync() { if (isCurrent() && callbacks.current.connected !== false) callbacks.current.chrome?.onSync(); },
       onLocalStart(state) {
         // The viewer's first real Play unlocks this phone, then follows the host.
         // A host's initial baseline must never replace the shared playback state.
@@ -127,7 +128,7 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
       <p style={{ margin: "10px 0 0", fontSize: 11, lineHeight: 1.6, color: colors.textSecondary }}>Her film ve alternatif oynatıcı desteklenmeyebilir.</p>
     </Surface>}
     {docked && !props.chrome && <Button fullWidth variant="secondary" disabled={status !== "ready" || props.connected === false} onClick={toggleFullscreen}>{presentation === "fullscreen" ? "Tam ekrandan çık" : "Bu telefonda tam ekran"}</Button>}
-    {message && <p role={status === "error" ? "alert" : "status"} style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: status === "error" ? colors.danger : colors.textSecondary }}>{message}</p>}
+    {message && !(docked && status === "ready") && <p role={status === "error" ? "alert" : "status"} style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: status === "error" ? colors.danger : colors.textSecondary }}>{message}</p>}
   </div>;
   return <><Surface background={colors.mintSoft} padding={16}>
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}><Icon name="film" size={30} /><strong style={{ fontSize: 14 }}>Film penceresi · Deneysel</strong></div>

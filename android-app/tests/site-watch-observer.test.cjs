@@ -205,6 +205,7 @@ function presentationSetup({ shell = false, nodes, origin } = {}) {
 
 test('video presentation waits for real playing and restores touched styles and controls exactly', () => {
   const h = presentationSetup(); const video = h.video;
+  video.setAttribute('controls', 'controls');
   h.body.style.setProperty('overflow', 'scroll', 'important'); video.style.setProperty('object-fit', 'cover', 'important');
   const parent = video.parentElement, initialBody = h.body.style.cssText, initialVideo = video.style.cssText;
   h.command('present', 'player'); assert.equal(h.messages.at(-1).focused, false); assert.equal(video.controls, true);
@@ -216,6 +217,7 @@ test('video presentation waits for real playing and restores touched styles and 
   h.mutate(); assert.equal(h.messages.filter(message => message.type === 'state').length, sharedCount);
   h.command('present', 'page'); assert.equal(h.messages.at(-1).focused, false);
   assert.equal(video.controls, true); assert.equal(h.body.style.cssText, initialBody);
+  assert.equal(video.getAttribute('controls'), 'controls');
   video.style.removeProperty('outline'); assert.equal(video.style.cssText, initialVideo);
   assert.equal(video.style.getPropertyPriority('object-fit'), 'important');
 });
@@ -223,6 +225,7 @@ test('video presentation waits for real playing and restores touched styles and 
 test('main shell focuses only a unique known embed and leaves verification frames untouched', () => {
   const frame = element('iframe', { src: 'https://www.hdfilmcehennemi.mobi/video/embed/abc123' });
   const verification = element('iframe', { src: 'https://challenges.cloudflare.com/cdn-cgi/challenge-platform/widget' });
+  verification.style.setProperty('display', 'none');
   verification.style.setProperty('transform', 'scale(.9)');
   const h = presentationSetup({ shell: true, nodes: [verification, frame] });
   assert.deepEqual(h.messages.map(message => message.type), ['shell-ready']);
@@ -250,6 +253,66 @@ test('same-origin known wrappers focus their existing nested embed and restore b
   assert.equal(presentationSetup({ shell: true, nodes: [empty] }).messages.length, 0);
 });
 
+test('inline focus excludes unrelated footer branches and exactly restores their original styles and attributes', () => {
+  const h = presentationSetup(); h.start();
+  const footer = element('nav', { 'aria-label': 'Site menüsü', class: 'original-navigation' });
+  footer.style.setProperty('position', 'fixed'); footer.style.setProperty('bottom', '0'); footer.style.setProperty('z-index', '2147483647'); footer.style.setProperty('display', 'flex', 'important');
+  adopt(h.body, footer);
+  const tools = element('div', { 'data-original': 'kept' }); tools.style.setProperty('display', 'grid'); adopt(h.player, tools);
+  h.player.style.setProperty('transform', 'translateY(12px)');
+  const baseline = [footer.style.cssText, tools.style.cssText, h.player.style.cssText];
+  h.command('present', 'player'); assert.equal(h.messages.at(-1).focused, true);
+  assert.equal(footer.style.getPropertyValue('display'), 'none'); assert.equal(tools.style.getPropertyValue('display'), 'none');
+  assert.equal(h.video.style.getPropertyValue('height'), '100vh'); assert.equal(h.video.parentElement, h.player);
+  h.command('present', 'page');
+  assert.deepEqual([footer.style.cssText, tools.style.cssText, h.player.style.cssText], baseline);
+  assert.equal(footer.getAttribute('class'), 'original-navigation'); assert.equal(tools.getAttribute('data-original'), 'kept');
+});
+
+test('inline shell and known nested wrapper both isolate their footer without moving an iframe', () => {
+  const innerFrame = element('iframe', { src: 'https://hdfilmcehennemi.mobi/video/embed/abc' });
+  const inner = page([innerFrame]); const innerFooter = element('footer'); adopt(inner.body, innerFooter);
+  const wrapper = element('iframe', { src: `/__hdc/c/${'a'.repeat(64)}/` }); wrapper.contentDocument = inner.doc;
+  const h = presentationSetup({ shell: true, nodes: [wrapper] }); const footer = element('nav'); adopt(h.body, footer);
+  h.command('present', 'player'); assert.equal(h.messages.at(-1).focused, true);
+  assert.equal(footer.style.getPropertyValue('display'), 'none'); assert.equal(innerFooter.style.getPropertyValue('display'), 'none');
+  assert.equal(innerFrame.parentElement, inner.player); assert.equal(wrapper.parentElement, h.player);
+  wrapper.isConnected = false; h.mutate();
+  assert.equal(h.messages.at(-1).type, 'shell-gone');
+  for (const node of [footer, innerFooter, wrapper, innerFrame]) assert.equal(node.getAttribute('style'), null);
+});
+
+test('visible verification keeps the original page untouched and a newly inserted widget retires focus safely', () => {
+  const frame = element('iframe', { src: 'https://hdfilmcehennemi.mobi/video/embed/abc' });
+  const h = presentationSetup({ shell: true, nodes: [frame] });
+  const branch = element('aside'); const verification = element('iframe', { src: 'https://challenges.cloudflare.com/cdn-cgi/challenge-platform/widget' }); adopt(branch, verification); adopt(h.body, branch);
+  branch.style.setProperty('position', 'fixed'); const baseline = branch.style.cssText;
+  h.command('present', 'player'); assert.equal(h.messages.at(-1).focused, false);
+  for (const node of [h.html, h.body, h.player, frame, verification]) assert.equal(node.getAttribute('style'), null);
+  assert.equal(branch.style.cssText, baseline);
+  verification.style.setProperty('display', 'none');
+  h.command('present', 'player'); assert.equal(h.messages.at(-1).focused, true);
+  assert.equal(branch.style.cssText, baseline, 'even hidden verification branches are never concealed by presentation');
+  verification.style.removeProperty('display'); h.mutate();
+  assert.equal(h.messages.at(-1).type, 'shell-gone'); assert.equal(frame.getAttribute('style'), null);
+  assert.equal(branch.style.cssText, baseline); assert.equal(verification.getAttribute('style'), null);
+});
+
+test('inline resize reasserts the original focus baseline and handles new footer or challenge branches without playback events', () => {
+  const h = presentationSetup(); h.start(); const original = h.video.style.cssText;
+  h.command('present', 'player'); const shared = h.messages.filter(message => message.type === 'state').length;
+  h.video.style.setProperty('height', '160px'); h.video.style.setProperty('position', 'relative'); h.player.style.setProperty('transform', 'scale(.8)');
+  h.video.controls = true;
+  const footer = element('nav'); adopt(h.body, footer); h.mutate();
+  assert.equal(h.video.style.getPropertyValue('height'), '100vh'); assert.equal(h.video.style.getPropertyValue('position'), 'fixed');
+  assert.equal(h.player.style.getPropertyValue('transform'), 'none'); assert.equal(footer.style.getPropertyValue('display'), 'none');
+  assert.equal(h.video.controls, false);
+  assert.equal(h.messages.filter(message => message.type === 'state').length, shared);
+  const challenge = element('iframe', { src: 'https://challenges.cloudflare.com/widget' }); adopt(footer, challenge); h.mutate();
+  assert.equal(h.messages.at(-1).type, 'gone'); assert.equal(h.video.style.cssText, original); assert.equal(footer.getAttribute('style'), null);
+  assert.equal(challenge.getAttribute('style'), null);
+});
+
 test('wrapper visibility and replacement revoke old presentation capabilities without playback events', () => {
   const innerFrame = element('iframe', { src: 'https://hdfilmcehennemi.mobi/video/embed/abc' }); innerFrame.style.setProperty('visibility', 'hidden');
   const inner = page([innerFrame]); const wrapper = element('iframe', { src: `/__hdc/c/${'a'.repeat(64)}/` }); wrapper.contentDocument = inner.doc;
@@ -261,6 +324,19 @@ test('wrapper visibility and replacement revoke old presentation capabilities wi
   assert.equal(wrapper.style.length, 0); assert.equal(innerFrame.style.getPropertyValue('position'), '');
   h.command('present', 'player', { document: oldDocument }); assert.equal(h.messages.at(-1).type, 'shell-gone');
   assert.equal(h.messages.some(message => message.type === 'state'), false);
+});
+
+test('stable inline focus writes no styles and one responsive drift repair settles without a mutation loop', () => {
+  const h = presentationSetup(); h.start(); h.command('present', 'player');
+  let writes = 0;
+  for (const element of [h.html,h.body,h.player,h.video]) {
+    const set = element.style.setProperty.bind(element.style);
+    element.style.setProperty = (...args) => { writes++; set(...args); };
+  }
+  h.mutate(); assert.equal(writes, 0);
+  h.body.style.setProperty('overflow', 'scroll'); writes = 0;
+  h.mutate(); assert.equal(writes, 1); assert.equal(h.body.style.getPropertyValue('overflow'), 'hidden');
+  writes = 0; h.mutate(); assert.equal(writes, 0);
 });
 
 test('a known wrapper redirect becomes discoverable on its normal load without cross-origin inspection', () => {

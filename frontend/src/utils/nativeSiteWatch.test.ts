@@ -5,7 +5,7 @@ import { clipNativeSiteSlot, createNativeSiteWatchController, observeNativeSiteS
 const film = "https://www.hdfilmcehennemi.nl/the-thing-sey-1-hd-hdf-hdf-7/";
 const token = "a".repeat(32);
 function fixture() {
-  const model = { visible: true, current: true, token, supported: true, inline: false, canControl: true, layouts: [] as Record<string, unknown>[], now: 1000, next: 0, failSession: false, sent: [] as string[], status: [] as string[], messages: [] as string[], states: [] as any[], localStarts: [] as any[], closed: [] as any[] };
+  const model = { visible: true, current: true, token, supported: true, inline: false, canControl: true, syncs: 0, layouts: [] as Record<string, unknown>[], now: 1000, next: 0, failSession: false, sent: [] as string[], status: [] as string[], messages: [] as string[], states: [] as any[], localStarts: [] as any[], closed: [] as any[] };
   const events = new EventTarget();
   const documentEvents = new EventTarget();
   const timers = new Map<number, () => void>(); let timerId = 0;
@@ -13,6 +13,7 @@ function fixture() {
     url: film, isCurrent: () => model.current, canControl: () => model.canControl,
     onStatus: (status, message) => { model.status.push(status); model.messages.push(message); },
     onState: state => model.states.push(state), onLocalStart: state => model.localStarts.push(state), onClosed: state => model.closed.push(state),
+    onSync: () => { model.syncs++; },
   }, {
     events, documentEvents, visible: () => model.visible, token: () => model.token, supported: () => model.supported,
     inlineSupported: () => model.inline, postLayout: message => { model.layouts.push(message); return true; },
@@ -276,6 +277,28 @@ describe("inline native player presentation", () => {
     assert.equal(f.model.states.length, count);
     f.player.dispose(); event({ session: f.session(), action: "toggle" });
     assert.equal(f.model.states.length, count);
+  });
+
+  it("allows a ready host or viewer to request sync without granting transport authority", () => {
+    const f = fixture(); f.model.inline = true; f.player.open();
+    const event = (value: unknown = { session: f.session(), action: "sync" }) => f.events.dispatchEvent(Object.assign(new Event("adse-site-watch-control"), { detail: value }));
+    event(); f.status(); event();
+    assert.equal(f.model.syncs, 0, "sync cannot replace this phone's first real Play");
+    f.state({ playing: true }); f.model.states.length = 0;
+    const sent = f.model.sent.length;
+    event(); f.model.canControl = false; event();
+    assert.equal(f.model.syncs, 2);
+    event({ session: f.session(), action: "sync", rate: 2 });
+    event({ session: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", action: "sync" });
+    f.model.token = "b".repeat(32); event(); f.model.token = token;
+    f.model.visible = false; event(); f.model.visible = true;
+    f.model.current = false; event(); f.model.current = true;
+    f.model.inline = false; event(); f.model.inline = true;
+    assert.equal(f.model.syncs, 2);
+    assert.equal(f.model.states.length, 0, "sync requests never publish a local playback change");
+    assert.equal(f.model.sent.length, sent, "sync requests never directly issue native transport commands");
+    f.player.dispose(); event();
+    assert.equal(f.model.syncs, 2);
   });
 
   it("rejects invalid local media metadata without accepting shared volume or fullscreen fields", () => {

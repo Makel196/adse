@@ -154,7 +154,7 @@ public final class SiteWatchController {
             if(view==player&&localExpanded&&listener.current(mainGeneration,mainNonce)) listener.display();
         },()->{
             if(view==player&&localExpanded&&listener.current(mainGeneration,mainNonce)) listener.toggleQuiet();
-        });
+        },()->control("sync",null));
         chrome.theme(dark);
         player.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest permission) { permission.deny(); }
@@ -305,11 +305,11 @@ public final class SiteWatchController {
         } catch(RuntimeException|org.json.JSONException ignored) { /* Local volume never changes system audio. */ }
     }
     private void control(String action,Double target) {
-        if(opened==null||layout==null||!layout.canControl||active==null||!localStarted||!listener.current(mainGeneration,mainNonce)||!localExpanded) return;
+        if(opened==null||layout==null||active==null||!localStarted||!listener.current(mainGeneration,mainNonce)||!localExpanded||!"sync".equals(action)&&!layout.canControl) return;
         try { JSONObject request=new JSONObject().put("session",opened.session).put("action",action);
             if("rate".equals(action)) { if(target==null||!SiteWatchPolicy.rateOption(target)) return; request.put("rate",target); }
             else if("seek".equals(action)) { if(target==null||!SiteWatchPolicy.playback(target,1)) return; request.put("position",target); }
-            else if(!"toggle".equals(action)||target!=null) return;
+            else if(!("toggle".equals(action)||"sync".equals(action))||target!=null) return;
             listener.event("adse-site-watch-control",request,mainGeneration);
         } catch(org.json.JSONException ignored) { /* Only finite primary controls; the room remains authoritative. */ }
     }

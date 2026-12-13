@@ -67,7 +67,79 @@
         if (entry.empty && entry.element.style.length === 0) entry.element.removeAttribute("style");
       } catch { /* A detached site node must not prevent restoration of the rest. */ }
     }
-    if (previous.video) { try { previous.video.controls = previous.controls; } catch { /* Renderer is leaving. */ } }
+    if (previous.video) { try {
+      previous.video.controls = previous.controls;
+      if (previous.controlsAttribute !== null) previous.video.setAttribute("controls", previous.controlsAttribute);
+      else if (!previous.controls) previous.video.removeAttribute("controls");
+    } catch { /* Renderer is leaving. */ } }
+  }
+  function verificationFrames(element) {
+    const frames = [...(element.tagName?.toLowerCase() === "iframe" ? [element] : []), ...Array.from(element.querySelectorAll?.("iframe") ?? [])];
+    if (frames.length > 128) throw new Error("Too many frames");
+    return frames.filter(item => {
+      try { const address = new URL(item.getAttribute("src"), location.origin); return address.protocol === "https:" && address.hostname === "challenges.cloudflare.com"; }
+      catch { return false; }
+    });
+  }
+  function verificationVisible(element) {
+    const rect = element.getBoundingClientRect();
+    if (!element.isConnected || rect.width <= 0 || rect.height <= 0) return false;
+    let node = element, depth = 0;
+    while (node && depth++ < 32) {
+      const style = getComputedStyle(node);
+      if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0" || node.getAttribute("hidden") !== null) return false;
+      node = node.parentElement;
+    }
+    return true;
+  }
+  function siblings(items) {
+    const branches = new Set();
+    for (const item of items) {
+      let selected = item.target;
+      for (const parent of item.parents) {
+        const children = Array.from(parent.children ?? []);
+        if (children.length > 128) throw new Error("Too many player siblings");
+        for (const child of children) if (child !== selected && !["HEAD", "SCRIPT", "STYLE", "LINK", "META", "TEMPLATE", "NOSCRIPT"].includes(child.tagName?.toUpperCase())) branches.add(child);
+        selected = parent;
+      }
+    }
+    if (branches.size > 256) throw new Error("Too many player branches");
+    return [...branches];
+  }
+  function containsOtherPlayer(element) {
+    if (element.tagName?.toLowerCase() === "video" || element.querySelectorAll?.("video").length) return true;
+    const frames = [...(element.tagName?.toLowerCase() === "iframe" ? [element] : []), ...Array.from(element.querySelectorAll?.("iframe") ?? [])];
+    return frames.some(item => directEmbed(item.getAttribute("src")) || knownWrapper(item.getAttribute("src")));
+  }
+  function verifyPresentation(record) {
+    for (const item of record.items) {
+      if (!item.target.isConnected || verificationFrames(item.doc.documentElement).some(verificationVisible)) return false;
+      let child = item.target;
+      for (const parent of item.parents) { if (child.parentElement !== parent) return false; child = parent; }
+    }
+    // Never let an inserted verification widget stay hidden under our own sibling presentation.
+    if (record.styles.some(entry => entry.values.display === "none" && (verificationFrames(entry.element).length || containsOtherPlayer(entry.element)))) return false;
+    return true;
+  }
+  function maintainFocus() {
+    const record = focused;
+    if (!record) return true;
+    try {
+      if (!verifyPresentation(record)) return false;
+      for (const branch of siblings(record.items)) {
+        if (verificationFrames(branch).length || containsOtherPlayer(branch) || record.styles.some(entry => entry.element === branch && entry.values.display === "none")) continue;
+        record.style(branch, { display: "none" });
+      }
+      // Responsive site code can overwrite a focused layout during the native inline resize.
+      // Reapply the desired properties without replacing their original restoration baseline.
+      const desired = new Map();
+      for (const entry of record.styles) desired.set(entry.element, { ...desired.get(entry.element), ...entry.values });
+      for (const [element, values] of desired) for (const [name, value] of Object.entries(values)) {
+        if (element.style.getPropertyValue(name) !== value || element.style.getPropertyPriority(name) !== "important") element.style.setProperty(name, value, "important");
+      }
+      if (record.video && record.video.controls) record.video.controls = false;
+      return true;
+    } catch { return false; }
   }
   function focus(target) {
     if (!target?.isConnected || !shell && (!announced || !started || target !== video)) { restore(); return false; }
@@ -86,16 +158,22 @@
       }
       if (!item.parents.includes(item.doc.body) || item.parents.at(-1) !== item.doc.documentElement) return false;
     }
-    const record = { target, styles: [], video: shell ? null : video, controls: shell ? false : video.controls };
-    focused = record;
+    const record = { target, items: targets, styles: [], video: shell ? null : video, controls: shell ? false : video.controls, controlsAttribute: shell ? null : video.getAttribute("controls") };
     function style(element, values) {
+      if (record.styles.length >= 512) throw new Error("Too many presentation changes");
       if (!element.style || typeof element.style.setProperty !== "function") throw new Error("Unsupported layout");
       const properties = Object.keys(values).map(name => [name, element.style.getPropertyValue(name), element.style.getPropertyPriority(name)]);
-      record.styles.push({ element, properties, empty: element.getAttribute("style") === null });
+      record.styles.push({ element, properties, values, empty: element.getAttribute("style") === null });
       for (const [name, value] of Object.entries(values)) element.style.setProperty(name, value, "important");
     }
+    record.style = style;
     try {
-      // Change only the selected player and its ancestor layout; no site node is moved or removed.
+      if (!verifyPresentation(record)) return false;
+      const branches = siblings(targets).filter(branch => !verificationFrames(branch).length && !containsOtherPlayer(branch));
+      focused = record;
+      // Isolate only the selected player's ancestor path, preserving each original style.
+      // No site node is moved or removed and verification branches are never concealed.
+      for (const branch of branches) style(branch, { display: "none" });
       for (const item of targets) {
         for (const parent of item.parents) style(parent, {
           position: "static", transform: "none", filter: "none", perspective: "none", contain: "none",
@@ -156,7 +234,10 @@
       observeSizes([...possible, ...inner.possible]);
       observeLoads([...possible, ...inner.possible]);
       const selected = inner.invalid ? null : outer;
-      if (frame === selected && frame?.isConnected && nestedFrame === inner.frame && nestedDocument === inner.doc) return;
+      if (frame === selected && frame?.isConnected && nestedFrame === inner.frame && nestedDocument === inner.doc) {
+        if (focused && !maintainFocus()) { restore(); post("shell-gone"); frame = null; nestedFrame = null; nestedDocument = null; documentId = randomId(); }
+        return;
+      }
       if (frame) { restore(); post("shell-gone"); }
       frame = selected; nestedFrame = inner.frame; nestedDocument = inner.doc; documentId = randomId();
       if (frame) post("shell-ready");
@@ -167,7 +248,12 @@
     observeSizes(container ? container instanceof HTMLVideoElement ? elements : [container, ...elements] : []);
     const candidates = elements.filter(item => item instanceof HTMLVideoElement && visible(item));
     const selected = candidates.length === 1 ? candidates[0] : null;
-    if (video === selected && video?.isConnected) return;
+    if (video === selected && video?.isConnected) {
+      if (focused && !maintainFocus()) {
+        restore(); for (const event of events) video.removeEventListener(event, changed); post("gone"); video = null; announced = false; expected = null; started = false; documentId = randomId();
+      }
+      return;
+    }
     if (video) { restore(); for (const event of events) video.removeEventListener(event, changed); post("gone"); }
     video = selected; announced = false; expected = null; started = false; documentId = randomId();
     if (candidates.length > 1 && !ambiguous) post("ambiguous");
@@ -215,7 +301,7 @@
       }
     } catch { post("blocked"); }
   };
-  new MutationObserver(scheduleScan).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden", "src"] });
+  new MutationObserver(scheduleScan).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden", "src", "controls"] });
   document.addEventListener("DOMContentLoaded", scan);
   window.addEventListener("resize", scheduleScan);
   window.addEventListener("pointerdown", () => { suppressUntil = 0; expected = null; }, true);

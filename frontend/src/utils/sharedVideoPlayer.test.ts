@@ -99,7 +99,7 @@ describe("shared player source isolation and full screen", () => {
   });
 });
 
-function mountedPlayer(url: string, canControl = true) {
+function mountedPlayer(url: string, canControl = true, chrome?: SharedPlayerChrome) {
   const layout: Array<() => void> = [];
   const effects: Array<() => void> = [];
   const intervals = new Map<number, () => void>();
@@ -147,7 +147,7 @@ function mountedPlayer(url: string, canControl = true) {
     crypto: { randomUUID: () => "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
     URL, URLSearchParams, setTimeout, clearTimeout, DOMException,
   });
-  const props = { source: parseWatchSource(url), canControl, connected: true, onReady() { readyCount++; }, onPresentationChange: (value: unknown) => presentations.push(value), onPlayback: (...args: unknown[]) => playback.push(args), onError: (message: string) => errors.push(message), onAutoplayBlocked() {} };
+  const props = { source: parseWatchSource(url), canControl, chrome, connected: true, onReady() { readyCount++; }, onPresentationChange: (value: unknown) => presentations.push(value), onPlayback: (...args: unknown[]) => playback.push(args), onError: (message: string) => errors.push(message), onAutoplayBlocked() {} };
   const outer = module.exports.SharedVideoPlayer.render(props, handle);
   const tree = outer.type.render(outer.props, handle);
   const find = (node: any, predicate: (value: any) => boolean): any => {
@@ -181,6 +181,7 @@ function mountedPlayer(url: string, canControl = true) {
   if (video) video.props.onLoadedMetadata();
   return {
     handle, media, yt, playback, errors, presentations, readyCount: () => readyCount,
+    chromeElement: find(tree, node => node.props?.chrome && typeof node.props?.onMenuOpenChange === "function"),
     async readyYoutube() { await Promise.resolve(); await Promise.resolve(); youtubeEvents.onReady(); },
     settle() { for (let step = 0; step < 2; step++) { clock += 500; intervals.forEach(callback => callback()); } },
     fullscreen() { find(tree, node => node.props?.children === "Bu telefonda tam ekran").props.onClick(); },
@@ -197,6 +198,17 @@ function mountedPlayer(url: string, canControl = true) {
 }
 
 describe("host playback applied to standard players", () => {
+  it("retires local menus when the video source or control role changes", () => {
+    const chrome: SharedPlayerChrome = { playing: false, position: 0, duration: 300, volume: 60, rate: 1, quiet: false, ready: true, canSync: true, localPlaybackRequired: false,
+      onTogglePlayback() {}, onSeek() {}, onVolumeChange() {}, onSync() {}, onEnableLocalPlayback() {}, onCast() {}, onRateChange() {}, onQuietChange() {} };
+    const first = mountedPlayer("https://media.example.invalid/first.mp4", true, chrome);
+    const second = mountedPlayer("https://media.example.invalid/second.mp4", true, chrome);
+    const viewer = mountedPlayer("https://media.example.invalid/first.mp4", false, chrome);
+    assert.ok(first.chromeElement.key);
+    assert.notEqual(first.chromeElement.key, second.chromeElement.key, "a prior source's menu cannot outlive its visibility controller");
+    assert.notEqual(first.chromeElement.key, viewer.chromeElement.key, "role changes also retire menu state");
+    assert.deepEqual(first.playback, []); assert.deepEqual(viewer.playback, []);
+  });
   it("applies direct-video rate, position and pause without echoing them as host commands", async () => {
     const f = mountedPlayer("https://media.example.invalid/movie.mp4");
     f.handle.current.apply({ playing: true, position: 45, rate: 1.5 });

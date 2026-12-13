@@ -1,6 +1,7 @@
 package app.adse.couple;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.res.ColorStateList;
 import android.graphics.Canvas;
 import android.graphics.Color;
@@ -18,13 +19,12 @@ import android.os.SystemClock;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ContextThemeWrapper;
 import android.view.accessibility.AccessibilityManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.SeekBar;
-import android.widget.PopupMenu;
+import android.widget.GridLayout;
 import android.widget.TextView;
 import java.util.function.DoubleConsumer;
 import java.util.function.BooleanSupplier;
@@ -34,8 +34,10 @@ final class SiteWatchChrome {
     final LinearLayout page, fullscreenPanel, fullscreenTop, fullscreenTransport;
     final FrameLayout fullscreenExit;
     private final Activity activity;
-    private final TextView caption, title, subtitle, retry, play, clock, viewer, volumeLabel, backTen, forwardTen, tv, cinemaTitle, speed, quiet;
-    private final SeekBar seek, volume;
+    private final TextView caption, title, subtitle, retry, play, clock, durationClock, viewer, backTen, forwardTen, tv, cinemaTitle, speed, quiet, volumeButton, sync;
+    private final SeekBar seek;
+    private SeekBar volume;
+    private TextView menuTitle;
     private final FrameLayout pageClose;
     private final Typeface font;
     private final Runnable toggle;
@@ -43,13 +45,14 @@ final class SiteWatchChrome {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final FullscreenControls controls = new FullscreenControls();
     private final Runnable hideControls = this::refreshControls;
-    private double duration, position;
+    private double duration, position, level, currentRate=1;
     private boolean canControl, trackingSeek, trackingVolume;
-    private boolean ready, failed, choosingRate;
-    private PopupMenu rateMenu;
+    private boolean ready, failed, choosingMenu;
+    private AlertDialog playerMenu;
+    private String menuKind;
     private int ink, soft, rose;
 
-    SiteWatchChrome(Activity activity, Runnable close, Runnable retryPage, Runnable leaveFullscreen, Runnable toggle, DoubleConsumer seekTo, DoubleConsumer changeVolume, DoubleConsumer changeRate, Runnable displaySettings, Runnable toggleQuiet) {
+    SiteWatchChrome(Activity activity, Runnable close, Runnable retryPage, Runnable leaveFullscreen, Runnable toggle, DoubleConsumer seekTo, DoubleConsumer changeVolume, DoubleConsumer changeRate, Runnable displaySettings, Runnable toggleQuiet, Runnable syncPlayback) {
         this.activity=activity; this.toggle=toggle; this.seekTo=seekTo; this.changeVolume=changeVolume; this.changeRate=changeRate;
         Typeface local;
         try { local=Typeface.createFromAsset(activity.getAssets(), "Manrope_600SemiBold.ttf"); }
@@ -70,38 +73,40 @@ final class SiteWatchChrome {
         fullscreenExit=closeButton(leaveFullscreen); fullscreenExit.setContentDescription("Tam ekrandan çık");
         ((TextView)fullscreenExit.getChildAt(0)).setText("↙");
         fullscreenTop=new LinearLayout(activity); fullscreenTop.setGravity(Gravity.CENTER_VERTICAL); fullscreenTop.setPadding(dp(16),dp(8),dp(8),dp(20));
-        cinemaTitle=text("ADSE · Birlikte",12); fullscreenTop.addView(cinemaTitle,new LinearLayout.LayoutParams(0,dp(44),1)); cinemaTitle.setGravity(Gravity.CENTER_VERTICAL);
+        cinemaTitle=text("adse.",10); cinemaTitle.setLetterSpacing(0); cinemaTitle.setTypeface(font,Typeface.BOLD); fullscreenTop.addView(cinemaTitle,new LinearLayout.LayoutParams(0,dp(44),1)); cinemaTitle.setGravity(Gravity.CENTER_VERTICAL);
         tv=button("TV’ye yansıt",()->{ reveal(); displaySettings.run(); });
-        fullscreenTop.addView(tv,new LinearLayout.LayoutParams(-2,dp(44))); fullscreenTop.addView(fullscreenExit,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        iconButton(tv,"cast",0xFFF8F1F5); iconButton((TextView)fullscreenExit.getChildAt(0),"collapse",0xFFF8F1F5);
+        fullscreenTop.addView(tv,new LinearLayout.LayoutParams(dp(44),dp(44))); fullscreenTop.addView(fullscreenExit,new LinearLayout.LayoutParams(dp(44),dp(44)));
         fullscreenTransport=new LinearLayout(activity); fullscreenTransport.setGravity(Gravity.CENTER);
         backTen=button("↶ 10",()->{ reveal(); if(canControl) this.seekTo.accept(Math.max(0,position-10)); }); backTen.setContentDescription("10 saniye geri");
         play=button("▶",()->{ reveal(); if(canControl) this.toggle.run(); });
         forwardTen=button("10 ↷",()->{ reveal(); if(canControl&&duration>0) this.seekTo.accept(Math.min(duration,position+10)); }); forwardTen.setContentDescription("10 saniye ileri");
-        fullscreenTransport.addView(backTen,new LinearLayout.LayoutParams(dp(64),dp(52)));
-        LinearLayout.LayoutParams centerPlay=new LinearLayout.LayoutParams(dp(60),dp(60)); centerPlay.leftMargin=dp(22); centerPlay.rightMargin=dp(22); fullscreenTransport.addView(play,centerPlay);
-        fullscreenTransport.addView(forwardTen,new LinearLayout.LayoutParams(dp(64),dp(52)));
+        iconButton(backTen,"back",0xFFF8F1F5); iconButton(forwardTen,"forward",0xFFF8F1F5);
+        fullscreenTransport.addView(backTen,new LinearLayout.LayoutParams(dp(44),dp(44)));
+        LinearLayout.LayoutParams centerPlay=new LinearLayout.LayoutParams(dp(56),dp(56)); centerPlay.leftMargin=dp(24); centerPlay.rightMargin=dp(24); fullscreenTransport.addView(play,centerPlay);
+        fullscreenTransport.addView(forwardTen,new LinearLayout.LayoutParams(dp(44),dp(44)));
         fullscreenPanel=new LinearLayout(activity); fullscreenPanel.setOrientation(LinearLayout.VERTICAL); fullscreenPanel.setPadding(dp(16),dp(20),dp(16),dp(12));
         viewer=text("Oynatıcı yöneticiyi takip ediyor",11); viewer.setPadding(0,0,0,dp(5)); fullscreenPanel.addView(viewer);
-        clock=text("0:00 / 0:00",11); fullscreenPanel.addView(clock);
+        LinearLayout times=new LinearLayout(activity); clock=text("0:00",11); durationClock=text("0:00",11); durationClock.setGravity(Gravity.RIGHT);
+        times.addView(clock,new LinearLayout.LayoutParams(0,-2,1)); times.addView(durationClock,new LinearLayout.LayoutParams(0,-2,1)); fullscreenPanel.addView(times);
         seek=new SeekBar(activity); seek.setMax(1000); seek.setContentDescription("Video zamanı");
         fullscreenPanel.addView(seek,new LinearLayout.LayoutParams(-1,dp(44)));
         LinearLayout audio=new LinearLayout(activity); audio.setGravity(Gravity.CENTER_VERTICAL);
-        volumeLabel=text("Ses",11); audio.addView(volumeLabel,new LinearLayout.LayoutParams(dp(32),-2));
-        volume=new SeekBar(activity); volume.setMax(100); volume.setContentDescription("Bu telefonun video sesi");
-        audio.addView(volume,new LinearLayout.LayoutParams(0,dp(44),1)); fullscreenPanel.addView(audio);
-        quiet=button("Bildirimler açık",()->{ reveal(); toggleQuiet.run(); }); quiet.setTextSize(10); audio.addView(quiet,new LinearLayout.LayoutParams(dp(100),dp(44)));
-        speed=button("1×",this::showRate); audio.addView(speed,new LinearLayout.LayoutParams(dp(64),dp(44)));
+        volumeButton=button("Ses",()->showMenu("volume")); secondary(volumeButton,"volume",0xFFC5B9C8);
+        speed=button("1×\nHız",()->showMenu("speed")); speed.setTextSize(12);
+        sync=button("Eşitle",()->{ reveal(); syncPlayback.run(); }); secondary(sync,"sync",0xFFC5B9C8);
+        quiet=button("Bildirim",()->{ reveal(); toggleQuiet.run(); }); secondary(quiet,"bell",0xFFC5B9C8);
+        for(TextView item:new TextView[]{volumeButton,speed,sync,quiet}) {
+            item.setBackground(new SoftDrawable(0x0DFFFFFF,dp(12)));
+            LinearLayout.LayoutParams cell=new LinearLayout.LayoutParams(0,dp(52),1); if(item!=volumeButton) cell.leftMargin=dp(8); audio.addView(item,cell);
+        }
+        fullscreenPanel.addView(audio,new LinearLayout.LayoutParams(-1,dp(52)));
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar bar,int value,boolean user) { if(user) clock.setText(time(duration*value/1000)+" / "+time(duration)); }
+            @Override public void onProgressChanged(SeekBar bar,int value,boolean user) { if(user) clock.setText(time(duration*value/1000)); }
             @Override public void onStartTrackingTouch(SeekBar bar) { trackingSeek=true; reveal(); }
             @Override public void onStopTrackingTouch(SeekBar bar) { trackingSeek=false; if(canControl && duration>0) SiteWatchChrome.this.seekTo.accept(duration*bar.getProgress()/1000); reveal(); }
         });
-        volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar bar,int value,boolean user) {}
-            @Override public void onStartTrackingTouch(SeekBar bar) { trackingVolume=true; reveal(); }
-            @Override public void onStopTrackingTouch(SeekBar bar) { trackingVolume=false; SiteWatchChrome.this.changeVolume.accept(bar.getProgress()/100.0); reveal(); }
-        });
-        for(View item:new View[]{play,backTen,forwardTen,tv,fullscreenExit,seek,volume,speed,quiet}) item.setOnFocusChangeListener((view,focused)->refreshControls());
+        for(View item:new View[]{play,backTen,forwardTen,tv,fullscreenExit,seek,volumeButton,speed,sync,quiet}) item.setOnFocusChangeListener((view,focused)->refreshControls());
         theme(false);
         fullscreen(false,false,false);
     }
@@ -114,29 +119,31 @@ final class SiteWatchChrome {
         fullscreenPanel.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00100D16,0xEB100D16}));
         for(TextView item:new TextView[]{caption,title,subtitle}) item.setTextColor(ink);
         retry.setTextColor(ink); retry.setBackground(new SoftDrawable(soft,dp(12))); paintClose(pageClose);
-        for(TextView item:new TextView[]{clock,viewer,volumeLabel,cinemaTitle,backTen,forwardTen,tv,speed,quiet}) item.setTextColor(0xFFF8F1F5);
-        play.setTextColor(0xFF251B28); play.setTextSize(22); play.setBackground(new SoftDrawable(0xFFF0AEC5,dp(18)));
+        for(TextView item:new TextView[]{clock,durationClock,viewer,cinemaTitle,backTen,forwardTen,tv,speed,quiet,volumeButton,sync}) item.setTextColor(0xFFF8F1F5);
+        play.setTextColor(0xFF301620); play.setTextSize(22); play.setBackground(new SoftDrawable(0xFFF6A0BC,dp(12)));
+        for(TextView item:new TextView[]{backTen,forwardTen,tv}) item.setBackground(new SoftDrawable(0x17FFFFFF,dp(12)));
         TextView exitFace=(TextView)fullscreenExit.getChildAt(0); exitFace.setTextColor(0xFFF8F1F5); exitFace.setBackground(new SoftDrawable(0x66372B3D,dp(12)));
-        for(SeekBar item:new SeekBar[]{seek,volume}) { item.setProgressTintList(ColorStateList.valueOf(0xFFF0AEC5)); item.setThumbTintList(ColorStateList.valueOf(0xFFF0AEC5)); item.setProgressBackgroundTintList(ColorStateList.valueOf(0x665B4B61)); }
+        tintSeek(seek);
     }
     void status(String message) { caption.setText(message); }
     void retry(boolean visible) { retry.setVisibility(visible?View.VISIBLE:View.GONE); }
     void media(boolean playing,double position,double duration,double level,double rate,boolean canControl,boolean quietEnabled) {
-        this.duration=duration; this.position=position; this.canControl=canControl;
-        play.setText(playing?"Ⅱ":"▶"); play.setContentDescription(playing?"Duraklat":"Oynat"); viewer.setVisibility(canControl?View.GONE:View.VISIBLE);
+        this.duration=duration; this.position=position; this.canControl=canControl; this.level=level; this.currentRate=rate;
+        iconButton(play,playing?"pause":"play",0xFF301620); play.setContentDescription(playing?"Duraklat":"Oynat"); viewer.setVisibility(canControl?View.GONE:View.VISIBLE);
         fullscreenTransport.setVisibility(controls.active()&&controls.visible()&&canControl?View.VISIBLE:View.GONE);
         seek.setEnabled(canControl&&duration>0); backTen.setEnabled(canControl&&duration>0); forwardTen.setEnabled(canControl&&duration>0);
-        speed.setText(rate+"×"); speed.setEnabled(canControl); speed.setContentDescription(canControl?"Video hızını seç":"Video hızı: "+rate+" kat, yöneticiyi takip ediyor");
-        quiet.setText(quietEnabled?"Bildirimler gizli":"Bildirimler açık"); quiet.setContentDescription(quietEnabled?"ADSE bildirimlerini göster":"İzlerken ADSE bildirimlerini gizle");
-        if(!trackingSeek) { seek.setProgress(duration>0?(int)Math.round(Math.min(1,position/duration)*1000):0); clock.setText(time(position)+" / "+time(duration)); }
-        if(!trackingVolume) volume.setProgress((int)Math.round(level*100));
+        speed.setText(rate+"×\n"+(canControl?"Hız":"Yönetici")); speed.setEnabled(canControl); speed.setContentDescription(canControl?"Video hızını seç":"Video hızı: "+rate+" kat, yöneticiyi takip ediyor");
+        if(!canControl&&"speed".equals(menuKind)) dismissMenu();
+        quiet.setText(quietEnabled?"Gizli":"Bildirim"); secondary(quiet,"bell",quietEnabled?0xFFF6A0BC:0xFFC5B9C8); quiet.setContentDescription(quietEnabled?"ADSE bildirimlerini göster":"İzlerken ADSE bildirimlerini gizle");
+        if(!trackingSeek) { seek.setProgress(duration>0?(int)Math.round(Math.min(1,position/duration)*1000):0); clock.setText(time(position)); durationClock.setText(time(duration)); }
+        if(volume!=null&&!trackingVolume) volume.setProgress((int)Math.round(level*100));
         this.playing=playing; refreshControls();
     }
     private boolean playing;
     void fullscreen(boolean active,boolean ready,boolean failed) {
         this.ready=ready; this.failed=failed;
         if(active&&!controls.active()) controls.activate(SystemClock.elapsedRealtime());
-        else if(!active) { controls.deactivate(); if(rateMenu!=null) rateMenu.dismiss(); }
+        else if(!active) { controls.deactivate(); dismissMenu(); }
         refreshControls();
     }
     boolean hidden() { return controls.active()&&!controls.visible(); }
@@ -147,7 +154,7 @@ final class SiteWatchChrome {
         AccessibilityManager accessibility=(AccessibilityManager)activity.getSystemService(Activity.ACCESSIBILITY_SERVICE);
         boolean focused=fullscreenTop.hasFocus()||fullscreenPanel.hasFocus()||fullscreenTransport.hasFocus();
         boolean exploring=accessibility!=null&&accessibility.isTouchExplorationEnabled();
-        controls.update(now,ready,playing,failed||trackingSeek||trackingVolume||choosingRate||focused||exploring); controls.tick(now);
+        controls.update(now,ready,playing,failed||trackingSeek||trackingVolume||choosingMenu||focused||exploring); controls.tick(now);
         boolean visible=controls.active()&&controls.visible();
         for(View item:new View[]{fullscreenTop,fullscreenPanel,fullscreenTransport}) {
             boolean show=visible&&(item!=fullscreenTransport||canControl);
@@ -156,16 +163,45 @@ final class SiteWatchChrome {
         }
         long remaining=controls.remaining(now); if(remaining>=0) handler.postDelayed(hideControls,Math.max(1,remaining));
     }
-    private void showRate() {
-        if(!canControl||!controls.active()||choosingRate) return;
-        reveal(); choosingRate=true; refreshControls();
-        rateMenu=new PopupMenu(new ContextThemeWrapper(activity,android.R.style.Theme_DeviceDefault),speed);
-        for(double value:new double[]{.75,1,1.25,1.5,2}) rateMenu.getMenu().add(value+"×").setOnMenuItemClickListener(item->{
-            if(canControl&&controls.active()) changeRate.accept(value); return true;
-        });
-        rateMenu.setOnDismissListener(menu->{ choosingRate=false; rateMenu=null; reveal(); }); rateMenu.show();
+    private void showMenu(String kind) {
+        if(!controls.active()||choosingMenu||"speed".equals(kind)&&!canControl) return;
+        reveal(); choosingMenu=true; menuKind=kind; refreshControls();
+        LinearLayout panel=new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(dp(12),dp(10),dp(12),dp(14)); panel.setBackground(new SoftDrawable(0xFF27202E,dp(12)));
+        LinearLayout heading=new LinearLayout(activity); heading.setGravity(Gravity.CENTER_VERTICAL);
+        menuTitle=text("speed".equals(kind)?"Oynatma hızı":"Video sesi · "+Math.round(level*100)+"%",12); menuTitle.setTextColor(0xFFFFF5F8); heading.addView(menuTitle,new LinearLayout.LayoutParams(0,-2,1));
+        FrameLayout close=closeButton(this::dismissMenu); close.setContentDescription("Oynatıcı menüsünü kapat"); TextView face=(TextView)close.getChildAt(0); iconButton(face,"close",0xFFFFF5F8); face.setBackground(new SoftDrawable(0xFF382E40,dp(12)));
+        heading.addView(close,new LinearLayout.LayoutParams(dp(44),dp(44))); panel.addView(heading);
+        if("speed".equals(kind)) {
+            GridLayout choices=new GridLayout(activity); choices.setColumnCount(3);
+            for(double value:new double[]{.75,1,1.25,1.5,2}) {
+                boolean selected=value==currentRate;
+                TextView option=button((selected?"✓ ":"")+value+"×",()->{ if(canControl&&controls.active()) changeRate.accept(value); dismissMenu(); });
+                option.setTextColor(selected?0xFF301620:0xFFFFF5F8); option.setTextSize(13); option.setBackground(new SoftDrawable(selected?0xFFF6A0BC:0xFF382E40,dp(12))); option.setSelected(selected); option.setContentDescription(value+" kat"+(selected?", seçili":""));
+                GridLayout.LayoutParams cell=new GridLayout.LayoutParams(); cell.width=0; cell.height=dp(44); cell.columnSpec=GridLayout.spec(GridLayout.UNDEFINED,1f); cell.setMargins(dp(4),dp(4),dp(4),dp(4)); choices.addView(option,cell);
+            }
+            panel.addView(choices,new LinearLayout.LayoutParams(-1,-2));
+        } else {
+            volume=new SeekBar(activity); volume.setMax(100); volume.setProgress((int)Math.round(level*100)); volume.setContentDescription("Bu telefonun video sesi"); tintSeek(volume);
+            volume.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+                @Override public void onProgressChanged(SeekBar bar,int value,boolean user) { if(menuTitle!=null) menuTitle.setText("Video sesi · "+value+"%"); if(user&&controls.active()) changeVolume.accept(value/100.0); }
+                @Override public void onStartTrackingTouch(SeekBar bar) { trackingVolume=true; reveal(); }
+                @Override public void onStopTrackingTouch(SeekBar bar) { trackingVolume=false; reveal(); }
+            });
+            panel.addView(volume,new LinearLayout.LayoutParams(-1,dp(44)));
+        }
+        playerMenu=new AlertDialog.Builder(activity).setView(panel).create();
+        playerMenu.setOnDismissListener(dialog->{ choosingMenu=false; playerMenu=null; menuKind=null; volume=null; menuTitle=null; trackingVolume=false; reveal(); });
+        playerMenu.show();
+        if(playerMenu.getWindow()!=null) {
+            playerMenu.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+            playerMenu.getWindow().setLayout(Math.min(dp(340),activity.getResources().getDisplayMetrics().widthPixels-dp(32)),-2);
+        }
     }
-    void dispose() { handler.removeCallbacks(hideControls); controls.deactivate(); if(rateMenu!=null) rateMenu.dismiss(); }
+    private void dismissMenu() { if(playerMenu!=null) playerMenu.dismiss(); }
+    private void tintSeek(SeekBar item) { item.setProgressTintList(ColorStateList.valueOf(0xFFF6A0BC)); item.setThumbTintList(ColorStateList.valueOf(0xFFF6A0BC)); item.setProgressBackgroundTintList(ColorStateList.valueOf(0x665B4B61)); }
+    private void iconButton(TextView item,String glyph,int color) { item.setText(""); item.setPadding(0,0,0,0); item.setCompoundDrawablesWithIntrinsicBounds(new PlayerGlyph(glyph,color,dp(22)),null,null,null); }
+    private void secondary(TextView item,String glyph,int color) { item.setTextSize(10); item.setTextColor(color); item.setPadding(dp(4),dp(4),dp(4),dp(4)); item.setCompoundDrawablePadding(dp(3)); item.setCompoundDrawablesWithIntrinsicBounds(null,new PlayerGlyph(glyph,color,dp(22)),null,null); }
+    void dispose() { handler.removeCallbacks(hideControls); controls.deactivate(); dismissMenu(); }
     private TextView text(String value,int size) { TextView item=new TextView(activity); item.setText(value); item.setTextSize(size); item.setTypeface(font); return item; }
     private TextView button(String label,Runnable action) { TextView item=text(label,12); item.setGravity(Gravity.CENTER); item.setPadding(dp(12),0,dp(12),0); item.setContentDescription(label); item.setClickable(true); item.setFocusable(true); item.setOnClickListener(v->action.run()); return item; }
     private FrameLayout closeButton(Runnable action) {

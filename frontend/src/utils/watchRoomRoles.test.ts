@@ -105,11 +105,10 @@ describe("watch room host and viewer UI integration", () => {
     assert.ok(!h.buttons.some(button => ["Birlikte başlat", "Duraklat", "Videoyu değiştir"].includes(button.children)));
     assert.ok(!h.html.includes("Başka bir video seç"));
     const timeline = h.ranges.find(range => range["aria-label"] === "Video zamanı");
-    const volume = h.ranges.find(range => range["aria-label"] === "Video ses seviyesi");
     assert.equal(timeline.disabled, true);
-    assert.equal(volume.disabled, false);
+    assert.ok(h.html.includes('aria-label="Video sesi"'));
     timeline.onChange({ currentTarget: { value: "120" } });
-    volume.onChange({ currentTarget: { value: "40" } });
+    h.fixture.player.chrome.onVolumeChange(40);
     assert.equal(h.seeks.length, 0, "even an invoked disabled viewer timeline cannot move the room");
     assert.deepEqual(h.volumes, [0.4]);
     assert.equal(h.updates.length, 0);

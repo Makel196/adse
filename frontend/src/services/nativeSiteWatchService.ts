@@ -170,6 +170,7 @@ interface SiteWatchOptions {
   canControl?(): boolean;
   onStatus(status: NativeSiteWatchStatus, message: string, presentation?: NativeSitePresentation | null): void;
   onState(state: SitePlayback): void;
+  onSync?(): void;
   /** A local Play may arrive in the first baseline after a ready-triggered follow command. */
   onLocalStart?(state: SitePlayback): void;
   onClosed(state: SitePlayback): void;
@@ -290,9 +291,11 @@ export function createNativeSiteWatchController(options: SiteWatchOptions, depen
     flushLayout();
   };
   const onControl: EventListener = event => {
-    if (!validPage() || !ready || !locallyStarted || !environment.inlineSupported?.() || options.canControl?.() === false) return;
+    if (!validPage() || !ready || !locallyStarted || !environment.inlineSupported?.()) return;
     const value: unknown = (event as CustomEvent).detail;
     if (!object(value) || value.session !== session) return;
+    if (value.action === "sync" && Object.keys(value).length === 2) { options.onSync?.(); return; }
+    if (options.canControl?.() === false) return;
     const previous = sample();
     if (value.action === "toggle" && Object.keys(value).length === 2) options.onState({ ...previous, playing: !previous.playing });
     else if (value.action === "seek" && Object.keys(value).length === 3 && typeof value.position === "number" &&

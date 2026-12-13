@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Sinema görünümünde tam ekran kontroller kendiliğinden gizlenir. ±10 saniye, oynatma hızı, izlerken ADSE bildirimlerini gizleme ve TV ekran yansıtma kısayolları eklendi. Tam özellikler için Android 2.10.0 güncellemesini kurun.",
+          "Film oynatıcısında site menülerinin görünmesi düzeltildi. Küçük ekran ve tam ekran kontrolleri aynı düzene getirildi; özel hız/ses panelleri, yuvarlak simgeler ve adse. logosu eklendi. Android 2.11.0 güncellemesini kurun.",
       },
       null,
       2,

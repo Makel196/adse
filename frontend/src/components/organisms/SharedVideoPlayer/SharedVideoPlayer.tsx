@@ -372,11 +372,11 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
         onError={() => reportError("Bu video bağlantısı açılamadı. Doğrudan oynatılabilir bir video seçin veya bağlantıyı dışarıda açın.")}
         style={{ position: "absolute", inset: 0, width: "100%", height: "100%", minHeight: 200, objectFit: "contain", background: "#101014" }}
       />}
-      {directChrome && chrome && <WatchPlayerChrome chrome={chrome} canControl={canControl} connected={props.connected} fullscreen={fullscreen} onFullscreen={toggleFullscreen} visible={chromeVisible} overlay />}
+      {directChrome && chrome && <WatchPlayerChrome key={sourceKey} chrome={chrome} canControl={canControl} connected={props.connected} fullscreen={fullscreen} onFullscreen={toggleFullscreen} visible={chromeVisible} onMenuOpenChange={open => open ? chromeVisibility.current?.hold("menu") : chromeVisibility.current?.release("menu")} overlay />}
     </Squircle>
     {chrome && source.kind === "youtube" && <>
       <div style={{ display: chromeVisible ? "block" : "none", flexShrink: 0 }}>
-        <WatchPlayerChrome chrome={chrome} canControl={canControl} connected={props.connected} fullscreen={fullscreen} onFullscreen={toggleFullscreen} visible={chromeVisible} />
+        <WatchPlayerChrome key={sourceKey} chrome={chrome} canControl={canControl} connected={props.connected} fullscreen={fullscreen} onFullscreen={toggleFullscreen} visible={chromeVisible} onMenuOpenChange={open => open ? chromeVisibility.current?.hold("menu") : chromeVisibility.current?.release("menu")} />
       </div>
       {fullscreen && !chromeVisible && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "4px 12px", flexShrink: 0, background: "#19141e" }}>
         <Button size="sm" variant="secondary" onClick={() => chromeVisibility.current?.reveal()}>Kontrolleri göster</Button>
