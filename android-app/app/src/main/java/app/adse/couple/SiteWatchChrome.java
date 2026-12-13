@@ -42,7 +42,7 @@ final class SiteWatchChrome {
     final LinearLayout page, fullscreenPanel, fullscreenTop, fullscreenTransport;
     final FrameLayout fullscreenExit;
     private final Activity activity;
-    private final TextView caption, title, subtitle, retry, siteAction, play, clock, durationClock, viewer, backTen, forwardTen, tv, cinemaTitle, speed, quiet, volumeButton, sync;
+    private final TextView caption, title, subtitle, retry, siteAction, dock, play, clock, durationClock, viewer, backTen, forwardTen, tv, cinemaTitle, speed, quiet, volumeButton, sync;
     private final SeekBar seek;
     private SeekBar volume;
     private TextView menuTitle;
@@ -82,8 +82,13 @@ final class SiteWatchChrome {
         retry=button("Yeniden dene",retryPage); retry.setVisibility(View.GONE); row.addView(retry,new LinearLayout.LayoutParams(-2,dp(44)));
         pageClose=closeButton(close); row.addView(pageClose,new LinearLayout.LayoutParams(dp(44),dp(44)));
         page.addView(row,new LinearLayout.LayoutParams(-1,dp(44)));
-        caption=text("Film hazırlanıyor…",11); caption.setPadding(dp(2),dp(7),dp(2),0); caption.setMaxLines(3);
-        page.addView(caption,new LinearLayout.LayoutParams(-1,dp(48)));
+        LinearLayout info=new LinearLayout(activity); info.setGravity(Gravity.CENTER_VERTICAL);
+        caption=text("Film hazırlanıyor…",11); caption.setPadding(dp(2),0,dp(6),0); caption.setMaxLines(3);
+        caption.setEllipsize(TextUtils.TruncateAt.END);
+        info.addView(caption,new LinearLayout.LayoutParams(0,-2,1));
+        dock=button("ADSE’ye dön",()->{}); dock.setVisibility(View.GONE);
+        info.addView(dock,new LinearLayout.LayoutParams(-2,dp(44)));
+        page.addView(info,new LinearLayout.LayoutParams(-1,dp(48)));
         fullscreenExit=closeButton(leaveFullscreen); fullscreenExit.setContentDescription("Tam ekrandan çık");
         ((TextView)fullscreenExit.getChildAt(0)).setText("↙");
         fullscreenTop=new LinearLayout(activity); fullscreenTop.setGravity(Gravity.CENTER_VERTICAL); fullscreenTop.setPadding(dp(16),dp(8),dp(8),dp(20));
@@ -140,6 +145,7 @@ final class SiteWatchChrome {
         for(TextView item:new TextView[]{caption,title,subtitle}) item.setTextColor(ink);
         retry.setTextColor(ink); retry.setBackground(new SoftDrawable(soft,dp(12))); paintClose(pageClose);
         siteAction.setTextColor(ink); siteAction.setBackground(new SoftDrawable(soft,dp(12)));
+        dock.setTextColor(ink); dock.setBackground(new SoftDrawable(soft,dp(12)));
         for(TextView item:new TextView[]{clock,durationClock,viewer,cinemaTitle,backTen,forwardTen,tv}) item.setTextColor(0xFFF8F1F5);
         android.text.SpannableString brand=new android.text.SpannableString("adse.");
         brand.setSpan(new android.text.style.ForegroundColorSpan(dark?0xFFF198B1:0xFFB83F60),4,5,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); cinemaTitle.setText(brand);
@@ -149,6 +155,8 @@ final class SiteWatchChrome {
         tintSeek(seek);
     }
     void status(String message) { caption.setText(message); }
+    void onDock(Runnable retryDock) { dock.setOnClickListener(view -> retryDock.run()); }
+    void showDock(boolean visible) { dock.setVisibility(visible ? View.VISIBLE : View.GONE); }
     void retry(boolean visible) {
         retry.setVisibility(visible?View.VISIBLE:View.GONE);
         if (visible) siteAction.setVisibility(View.GONE);

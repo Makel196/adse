@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "ADSE’ye döndüğünde adımların otomatik yenilenir. “Adımlar eksik mi?” bölümünden Samsung Health ile Health Connect toplamlarını karşılaştırıp bu yarışın kaynağını seçebilirsin. Karşılaştırma için Android 2.16.0 paketini kur.",
+          "YouTube tam ekranında açıklama ve büyük çıkış düğmesi kaldırıldı. Film sitelerinde ADSE oynatıcısına geçiş düzeltildi. Gerekirse “ADSE’ye dön” ile tekrar dene. Her iki telefonda Android 2.17.0 paketini kurun.",
       },
       null,
       2,

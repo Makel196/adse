@@ -5,7 +5,7 @@ import { clipNativeSiteSlot, createNativeSiteWatchController, observeNativeSiteS
 const film = "https://www.hdfilmcehennemi.nl/the-thing-sey-1-hd-hdf-hdf-7/";
 const token = "a".repeat(32);
 function fixture() {
-  const model = { visible: true, current: true, token, supported: true, inline: false, castSupported: false, canControl: true, syncs: 0, layouts: [] as Record<string, unknown>[], now: 1000, next: 0, failSession: false, sent: [] as string[], status: [] as string[], messages: [] as string[], states: [] as any[], castStates: [] as Array<{ status: string; message: string }>, localStarts: [] as any[], closed: [] as any[] };
+  const model = { visible: true, current: true, token, supported: true, inline: false, castSupported: false, canControl: true, syncs: 0, dockRequests: 0, layouts: [] as Record<string, unknown>[], now: 1000, next: 0, failSession: false, sent: [] as string[], status: [] as string[], messages: [] as string[], states: [] as any[], castStates: [] as Array<{ status: string; message: string }>, localStarts: [] as any[], closed: [] as any[] };
   const events = new EventTarget();
   const documentEvents = new EventTarget();
   const timers = new Map<number, () => void>(); let timerId = 0;
@@ -14,6 +14,7 @@ function fixture() {
     onStatus: (status, message) => { model.status.push(status); model.messages.push(message); },
     onState: state => model.states.push(state), onLocalStart: state => model.localStarts.push(state), onClosed: state => model.closed.push(state),
     onSync: () => { model.syncs++; },
+    onDockRequest: () => { model.dockRequests++; },
     onCastStatus: (status, message) => model.castStates.push({ status, message }),
   }, {
     events, documentEvents, visible: () => model.visible, token: () => model.token, supported: () => model.supported,
@@ -404,6 +405,26 @@ describe("inline native player presentation", () => {
     assert.equal(f.model.states.length, count);
     f.player.dispose(); event({ session: f.session(), action: "toggle" });
     assert.equal(f.model.states.length, count);
+  });
+
+  it("retries inline placement only for a current, locally started page and never controls playback", () => {
+    const f = fixture(); f.model.inline = true; f.player.open();
+    const dock = (extra = {}) => f.events.dispatchEvent(Object.assign(new Event("adse-site-watch-control"),
+      { detail: { session: f.session(), action: "dock", ...extra } }));
+    f.status("ready", f.session(), { presentation: "page" });
+    dock();
+    assert.equal(f.model.dockRequests, 0);
+    f.state({ playing: true, initial: true });
+    const sent = f.model.sent.length;
+    dock(); f.model.canControl = false; dock();
+    assert.equal(f.model.dockRequests, 2);
+    dock({ position: 26 }); dock({ session: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" });
+    f.model.visible = false; dock(); f.model.visible = true;
+    f.status("ready", f.session(), { presentation: "player" }); dock();
+    assert.equal(f.model.dockRequests, 2);
+    assert.equal(f.model.sent.length, sent);
+    assert.deepEqual(f.model.states, []);
+    f.player.dispose();
   });
 
   it("allows a ready host or viewer to request sync without granting transport authority", () => {

@@ -329,6 +329,15 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, StandardProps>(
     return () => document.removeEventListener("fullscreenchange", changed);
   }, []);
 
+  const youtubeScreen = fullscreen && source.kind === "youtube";
+  useEffect(() => {
+    // The official iframe must stay unobstructed. Bring recovery actions back
+    // into view without replacing the player or sending a room command.
+    if (!youtubeScreen || (!error && !props.chrome?.localPlaybackRequired)) return;
+    if (document.fullscreenElement === fullscreenRoot.current)
+      void document.exitFullscreen().catch(() => setFullscreenError("Geri tuşuyla tam ekrandan çıkabilirsin."));
+  }, [youtubeScreen, error, props.chrome?.localPlaybackRequired]);
+
   useEffect(() => {
     const visibility = createWatchChromeVisibility({
       schedule: (callback, delay) => window.setTimeout(callback, delay),
@@ -365,7 +374,7 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, StandardProps>(
       // Keep this call in the real click: fullscreen is local and never changes playback.
       const action = document.fullscreenElement === fullscreenRoot.current
         ? document.exitFullscreen()
-        : fullscreenRoot.current?.requestFullscreen();
+        : fullscreenRoot.current?.requestFullscreen({ navigationUI: "hide" });
       if (!action) { setFullscreenError("Bu telefonda tam ekran açılamadı."); return; }
       void action.catch(() => setFullscreenError("Tam ekran açılamadı. Yeniden deneyebilirsin."));
     } catch { setFullscreenError("Bu telefonda tam ekran açılamadı."); }
@@ -422,8 +431,8 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, StandardProps>(
     onFocusCapture={event => { if ((event.target as Element).matches(":focus-visible")) chromeVisibility.current?.hold("focus"); }}
     onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) chromeVisibility.current?.release("focus"); }}
     onKeyDown={() => chromeVisibility.current?.reveal()}
-    style={{ width: "100%", minWidth: 0, display: "flex", flexDirection: "column", justifyContent: fullscreen ? "center" : undefined, gap: 8, flexShrink: 0, height: fullscreen ? "100%" : undefined, background: fullscreen ? "#101014" : undefined, overflowY: fullscreen ? "auto" : undefined }}>
-    <Squircle radius={fullscreen ? 0 : radii.media} background="#101014" clip style={{ width: "100%", minWidth: 200, minHeight: fillPlayer ? source.kind === "youtube" ? 200 : 0 : directChrome ? 280 : 200, maxHeight: fullscreen && !fillPlayer ? "calc(100dvh - 110px)" : undefined, aspectRatio: fillPlayer ? undefined : "16 / 9", position: "relative", flexShrink: fillPlayer ? 1 : 0, flexGrow: fillPlayer ? 1 : undefined, overflow: "hidden" }}>
+    style={{ width: "100%", minWidth: 0, display: "flex", flexDirection: "column", justifyContent: fullscreen ? "center" : undefined, gap: youtubeScreen ? 0 : 8, flexShrink: 0, height: fullscreen ? "100%" : undefined, background: fullscreen ? "#000" : undefined, overflowY: youtubeScreen ? "hidden" : fullscreen ? "auto" : undefined }}>
+    <Squircle radius={fullscreen ? 0 : radii.media} background={youtubeScreen ? "#000" : "#101014"} clip={!fullscreen} style={{ width: "100%", minWidth: 200, minHeight: fillPlayer ? source.kind === "youtube" ? 200 : 0 : directChrome ? 280 : 200, maxHeight: fullscreen && !fillPlayer ? "calc(100dvh - 110px)" : undefined, aspectRatio: fillPlayer ? undefined : "16 / 9", position: "relative", flexShrink: fillPlayer ? 1 : 0, flexGrow: fillPlayer ? 1 : undefined, overflow: "hidden" }}>
       {source.kind === "youtube" ? embed ? <iframe
         key={sourceKey}
         ref={iframe}
@@ -463,17 +472,23 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, StandardProps>(
       />}
       {directChrome && chrome && <WatchPlayerChrome key={sourceKey} chrome={chrome} canControl={canControl} connected={props.connected} fullscreen={fullscreen} onFullscreen={toggleFullscreen} visible={chromeVisible} onMenuOpenChange={open => open ? chromeVisibility.current?.hold("menu") : chromeVisibility.current?.release("menu")} overlay />}
     </Squircle>
-    {tvMessage && <p role="status" style={{ margin: 0, color: fullscreen ? "#fff" : colors.textSecondary, fontSize: 12 }}>{tvMessage}</p>}
-    {source.kind === "youtube" && chrome?.localPlaybackRequired && !error && <Button fullWidth disabled={props.connected === false} onClick={chrome.onEnableLocalPlayback}>Bu telefonda izlemeyi etkinleştir</Button>}
-    {!modern && !canControl && <>
-      <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: fullscreen ? "#fff" : colors.textSecondary }}>Oynatmayı odanın yöneticisi kontrol ediyor. Ses seviyesi ve tam ekran sana özel.</p>
-      <Button fullWidth variant="secondary" onClick={toggleFullscreen}>{fullscreen ? "Tam ekrandan çık" : "Bu telefonda tam ekran"}</Button>
+    {!youtubeScreen && <>
+      {tvMessage && <p role="status" style={{ margin: 0, color: fullscreen ? "#fff" : colors.textSecondary, fontSize: 12 }}>{tvMessage}</p>}
+      {source.kind === "youtube" && chrome?.localPlaybackRequired && !error && <Button fullWidth disabled={props.connected === false} onClick={chrome.onEnableLocalPlayback}>Bu telefonda izlemeyi etkinleştir</Button>}
+      {!modern && (!canControl || source.kind === "youtube") && <>
+        <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: fullscreen ? "#fff" : colors.textSecondary }}>
+          {!canControl && "Oynatmayı odanın yöneticisi kontrol ediyor. "}
+          {source.kind === "youtube" ? "Tam ekrandan çıkmak için telefonun geri tuşunu kullan." : "Ses seviyesi ve tam ekran sana özel."}
+        </p>
+        <Button fullWidth variant="secondary" disabled={source.kind === "youtube" && Boolean(error || chrome?.localPlaybackRequired)}
+          onClick={toggleFullscreen}>{fullscreen ? "Tam ekrandan çık" : "Bu telefonda tam ekran"}</Button>
+      </>}
+      {fullscreenError && <p role="status" style={{ margin: 0, fontSize: 12, color: colors.textSecondary }}>{fullscreenError}</p>}
+      {loading && !error && <p role="status" style={{ margin: 0, fontSize: 12, color: fullscreen ? "#fff" : colors.textSecondary }}>{source.kind === "youtube" ? "YouTube oynatıcısı yükleniyor…" : "Video hazırlanıyor…"}</p>}
+      {error && <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: fullscreen ? "#ffb4c6" : colors.danger }}>{error}</p>}
+      {source.kind === "youtube" && !restricted && !fullscreen && <Button fullWidth size="sm" icon="sync"
+        variant={error ? "secondary" : "link"} onClick={props.retryYoutube}>YouTube’u yeniden yükle</Button>}
     </>}
-    {fullscreenError && <p role="status" style={{ margin: 0, fontSize: 12, color: colors.textSecondary }}>{fullscreenError}</p>}
-    {loading && !error && <p role="status" style={{ margin: 0, fontSize: 12, color: fullscreen ? "#fff" : colors.textSecondary }}>{source.kind === "youtube" ? "YouTube oynatıcısı yükleniyor…" : "Video hazırlanıyor…"}</p>}
-    {error && <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: fullscreen ? "#ffb4c6" : colors.danger }}>{error}</p>}
-    {source.kind === "youtube" && !restricted && !fullscreen && <Button fullWidth size="sm" icon="sync"
-      variant={error ? "secondary" : "link"} onClick={props.retryYoutube}>YouTube’u yeniden yükle</Button>}
   </div>;
 });
 

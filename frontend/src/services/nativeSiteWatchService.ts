@@ -180,6 +180,7 @@ interface SiteWatchOptions {
   onStatus(status: NativeSiteWatchStatus, message: string, presentation?: NativeSitePresentation | null): void;
   onState(state: SitePlayback): void;
   onSync?(): void;
+  onDockRequest?(): void;
   onCastStatus?(status: NativeSiteCastStatus, message: string): void;
   /** A local Play may arrive in the first baseline after a ready-triggered follow command. */
   onLocalStart?(state: SitePlayback): void;
@@ -320,6 +321,11 @@ export function createNativeSiteWatchController(options: SiteWatchOptions, depen
     if (!validPage() || !ready || !locallyStarted || !environment.inlineSupported?.()) return;
     const value: unknown = (event as CustomEvent).detail;
     if (!object(value) || value.session !== session) return;
+    if (value.action === "dock" && Object.keys(value).length === 2 && presentation === "page") {
+      layoutKey = "";
+      options.onDockRequest?.();
+      return;
+    }
     if (value.action === "sync" && Object.keys(value).length === 2) { options.onSync?.(); return; }
     if (options.canControl?.() === false) return;
     const previous = sample();

@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$VersionName = '2.16.0',
-    [ValidateRange(1, 2100000000)][int]$VersionCode = 19,
+    [string]$VersionName = '2.17.0',
+    [ValidateRange(1, 2100000000)][int]$VersionCode = 20,
     [ValidateSet('direct', 'play')][string]$Distribution = 'direct',
     [string]$JdkPath = 'C:\Program Files\Android\Android Studio\jbr',
     [string]$SdkPath = (Join-Path $env:LOCALAPPDATA 'Android\Sdk'),

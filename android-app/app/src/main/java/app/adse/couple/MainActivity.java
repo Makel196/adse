@@ -117,7 +117,13 @@ public final class MainActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(darkTheme ? DARK : CREAM);
         root.setOnApplyWindowInsetsListener((view, insets) -> {
-            if (fullscreen != null && fullscreen.isShowing()) { view.setPadding(0, 0, 0, 0); return insets; }
+            if (fullscreen != null && fullscreen.isShowing()) {
+                view.setPadding(0, 0, 0, 0);
+                // The Chromium fullscreen view must not apply the same safe area again.
+                if (Build.VERSION.SDK_INT >= 30) return WindowInsets.CONSUMED;
+                WindowInsets consumed = insets.consumeSystemWindowInsets().consumeStableInsets();
+                return Build.VERSION.SDK_INT >= 28 ? consumed.consumeDisplayCutout() : consumed;
+            }
             if (Build.VERSION.SDK_INT >= 30) {
                 Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 Insets ime = insets.getInsets(WindowInsets.Type.ime());
@@ -127,7 +133,10 @@ public final class MainActivity extends Activity {
         });
         setContentView(root);
         siteCast = new NativeSiteCast(this);
-        fullscreen = new VideoFullscreen(this, root, () -> { applyNativeTheme(); if(siteWatch!=null) siteWatch.onFullscreenRestored(); root.requestApplyInsets(); });
+        fullscreen = new VideoFullscreen(this, root, this::applyNativeTheme, () -> {
+            applyNativeTheme();
+            if (siteWatch != null) siteWatch.onFullscreenRestored();
+        });
         webView = new WebView(this);
         webView.setBackgroundColor(CREAM);
         WebView.setWebContentsDebuggingEnabled(false);
@@ -137,7 +146,7 @@ public final class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.16.0" +
+        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.17.0" +
             (!BuildConfig.SELF_UPDATE_ENABLED || NativeUpdateManager.isStoreDistribution(this) ? " ADSEDistribution/Play" : ""));
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -442,7 +451,8 @@ public final class MainActivity extends Activity {
     }
     @SuppressWarnings("deprecation")
     private void applyNativeTheme() {
-        int background = darkTheme ? DARK : CREAM;
+        boolean immersive = fullscreen != null && fullscreen.isShowing();
+        int background = immersive ? Color.BLACK : darkTheme ? DARK : CREAM;
         int text = darkTheme ? Color.rgb(245, 234, 240) : INK;
         int accent = darkTheme ? Color.rgb(241, 152, 177) : Color.rgb(184, 63, 96);
         getWindow().setBackgroundDrawable(new ColorDrawable(background));
@@ -463,13 +473,13 @@ public final class MainActivity extends Activity {
             WindowInsetsController controller = getWindow().getInsetsController();
             if (controller != null) {
                 int mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
-                controller.setSystemBarsAppearance(darkTheme ? 0 : mask, mask);
+                controller.setSystemBarsAppearance(immersive || darkTheme ? 0 : mask, mask);
             }
         } else {
             View decor = getWindow().getDecorView();
             int flags = decor.getSystemUiVisibility();
             int mask = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
-            decor.setSystemUiVisibility(darkTheme ? flags & ~mask : flags | mask);
+            decor.setSystemUiVisibility(immersive || darkTheme ? flags & ~mask : flags | mask);
         }
     }
     private void refreshSystemTheme() {
@@ -674,7 +684,15 @@ public final class MainActivity extends Activity {
         state.putString("pending_notification_binding", notificationTaps.bindingId());
         super.onSaveInstanceState(state);
     }
-    @Override public void onConfigurationChanged(Configuration configuration) { super.onConfigurationChanged(configuration); refreshSystemTheme(); }
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus && fullscreen != null) fullscreen.refresh();
+    }
+    @Override public void onConfigurationChanged(Configuration configuration) {
+        super.onConfigurationChanged(configuration);
+        refreshSystemTheme();
+        if (fullscreen != null) fullscreen.refresh();
+    }
     @Override protected void onDestroy() {
         PlayerQuietState.LIVE.foreground(false);
         if (fullscreen != null) fullscreen.exit();

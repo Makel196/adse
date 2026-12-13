@@ -214,7 +214,11 @@ function mountedPlayer(url: string, canControl = true, chrome?: SharedPlayerChro
     manualYoutubeRate(value: number) { yt.setPlaybackRate(value); },
     deferYoutubePlay() { deferYoutubePlay = true; },
     deliverYoutubePlay() { youtubeState = 1; youtubeEvents.onStateChange({ data: 1 }); },
-    openSite() { find(tree, node => node.props?.children === "Filmi bu telefonda aç").props.onClick(); },
+    openSite() {
+      const launch = find(slot, node => node.props?.children === "Filmi bu telefonda aç");
+      assert.ok(launch, "the launch panel must be inside the slot used for Android hit testing");
+      launch.props.onClick();
+    },
     nativeStatus(status: string, presentation: string, metadata = {}) {
       const session = new URL(navigations.find(uri => uri.includes("action=open"))!).searchParams.get("session");
       window.dispatchEvent(Object.assign(new Event("adse-site-watch-status"), { detail: { session, status, presentation, message: "Oynatıcı", ...metadata } }));
@@ -309,7 +313,7 @@ it("site presentation and metadata changes do not rerun the parent's readiness o
 
 // Runs the real component's event handlers and effects with a deterministic local clock.
 // No browser, media URL, UI driver, or app account is opened by this fixture.
-function fullscreenGestureFixture(playing = false) {
+function fullscreenGestureFixture(playing = false, youtubeRole?: "host" | "guest") {
   const states = new Map<number, any>();
   const effects = new Map<number, { deps: unknown[]; cleanup?: () => void }>();
   const timers = new Map<number, { at: number; callback: () => void }>();
@@ -320,6 +324,7 @@ function fullscreenGestureFixture(playing = false) {
   const document = Object.assign(new EventTarget(), { visibilityState: "visible", fullscreenElement: null as any,
     exitFullscreen() { document.fullscreenElement = null; document.dispatchEvent(new Event("fullscreenchange")); return Promise.resolve(); } });
   const window = Object.assign(new EventTarget(), { location: { origin: "https://adse.example.invalid" },
+    YT: { Player: class {} },
     setTimeout(callback: () => void, delay: number) { timers.set(++timerId, { at: clock + delay, callback }); return timerId; },
     clearTimeout(id: number) { timers.delete(id); }, setInterval() { return 1; }, clearInterval() {},
   });
@@ -340,8 +345,8 @@ function fullscreenGestureFixture(playing = false) {
   const actualRequire = createRequire(import.meta.url);
   const module = { exports: {} as any };
   vm.runInNewContext(bundle, { module, exports: module.exports, require: (name: string) => name === "react" ? hooks : actualRequire(name),
-    document, window, performance: { now: () => clock }, navigator: { userAgent: "Chrome" }, URL, URLSearchParams, DOMException });
-  let props = { source: parseWatchSource("https://media.example.invalid/gesture.mp4"), canControl: true, connected: true,
+    document, window, setTimeout: window.setTimeout, clearTimeout: window.clearTimeout, performance: { now: () => clock }, navigator: { userAgent: "Chrome" }, URL, URLSearchParams, DOMException });
+  let props = { source: parseWatchSource(youtubeRole ? "https://youtu.be/M7lc1UVf-VE" : "https://media.example.invalid/gesture.mp4"), canControl: youtubeRole !== "guest", connected: true,
     chrome: { playing, ready: true, position: 20, duration: 300, volume: 60, rate: 1, quiet: false, canSync: true, localPlaybackRequired: false,
       onTogglePlayback() {}, onSeek() {}, onVolumeChange() {}, onSync() {}, onEnableLocalPlayback() {}, onCast() {}, onRateChange() {}, onQuietChange() {} },
     onReady() {}, onPlayback: (...args: unknown[]) => playback.push(args), onError() {}, onAutoplayBlocked() {} };
@@ -362,11 +367,12 @@ function fullscreenGestureFixture(playing = false) {
       dirty = false; cursor = 0; pending = [];
       const outer = module.exports.SharedVideoPlayer.render(props, handle);
       tree = outer.type.render(outer.props, handle);
-      tree.props.ref.current = rootDom; video().props.ref.current = media;
+      tree.props.ref.current = rootDom;
+      if (video()) video().props.ref.current = media;
       pending.forEach(effect => effect());
     } while (dirty);
   }
-  render(); video().props.onLoadedMetadata(); render();
+  render(); video()?.props.onLoadedMetadata(); render();
   const blank = { closest: () => null };
   const control = { closest: () => ({}) };
   const event = (target: any = blank, extra: Record<string, unknown> = {}) => ({
@@ -379,7 +385,13 @@ function fullscreenGestureFixture(playing = false) {
   }
   return { playback, blank, control, fire,
     get visible() { return chrome().props.visible; }, get timers() { return timers.size; },
-    enter() { chrome().props.onFullscreen(); render(); },
+    enter() {
+      if (youtubeRole) find(tree, node => node.props?.children === "Bu telefonda tam ekran").props.onClick();
+      else chrome().props.onFullscreen();
+      render();
+    },
+    iframe() { return find(tree, node => node.type === "iframe"); },
+    extraContent() { return find(tree, node => node.type === "p" || node.props?.onClick || node.props?.onMenuOpenChange); },
     exit() { void document.exitFullscreen(); render(); },
     update(next: Partial<typeof props.chrome>) { props = { ...props, chrome: { ...props.chrome, ...next } }; render(); },
     menu(open: boolean) { chrome().props.onMenuOpenChange(open); render(); },
@@ -396,6 +408,21 @@ function fullscreenGestureFixture(playing = false) {
 }
 
 describe("real fullscreen blank-tap handlers", () => {
+  it("keeps the same YouTube iframe without any ADSE footer for each role until local exit", () => {
+    for (const role of ["host", "guest"] as const) {
+      const f = fullscreenGestureFixture(true, role);
+      const player = f.iframe();
+      assert.ok(f.extraContent());
+      f.enter();
+      assert.equal(f.extraContent(), null);
+      assert.equal(f.iframe().key, player.key);
+      assert.equal(f.iframe().props.src, player.props.src);
+      f.exit();
+      assert.ok(f.extraContent());
+      assert.deepEqual(f.playback, []);
+      f.dispose();
+    }
+  });
   it("leaves the inline video unobstructed while playing and reveals controls on tap or pause", () => {
     const f = fullscreenGestureFixture(true);
     f.advance(3000); assert.equal(f.visible, false);

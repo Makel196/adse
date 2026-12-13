@@ -71,6 +71,7 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
         callbacks.current.onPlayback(state.playing, state.position, state.rate);
       },
       onSync() { if (isCurrent() && callbacks.current.connected !== false) callbacks.current.chrome?.onSync(); },
+      onDockRequest() { if (isCurrent()) centerPlayer(); },
       onCastStatus(status, message) {
         if (!isCurrent()) return;
         setCast({ status, message });
@@ -126,11 +127,14 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
     setVolume(volume, userInitiated = false) { controller.current?.setVolume(volume, userInitiated); },
   }));
   const opening = status === "opening";
+  function centerPlayer() {
+    if (inline) slot.current?.scrollIntoView({ block: "center", behavior: "instant" });
+    slotObserver.current?.refresh();
+  }
   function open() {
     // Bring the target into the sheet's visible scroll area before the site covers it.
     // The native open itself remains synchronous with this real tap.
-    if (inline) slot.current?.scrollIntoView({ block: "center", behavior: "instant" });
-    slotObserver.current?.refresh();
+    centerPlayer();
     if (!controller.current?.open()) { setStatus("error"); setMessage("Film penceresi açılamadı. Birkaç saniye sonra yeniden dene."); }
   }
   function toggleFullscreen() {
@@ -150,16 +154,18 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
   if (inline) return <div data-native-site-player style={{ width: "100%", minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
     <Squircle radius={radii.media} background={docked ? "#101014" : colors.mintSoft} clip style={{ width: "100%", minWidth: 0 }}>
     <Squircle radius={radii.media} background={docked ? "#101014" : colors.mintSoft} clip style={{ width: "100%", aspectRatio: "16 / 9", position: "relative", overflow: "hidden", minHeight: docked ? undefined : 195 }}>
-      <div ref={slot} data-native-site-slot role="img" aria-label="Birlikte izlediğimiz filmin oynatıcı alanı" aria-hidden={docked}
+      {/* The Android view docks only if the element under the slot's center belongs
+          to this slot. Keep the launcher inside so it cannot mask its own target. */}
+      <div ref={slot} data-native-site-slot role="group" aria-label="Birlikte izlediğimiz filmin oynatıcı alanı" aria-hidden={docked}
         style={{ position: "absolute", inset: 0 }}>
+        {!docked && <div style={{ display: "grid", alignContent: "center", gap: 9, textAlign: "center", minHeight: "100%", position: "relative", padding: 14 }}>
+          <strong style={{ fontSize: 14, overflowWrap: "anywhere" }}>{props.canControl === false ? "İzleme odasına katıldın" : "Film odada hazır"}</strong>
+          <span style={{ fontSize: 12, lineHeight: 1.5, color: colors.textSecondary }}>{props.canControl === false
+            ? "Bu telefonda da filmi aç ve Oynat’a dokun. ADSE seni yöneticinin izlediği sahneye götürür."
+            : "Filmi burada açıp Oynat’a dokun. Diğer telefon sana eşitlenecek."}</span>
+          <Button fullWidth icon="play-video" disabled={!bridgeReady || props.connected === false || opening} onClick={open}>{opening ? "Oynatıcı hazırlanıyor…" : "Filmi bu telefonda aç"}</Button>
+        </div>}
       </div>
-      {!docked && <div style={{ display: "grid", alignContent: "center", gap: 9, textAlign: "center", minHeight: "100%", position: "relative", padding: 14 }}>
-        <strong style={{ fontSize: 14, overflowWrap: "anywhere" }}>{props.canControl === false ? "İzleme odasına katıldın" : "Film odada hazır"}</strong>
-        <span style={{ fontSize: 12, lineHeight: 1.5, color: colors.textSecondary }}>{props.canControl === false
-          ? "Bu telefonda da filmi aç ve Oynat’a dokun. ADSE seni yöneticinin izlediği sahneye götürür."
-          : "Filmi burada açıp Oynat’a dokun. Diğer telefon sana eşitlenecek."}</span>
-        <Button fullWidth icon="play-video" disabled={!bridgeReady || props.connected === false || opening} onClick={open}>{opening ? "Oynatıcı hazırlanıyor…" : "Filmi bu telefonda aç"}</Button>
-      </div>}
     </Squircle>
     {docked && presentation !== "fullscreen" && chrome && <WatchPlayerChrome chrome={chrome} canControl={props.canControl} connected={props.connected} onFullscreen={toggleFullscreen} castLabel={castSupported ? "Filmi TV’ye gönder" : undefined} />}
     </Squircle>

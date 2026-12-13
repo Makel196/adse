@@ -196,6 +196,7 @@ public final class SiteWatchController {
         },()->{
             if(view==player&&localExpanded&&listener.current(mainGeneration,mainNonce)) listener.toggleQuiet();
         },()->control("sync",null));
+        chrome.onDock(this::retryDock);
         chrome.theme(dark);
         if (!target.legacy && !target.direct) chrome.siteHost(Uri.parse(target.pageOrigin).getHost());
         player.setWebChromeClient(new WebChromeClient() {
@@ -338,11 +339,28 @@ public final class SiteWatchController {
         try { frame.proxy.postMessage(new JSONObject().put("generation",viewerGeneration).put("document",frame.document).put("serial",commandSerial).put("command","present").put("mode",mode).toString()); }
         catch(RuntimeException|org.json.JSONException ignored) { /* Departed document. */ }
     }
+    /** Re-measure the existing inline target without reloading the site or touching the room clock. */
+    private void retryDock() {
+        if (view == null || opened == null || active == null || !firstPlayed || !localStarted ||
+            !"page".equals(presentation) || !"ready".equals(status) || focusSerial != 0 ||
+            fullscreen.isShowing() || !listener.current(mainGeneration, mainNonce)) return;
+        if (shell == null) {
+            chrome.status("Video alanı henüz bulunamadı. Varsa Oynatıcı seç’e dokun.");
+            return;
+        }
+        focusAttempted = false;
+        try {
+            listener.event("adse-site-watch-control", new JSONObject().put("session",opened.session)
+                .put("action","dock"), mainGeneration);
+        } catch (org.json.JSONException ignored) { /* The last known layout may still be valid. */ }
+        tryFocus();
+    }
     private void tryFocus() {
         if(view==null||active==null||shell==null||!firstPlayed||layout==null||!layout.visible||focusAttempted||focusSerial!=0||fullscreen.isShowing()||!listener.current(mainGeneration,mainNonce)) return;
         placement=mapLayout(layout); if(placement==null) return;
         if(!nextCommand()) return;
         focusAttempted=true; focusSerial=commandSerial; playerFocused=false; shellFocused=false;
+        chrome.showDock(false);
         present(active,"player"); if (shell!=active) present(shell,"player"); handler.postDelayed(focusTimeout,5000);
     }
     private void acknowledge(Frame frame,JSONObject sample) throws org.json.JSONException {
@@ -542,6 +560,8 @@ public final class SiteWatchController {
         } catch(org.json.JSONException ignored) { /* Only finite primary controls; the room remains authoritative. */ }
     }
     private void updateChrome() { if(chrome!=null) {
+        chrome.showDock(active != null && firstPlayed && localStarted && focusSerial == 0 &&
+            "ready".equals(status) && "page".equals(presentation));
         chrome.media(playing,Math.min(duration>0?duration:86400,position+(playing?Math.max(0,SystemClock.elapsedRealtime()-sampledAt)/1000.0*rate:0)),duration,volume,rate,layout!=null&&layout.canControl,listener.quiet());
         chrome.fullscreen(localExpanded,active!=null&&firstPlayed&&playerFocused&&shellFocused,"error".equals(status)||"unsupported".equals(status));
     } }
