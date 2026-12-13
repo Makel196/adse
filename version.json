@@ -1,7 +1,7 @@
 {
-  "version": "2.9.1",
-  "buildId": "2.9.1-20261213000526040",
-  "builtAt": "2026-12-13T00:05:26.040Z",
+  "version": "2.9.2",
+  "buildId": "2.9.2-20261213001920583",
+  "builtAt": "2026-12-13T00:19:20.583Z",
   "android": {
     "runtimeVersion": "2.9",
     "version": "2.9.0",
@@ -10,5 +10,5 @@
     "size": 3051145,
     "url": "https://github.com/Makel196/adse/releases/download/v2.9.0/ADSE.apk"
   },
-  "notes": "İzleme odasından sevgiline özel birlikte izleme daveti gönderebilirsin. Daveti kabul edince aynı odaya katılır. Geçici izleme bağlantısı hataları bağlantı düzeldiğinde temizlenir."
+  "notes": "Ayarlara dönüş düğmesi soft renk, squircle köşeler, daha okunaklı yazı ve rahat dokunma alanıyla yenilendi."
 }
