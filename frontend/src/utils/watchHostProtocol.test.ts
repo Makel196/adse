@@ -20,7 +20,7 @@ const code = (await build({
     builder.onLoad({ filter: /.*/, namespace: "fixture" }, args => ({ contents: args.path === "react"
       ? "export const { useState, useRef, useCallback, useEffect } = globalThis.fixtureReact;"
       : args.path.endsWith("cloudEpoch") ? "export const newPresenceInstanceId = () => globalThis.fixtureNewId();"
-        : "export const sendRoomWatch = (...args) => globalThis.fixtureSend(...args); export const subscribeRoomWatch = (...args) => globalThis.fixtureSubscribe(...args);" }));
+        : "export const sendRoomWatch = (...args) => globalThis.fixtureSend(...args); export const subscribeRoomWatch = (...args) => globalThis.fixtureSubscribe(...args); export class WatchTransportError extends Error { constructor(code) { super('İzleme bağlantısı hazır değil.'); this.code=code; } }" }));
   } }],
 })).outputFiles[0].text;
 
@@ -98,6 +98,7 @@ function harness() {
       fixtureSend: async (roomId: string, message: any) => {
         if (!client.connected) throw new Error("offline");
         const packet = { source: client, roomId, message: clone(message) }; sent.push(packet); outbox.push(packet);
+        if (client.deferSends) return new Promise((resolve, reject) => client.pendingSends.push({ message: clone(message), resolve, reject }));
       },
       Date: class extends Date { static now() { return now; } },
       setTimeout: (fn: () => void, delay: number) => timer(fn, delay), clearTimeout: (id: number) => timers.delete(id),
@@ -105,7 +106,7 @@ function harness() {
       window: {
         setInterval: (fn: () => void, delay: number) => timer(fn, delay, true), clearInterval: (id: number) => timers.delete(id),
         addEventListener: (name: string, fn: () => void) => windowListeners.set(name, fn), removeEventListener: (name: string) => windowListeners.delete(name),
-      }, URL,
+      }, URL, Error,
     });
     vm.runInContext(code, context);
     client.render = () => {
@@ -121,6 +122,7 @@ function harness() {
     client.connection = (status: string) => { client.connected = status === "connected"; client.subscription.connection(status); flush(); };
     client.visibility = (visible: boolean) => { client.document.visibilityState = visible ? "visible" : "hidden"; docListeners.get("visibilitychange")?.(); flush(); };
     client.background = () => { windowListeners.get("adse-app-hidden")?.(); flush(); };
+    client.defer = () => { client.deferSends = true; client.pendingSends = []; };
     client.switchRoom = (roomId: string, userId = id) => { client.options = { ...client.options, roomId, userId }; dirty = true; flush(); };
     client.unmount = () => { mounted = false; for (const slot of slots) if (slot?.effect) slot.cleanup?.(); };
     clients.push(client); flush();
@@ -236,5 +238,46 @@ describe("host-led two-peer watch sessions", () => {
     oldCallback({ version: 2, serial: 1000, type: "watch-state", from: first, userId: first, partner: "adil", snapshot }); h.flush();
     assert.equal(viewer.value.snapshot, null); assert.equal(viewer.value.isHost, false);
     assert.notEqual(viewer.value.instanceId, previousInstance, "a new scope cannot reuse a departed peer's serial/identity");
+  });
+
+  it("clears a failed ACK only with a newer successful send and ignores an older late failure", async () => {
+    const h = harness(); const client = h.peer(first, "adil"); h.advance(1200);
+    await client.value.requestSync(); h.flush(); client.defer();
+    const firstSend = client.value.requestSync(); const firstFailure = assert.rejects(firstSend, /first failure/);
+    client.pendingSends[0].reject(new Error("first failure")); await firstFailure; h.flush();
+    assert.equal(client.value.error, "first failure");
+    const lateSend = client.value.requestSync(); const lateFailure = assert.rejects(lateSend, /late failure/);
+    const newSend = client.value.requestSync(); client.pendingSends[2].resolve(); await newSend; h.flush();
+    assert.equal(client.value.error, null);
+    client.pendingSends[1].reject(new Error("late failure")); await lateFailure; h.flush();
+    assert.equal(client.value.error, null, "an old error cannot overwrite a newer ACK");
+  });
+
+  it("keeps a newer send failure when an older pending send later succeeds", async () => {
+    const h = harness(); const client = h.peer(first, "adil"); h.advance(1200);
+    await client.value.requestSync(); h.flush(); client.defer();
+    const oldSend = client.value.requestSync();
+    const newSend = client.value.requestSync(); const failed = assert.rejects(newSend, /new failure/);
+    client.pendingSends[1].reject(new Error("new failure")); await failed; h.flush();
+    assert.equal(client.value.error, "new failure");
+    client.pendingSends[0].resolve(); await oldSend; h.flush(); assert.equal(client.value.error, "new failure");
+    const recovered = client.value.requestSync(); client.pendingSends[2].resolve(); await recovered; h.flush();
+    assert.equal(client.value.error, null);
+  });
+
+  it("ignores pending send outcomes from a retired connection or room", async () => {
+    const h = harness(); const client = h.peer(first, "adil"); h.advance(1200);
+    await client.value.requestSync(); h.flush(); client.defer();
+    const oldSend = client.value.requestSync(); const oldFailure = assert.rejects(oldSend, /old socket/);
+    client.connection("error"); client.connection("connected");
+    client.pendingSends[0].reject(new Error("old socket")); await oldFailure; h.flush();
+    assert.equal(client.value.error, null, "reconnected room must ignore an old socket timeout before its new ACK");
+    client.pendingSends[1].resolve(); await Promise.resolve(); await Promise.resolve(); h.flush();
+    h.advance(1200);
+    const previousRoomSend = client.value.requestSync(); const roomFailure = assert.rejects(previousRoomSend, /previous room/);
+    const pending = client.pendingSends.at(-1);
+    client.switchRoom("ffffffff-ffff-4fff-8fff-ffffffffffff");
+    pending.reject(new Error("previous room")); await roomFailure; h.flush();
+    assert.equal(client.value.error, null); assert.equal(client.value.snapshot, null);
   });
 });

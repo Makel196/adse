@@ -13,7 +13,8 @@ const fixtures: Record<string, string> = {
   "@/hooks/useAppStore": "export function useAppStore(){return globalThis.fixture.store}",
   "@/hooks/useWatchTogether": "export function useWatchTogether(){return globalThis.fixture.watch}",
   "@/hooks/useWatchVoice": "export function useWatchVoice(){return globalThis.fixture.voice}",
-  "@/services/cloudService": "export async function getRoomVoiceIceServers(){return []}",
+  "@/services/cloudService": "export async function getRoomVoiceIceServers(){return []}; export const isWatchTransportError=e=>['WATCH_NOT_READY','WATCH_DISCONNECTED','WATCH_SEND_UNCONFIRMED','WATCH_SEND_FAILED'].includes(e?.code)",
+  "@/services/watchInviteService": "export const watchInviteScopeKey=s=>JSON.stringify([s.project,s.userId,s.roomId]); export const inviteWatch=(...args)=>globalThis.fixture.invite(...args)",
   "@/components/organisms/SharedVideoPlayer": "import React from 'react';export function SharedVideoPlayer(p){globalThis.fixture.player=p;p.ref.current=globalThis.fixture.media;return React.createElement('div',{'data-player':'shared'})}",
   "@/components/molecules/BottomSheet": "import React from 'react';export function BottomSheet(p){globalThis.fixture.sheet=p;return React.createElement('div',{role:'dialog'},p.children)}",
   "@/components/atoms/Button": "import React from 'react';export function Button(p){globalThis.fixture.buttons.push(p);return React.createElement('button',{disabled:p.disabled},p.children)}",
@@ -36,12 +37,13 @@ const bundle = (await build({
 const now = 2_000_000;
 function harness({ host = false, playing = true, hostPresent = true, kind = "video" } = {}) {
   const updates: unknown[][] = [], applies: SitePlayback[] = [], volumes: number[] = [], seeks: number[] = [];
-  const buttons: any[] = [], ranges: any[] = [];
+  const buttons: any[] = [], ranges: any[] = [], invitations: any[][] = [];
   const state = { playing, position: 60, rate: 1.25 };
   let closes = 0, hangups = 0;
   const fixture = {
     buttons, player: null as any, sheet: null as any,
-    cloud: { user: { id: host ? "user-host" : "user-viewer" }, room: { id: "room-private", partner: host ? "adil" : "sevgi", members: [{ userId: "user-host" }, { userId: "user-viewer" }] }, networkOnline: true, offlineWorld: null },
+    cloud: { config: { url: "https://test.supabase.co" }, user: { id: host ? "user-host" : "user-viewer" }, room: { id: "room-private", partner: host ? "adil" : "sevgi", members: [{ userId: "user-host" }, { userId: "user-viewer" }] }, networkOnline: true, offlineWorld: null },
+    invite(...args: any[]): Promise<unknown> { invitations.push(args); return Promise.resolve({ id: "invite-id", expiresAt: now + 600000 }); },
     store: { state: { partnerProfiles: { adil: { name: "Adil" }, sevgi: { name: "Sevgi" } } } },
     watch: {
       scope: "room+current-owner", instanceId: host ? "host-instance" : "viewer-instance", connection: "connected", error: null,
@@ -72,10 +74,29 @@ function harness({ host = false, playing = true, hostPresent = true, kind = "vid
     require: (name: string) => name === "react/jsx-runtime" ? { ...jsxRuntime, jsx: captureJsx("jsx"), jsxs: captureJsx("jsxs") } : actualRequire(name),
   });
   const html = renderToStaticMarkup(React.createElement(module.exports.WatchTogetherSheet, { onClose: () => { closes++; } }));
-  return { fixture, html, buttons, ranges, updates, applies, volumes, seeks, state, closes: () => closes, hangups: () => hangups };
+  return { fixture, html, buttons, ranges, invitations, updates, applies, volumes, seeks, state, closes: () => closes, hangups: () => hangups };
 }
 
 describe("watch room host and viewer UI integration", () => {
+  it("sends a scoped partner invite without starting playback and ignores double taps while pending", async () => {
+    const h = harness();
+    let complete: () => void = () => {};
+    h.fixture.invite = (...args: any[]) => { h.invitations.push(args); return new Promise(resolve => { complete = () => resolve({}); }); };
+    const invite = h.buttons.find(button => button.children === "Birlikte izlemeye davet et");
+    assert.equal(invite.disabled, false);
+    invite.onClick(); invite.onClick();
+    assert.equal(h.invitations.length, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(h.invitations[0][0])), { project: "https://test.supabase.co", userId: "user-viewer", roomId: "room-private" });
+    assert.match(h.invitations[0][1].requestId, /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
+    assert.equal(h.invitations[0][1].sessionId, h.fixture.watch.snapshot.sessionId);
+    assert.equal(h.updates.length, 0);
+    assert.equal(h.applies.length, 0);
+    assert.equal(h.fixture.voice.status, "idle");
+    complete(); await Promise.resolve();
+    const solo = harness(); solo.fixture.cloud.room.members.splice(1);
+    solo.buttons.find(button => button.children === "Birlikte izlemeye davet et").onClick();
+    assert.equal(solo.invitations.length, 0);
+  });
   it("keeps the active viewer's controls read-only while preserving its local volume", () => {
     const h = harness();
     assert.equal(h.fixture.player.canControl, false);

@@ -10,7 +10,9 @@ Bu dosya uygulama içi gelen kutusunu ve Android kapalıyken gerçek FCM bildiri
 
 Kayıt sırası, sürüm ve değişiklik/oluşturma zaman damgaları olay sayılmaz. `watchedAt` ve `completedAt` gibi anlamlı tarihler korunur. Eksik kayıt silinmiş varsayılmaz; yeni tombstone, zaten silinmiş kayıt ve eski zaman damgalı tekrarlar sessizdir. İlişki başlangıcı ile ona bağlı özel gün tek olaydır. Soru/refleksin kazandırdığı bonus aynı olayda tutulur; bağımsız diğer bonuslar kaybolmaz. Aynı yazımda sekizden fazla değişiklik tek, sayısı sınırlı özet olur.
 
-Bir olayın gelen kutusu kaydı iki mevcut üyeye de görünür. Okunma durumu kullanıcıya özeldir. Eski kullanıcı cihaz anahtarıyla değiştirildiğinde yeni hesap yalnız kendi üyeliğinin izin verdiği dünya olaylarını okuyabilir. Olaylar ortak aşk notlarına veya başka JSON alanlarına yazılmaz.
+Ortak kayıt olayının gelen kutusu kaydı iki mevcut üyeye de görünür. Okunma durumu kullanıcıya özeldir. Eski kullanıcı cihaz anahtarıyla değiştirildiğinde yeni hesap yalnız kendi üyeliğinin izin verdiği dünya olaylarını okuyabilir. Olaylar ortak aşk notlarına veya başka JSON alanlarına yazılmaz.
+
+2.9.1 izleme daveti yalnız diğer üyeye gider. `202612130006_watch_invites.sql` davet tablosu ile bildirim alıcısını ekler; gönderen/alıcı sunucu üyeliğinden türetilir. Davet 10 dakika geçerlidir, yeni davet için 30 saniye beklenir, aynı istek kimliği tekrar bildirim üretmez. Bildirime dokunmak kabul/ret seçimini açar; kabul RPC’si doğrulanınca izleme odasına gidilir. Kaynak URL yalnız özel davet RPC’sindedir; bildirim veya FCM verisine konmaz. Gelen kutusu geçmişi kabul/ret/süre dolmasından sonra korunur, push ise yalnız geçerli ve bekleyen davete gönderilir. Bu koşullar claim, resolve ve complete sırasında yeniden kontrol edilir. Mevcut özel Realtime kanalı yalnız gelen kutusunu yenileme işareti verir; 15 saniyelik görünür uygulama yoklaması yedektir.
 
 Eski bir dünyada eksik koleksiyonların boş liste/harita ile tamamlanması ve sıfır zaman damgalı boş veya eski kişisel isim/ruh hâli metadata’sının ilk kez eklenmesi bildirim değildir. İlk gerçek isim/ruh hâli düzenlemesi pozitif düzenleme zamanı taşıdığında normal olay üretir.
 
@@ -18,7 +20,7 @@ Geçmiş tamamlama yalnız mevcut, silinmemiş ve gerçek tarih bilgisi bulunan 
 
 ## Veritabanı kurulumu
 
-Mevcut ADSE projesine yalnız `supabase/migrations/202612120005_notifications.sql` migration dosyasını yönetici olarak uygulayın. Sıfırdan kurulumda `supabase/schema.sql` aynı ek bölümü içerir. Migration mevcut dünyaları silmez ve geçmişten bildirim oluşturmaz.
+Mevcut ADSE projesine önce `supabase/migrations/202612120005_notifications.sql`, ardından `supabase/migrations/202612130006_watch_invites.sql` dosyasını yönetici olarak uygulayın. Sıfırdan kurulumda `supabase/schema.sql` iki ek bölümü de içerir. Migration’lar mevcut dünyaları silmez ve geçmişten telefon bildirimi oluşturmaz. Canlı ADSE projesinde ikisi de uygulanmıştır.
 
 Yeni tablolar:
 
@@ -115,7 +117,7 @@ Normal birim kontrolleri:
 
 ```text
 cd frontend
-npx tsx --test ../supabase/functions/push-dispatch/handler.test.ts
+npm run test:push
 ```
 
 Handler testleri gerçek WebCrypto ile sahte/geçici RSA anahtarında OAuth imzasını doğrular; tüm dış ağlar taklittir. Yetkisiz istekler, sabit hedefler, iki alıcı, eşleşme filtresi, üyelik kaldırma, hata gizliliği, süresi dolmuş token, yayın manifesti ve boyut/zaman sınırları kapsanır. SQL statik izin kontrolleri canlı PostgreSQL testi diye sunulmaz.
@@ -127,7 +129,7 @@ $fixture = Join-Path $env:TEMP 'adse-notifications-pglite'
 npm install --prefix $fixture --no-save --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.6.3
 $env:ADSE_PGLITE_MODULE = Join-Path $fixture 'node_modules\@electric-sql\pglite\dist\index.js'
 cd frontend
-npx tsx --test ../supabase/functions/push-dispatch/handler.test.ts
+npm run test:push
 Remove-Item Env:\ADSE_PGLITE_MODULE
 ```
 

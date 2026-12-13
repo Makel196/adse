@@ -146,7 +146,7 @@ async function brokerFixture() {
   const model: any = {
     user: { id: first, email: null, is_anonymous: true },
     room: { id: roomId, partner: "adil", revision: 1, serverNow: "2026-12-12T12:00:00.000Z", members: [{ userId: first, partner: "adil", lastSeenAt: null, activeUntil: null }, { userId: second, partner: "sevgi", lastSeenAt: null, activeUntil: null }] },
-    channels: [], sent: [], removed: 0, socketConnected: true, authCallback: null,
+    channels: [], sent: [], rpcCalls: [], removed: 0, socketConnected: true, authCallback: null,
     documentListeners: new Map(), invoked: [], voiceIce: { data: { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] }, error: null },
   };
   const storage = new Map<string, string>();
@@ -155,14 +155,14 @@ async function brokerFixture() {
       getSession: async () => ({ data: { session: { user: model.user } }, error: null }),
       onAuthStateChange: (callback: unknown) => { model.authCallback = callback; return { data: { subscription: { unsubscribe() {} } } }; },
     },
-    rpc: async () => ({ data: model.room, error: null }),
+    rpc: async (name: string, args: unknown) => { model.rpcCalls.push({ name, args }); return { data: model.room, error: null }; },
     functions: { invoke: async (name: string, options: unknown) => { model.invoked.push({ name, options }); return model.voiceIceInvoke ? model.voiceIceInvoke() : model.voiceIce; } },
     channel: (name: string, options: any) => {
       const channel: any = {
         name, options, state: "closed", handlers: [], socket: { isConnected: () => model.socketConnected },
         on(type: string, filter: any, callback: any) { assert.notEqual(channel.state, "joined", "handlers must be added before subscribe"); channel.handlers.push({ type, filter, callback }); return channel; },
         subscribe(callback: any) { channel.status = callback; channel.state = "joined"; callback("SUBSCRIBED"); return channel; },
-        async send(message: unknown) { assert.equal(channel.state, "joined"); assert.equal(model.socketConnected, true); model.sent.push(message); return "ok"; },
+        async send(message: unknown) { assert.equal(channel.state, "joined"); assert.equal(model.socketConnected, true); model.sent.push(message); if (model.sendThrows) throw model.sendThrows; return model.sendResult ?? "ok"; },
       };
       model.channels.push(channel);
       return channel;
@@ -184,7 +184,11 @@ async function brokerFixture() {
   const api = module.exports;
   api.configureCloud({ url: "https://watch.example.invalid", publishableKey: "sb_publishable_fixture_only_123456" });
   const room = await api.getMyRoom();
-  return { api, model, room, emit(payload: unknown, channel = model.channels.at(-1)) { channel.handlers.find((entry: any) => entry.type === "broadcast").callback({ payload }); } };
+  return {
+    api, model, room,
+    emit(payload: unknown, channel = model.channels.at(-1)) { channel.handlers.find((entry: any) => entry.type === "broadcast").callback({ payload }); },
+    notify(payload: unknown, channel = model.channels.at(-1)) { channel.handlers.find((entry: any) => entry.type === "postgres_changes" && entry.filter.table === "adse_notifications").callback(payload); },
+  };
 }
 
 describe("private watch channel broker", () => {
@@ -215,7 +219,7 @@ describe("private watch channel broker", () => {
     let received = 0;
     api.subscribeRoomWatch(room.id, () => received++, () => {});
     const stop = api.subscribeRoomPresence(room, () => {}, () => {});
-    await assert.rejects(api.sendRoomWatch(second, { type: "watch-request" }), /hazır değil/);
+    await assert.rejects(api.sendRoomWatch(second, { type: "watch-request" }), { code: "WATCH_NOT_READY" });
     await assert.rejects(api.sendRoomWatch(room.id, { text: "x".repeat(65536) }), /büyük/);
     emit({ text: "x".repeat(65536) });
     assert.equal(received, 0);
@@ -233,7 +237,7 @@ describe("private watch channel broker", () => {
     const stop = api.subscribeRoomPresence(room, () => {}, () => {});
     model.authCallback("SIGNED_IN", { user: { id: second, email: null, is_anonymous: true } });
     emit({ type: "voice-offer" });
-    await assert.rejects(api.sendRoomWatch(room.id, { type: "watch-request" }), /hazır değil/);
+    await assert.rejects(api.sendRoomWatch(room.id, { type: "watch-request" }), { code: "WATCH_NOT_READY" });
     assert.equal(received, 0);
     assert.equal(model.sent.length, 0);
     stop();
@@ -248,7 +252,7 @@ describe("private watch channel broker", () => {
     model.room = { ...model.room, id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd" };
     const nextRoom = await api.getMyRoom();
     emit({ type: "voice-offer" }, oldChannel);
-    await assert.rejects(api.sendRoomWatch(room.id, { type: "watch-request" }), /hazır değil/);
+    await assert.rejects(api.sendRoomWatch(room.id, { type: "watch-request" }), { code: "WATCH_NOT_READY" });
     assert.equal(received, 0);
     const stopNew = api.subscribeRoomPresence(nextRoom, () => {}, () => {});
     stopOld(); stopOld();
@@ -276,6 +280,50 @@ describe("private watch channel broker", () => {
     await assert.rejects(api.sendRoomWatch(room.id, { type: "watch-state" }), /kesildi/);
     assert.equal(model.sent.length, 3);
     stop();
+  });
+  it("distinguishes unconfirmed ACKs from failed sends without exposing provider details", async () => {
+    const { api, model, room } = await brokerFixture();
+    const stop = api.subscribeRoomPresence(room, () => {}, () => {});
+    model.sendResult = "timed out";
+    await assert.rejects(api.sendRoomWatch(room.id, { type: "watch-request" }), (error: any) =>
+      api.isWatchTransportError(error) && error.code === "WATCH_SEND_UNCONFIRMED" && /doğrulanamadı/.test(error.message));
+    model.sendResult = "error";
+    await assert.rejects(api.sendRoomWatch(room.id, { type: "voice-offer" }), (error: any) => api.isWatchTransportError(error) && error.code === "WATCH_SEND_FAILED");
+    model.sendThrows = new Error("provider-private-detail");
+    await assert.rejects(api.sendRoomWatch(room.id, { type: "watch-request" }), (error: any) =>
+      api.isWatchTransportError(error) && error.code === "WATCH_SEND_FAILED" && !error.message.includes("provider-private-detail"));
+    assert.equal(api.isWatchTransportError(new Error("player error")), false);
+    stop();
+  });
+  it("fans out exact-room notification invalidations without adding or owning a channel", async () => {
+    const { api, model, room, notify } = await brokerFixture();
+    let changed = 0, other = 0;
+    const stopInbox = api.subscribeRoomNotifications(room.id, () => changed++);
+    const stopOther = api.subscribeRoomNotifications(second, () => other++);
+    assert.equal(model.channels.length, 0);
+    const stopPresence = api.subscribeRoomPresence(room, () => {}, () => {});
+    assert.equal(model.channels.length, 1);
+    notify({ new: { room_id: second } }); assert.equal(changed, 0);
+    notify({ new: { room_id: room.id } }); assert.equal(changed, 1); assert.equal(other, 0);
+    model.document.visibilityState = "hidden"; notify({ new: { room_id: room.id } }); assert.equal(changed, 1);
+    model.document.visibilityState = "visible";
+    stopInbox(); notify({ new: { room_id: room.id } }); assert.equal(changed, 1); assert.equal(model.removed, 0);
+    const stopNext = api.subscribeRoomNotifications(room.id, () => changed++);
+    model.authCallback("SIGNED_IN", { user: { id: second, email: null, is_anonymous: true } });
+    notify({ new: { room_id: room.id } }); assert.equal(changed, 1);
+    stopNext(); stopOther(); stopPresence();
+  });
+  it("allows only the private watch invitation RPCs with the verified user and exact room", async () => {
+    const { api, model, room } = await brokerFixture();
+    for (const name of ["adse_invite_watch", "adse_get_watch_invite", "adse_reply_watch_invite"]) {
+      await api.callPrivateRoomRpc(name, { p_room: second, p_invite: first }, { userId: first, roomId: room.id });
+      assert.equal(model.rpcCalls.at(-1).name, name); assert.equal(model.rpcCalls.at(-1).args.p_room, room.id);
+    }
+    const before = model.rpcCalls.length;
+    await assert.rejects(api.callPrivateRoomRpc("adse_invite_watch", {}, { userId: second, roomId: room.id }), /Hesap/);
+    await assert.rejects(api.callPrivateRoomRpc("adse_invite_watch", {}, { userId: first, roomId: second }), /Hesap/);
+    await assert.rejects(api.callPrivateRoomRpc("adse_arbitrary", {}, { userId: first, roomId: room.id }), /tanınmıyor/);
+    assert.equal(model.rpcCalls.length, before);
   });
 });
 

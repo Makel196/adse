@@ -43,9 +43,11 @@ import {
 } from "@/services";
 import { useAppUpdates } from "@/hooks/useAppUpdates";
 import { useNotifications } from "@/hooks/useNotifications";
+import { useWatchInvitations } from "@/hooks/useWatchInvitations";
+import type { WatchInvitation } from "@/services/watchInviteService";
 import { notificationHeading, type AppNotification } from "@/utils/notifications";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
-import { syncCloudState } from "@/services/cloudService";
+import { subscribeRoomNotifications, syncCloudState } from "@/services/cloudService";
 import { playSound, type SoundCue } from "@/services/soundService";
 import { getPartners, normalizePartnerName } from "@/utils/partners";
 import { isMusicText, serializeMusic, type MusicContent } from "@/utils/music";
@@ -63,6 +65,7 @@ export interface ToastMessage {
   text: string;
   tone: "info" | "success" | "danger";
 }
+export interface NotificationDestination { id: string; category: string; entityId?: string; watchUrl?: string }
 
 interface AppContextValue {
   state: CoupleAppState;
@@ -76,7 +79,8 @@ interface AppContextValue {
   toast: ToastMessage | null;
   updates: ReturnType<typeof useAppUpdates>;
   notifications: ReturnType<typeof useNotifications>;
-  notificationDestination: { id: string; category: string; entityId?: string } | null;
+  notificationDestination: NotificationDestination | null;
+  watchInvites: ReturnType<typeof useWatchInvitations>;
   openNotification: (notification: AppNotification) => void;
   setActivePartner: (partner: PartnerId) => void;
   setActiveTab: (tab: TabId) => void;
@@ -200,7 +204,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [syncSheetOpen, setSyncSheetOpen] = useState(false);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const updates = useAppUpdates();
-  const [notificationDestination, setNotificationDestination] = useState<{ id: string; category: string; entityId?: string } | null>(null);
+  const [notificationDestination, setNotificationDestination] = useState<NotificationDestination | null>(null);
 
   const stateRef = useRef(state);
   const configRef = useRef(syncConfig);
@@ -324,6 +328,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     networkOnline: cloud.networkOnline !== false && !cloud.offlineWorld,
     onNew: onNewNotifications,
   });
+  const acceptWatchInvitation = useCallback((invitation: WatchInvitation, notificationId: string) => {
+    // Enter the existing room; this URL only prefills the form and never shares or plays it.
+    notifications.setOpen(false);
+    setNotificationDestination({ id: notificationId, category: "watch", entityId: invitation.id, watchUrl: invitation.source?.url ?? "" });
+    setActiveTab("movies");
+  }, [notifications.setOpen]);
+  const watchInvites = useWatchInvitations({
+    scope: cloud.user && cloud.room && cloud.config && !cloud.offlineWorld
+      ? { project: cloud.config.url, userId: cloud.user.id, roomId: cloud.room.id } : null,
+    partner: cloud.room?.partner ?? null, networkOnline: cloud.networkOnline !== false && !cloud.offlineWorld,
+    items: notifications.items, markRead: notifications.markRead, onAccept: acceptWatchInvitation,
+  });
+  useEffect(() => {
+    if (!cloud.user || !cloud.room || !cloud.config || cloud.networkOnline === false || cloud.offlineWorld) return;
+    return subscribeRoomNotifications(cloud.room.id, () => { void notifications.refresh(); });
+  }, [notificationScopeKey, cloud.networkOnline, cloud.offlineWorld, notifications.refresh]);
   useEffect(() => {
     if (updates.hasUpdate && updates.remoteInfo) notifications.addRelease(updates.remoteInfo);
   }, [updates.hasUpdate, updates.remoteInfo?.buildId, notificationScopeKey, notifications.addRelease]);
@@ -337,11 +357,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     void notifications.markRead(notification.id);
     notifications.setOpen(false);
     if (notification.kind === "release") updates.setDialogOpen(true);
+    else if (notification.category === "watch" && notification.action === "invited") watchInvites.open(notification);
     else {
     setNotificationDestination({ id: notification.id, category: notification.category, entityId: notification.entityId });
       setActiveTab(notification.targetTab ?? "home");
     }
-  }, [notifications.markRead, notifications.setOpen, updates.setDialogOpen]);
+  }, [notifications.markRead, notifications.setOpen, updates.setDialogOpen, watchInvites.open]);
   useEffect(() => {
     const requested = notifications.requestedNotificationId;
     if (!requested) return;
@@ -1401,6 +1422,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updates,
       notifications,
       notificationDestination,
+      watchInvites,
       openNotification,
       setActivePartner,
       setActiveTab: navigateToTab,
@@ -1464,6 +1486,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updates,
       notifications,
       notificationDestination,
+      watchInvites,
       openNotification,
       navigateToTab,
       setActivePartner,

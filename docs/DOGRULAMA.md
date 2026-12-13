@@ -371,3 +371,15 @@ Direct ve Play Java derleme/lint, **454 Java politika/geometri/lifecycle kontrol
 
 
 2.9.0 yayımlandı: kaynak/etiket hedefi `04803ec`, GitHub latest `v2.9.0`, Pages `2.9.0-20261212234019618`. Değişmez APK anonim indirilerek **3.051.145 bayt** ve SHA-256 `7eb42ca5375e8d67a848b2508475f7b25b81fce09f3b6703614463a6f6881177` ile doğrulandı. Canlı version.json, ana sayfa, service worker ve latest APK aynı sürüm/bilgilerle eşleşti. Paketlenmiş font lisansının yalnız satır sonu/boşluk normalizasyonu sonrasında APK tekrar derlenip özet güncellendi. Sürüm bildirimi aracı başarılı: 7 dünya kaydı, bu açık çağrıda 0 cihaz gönderimi; otomatik tetikleyici/cron gönderimleri bu sayıda görünmeyebilir. Bu sonuç fiziksel telefon teslimi veya film oynatma doğrulaması değildir.
+
+## 2.9.1 Özel izleme daveti ve gönderim hatası
+
+13 Aralık 2026: İzleme gönderimindeki tek bir başarısız ACK, sonraki başarılı gönderimler olsa da uyarıda kalıyordu. Daha yeni gönderimin sonucu ve bağlantı nesli kontrol ediliyor; eski zaman aşımı yeni başarıyı bozamıyor. SDK zaman aşımı teslimin doğrulanamaması olarak açıklanıyor. Arayüz transport hatasını ikinci bir kalıcı yerel hataya kopyalamıyor.
+
+İzleme odasına özel davet düğmesi eklendi. Bildirim yalnız diğer üyeye görünür; kabul sunucuda doğrulandıktan sonra mevcut izleme odasına yönelir. Bağlantı yalnız forma taşınır, video paylaşımı/oynatma veya mikrofon kendiliğinden başlamaz. Proje, kullanıcı ve dünya değişiminden sonra eski yanıtlar atılır. Tekrarlanan istek aynı daveti döndürür; süre dolmuş makbuz açıkça belirtilir ve sonraki kullanıcı tıklamasında yeni istek oluşturulabilir.
+
+`202612130006_watch_invites.sql` canlı ADSE projesine uygulandı. Alıcı/üyelik RLS, 10 dakika geçerlilik, 30 saniye sınırı, kaynak doğrulama ve push claim/resolve/complete aşamalarında yeniden kontrol içerir. Süresi dolmuş veya kabul edilmiş davet bildirimi geçmişte kalır; aktif olmayan davete yeni push gönderilmez. Kaynak URL bildirim/FCM içeriğine girmez. Normal ortak kayıt ve sürüm bildirimlerinin iki üyeye gitmesi korunur.
+
+**303 arayüz**, **34 push/sunucu**, **11 ses** ve **9 yayın/Git** testi geçti. Push testlerinde gerçek PGlite ile 005→006 yükseltmesi, mahremiyet, yetkisiz çağrılar, iptal/süre ve normal bildirim regresyonu çalıştırıldı; atlanan test yok. Bağımsız kod incelemesi engelleyici bulgu bulmadı. Üretim build ve Pages dry-run geçti; Android paketi 2.9.0/code10 olarak kaldı, yeni APK gerekmiyor.
+
+İki yeni, bize ait test kullanıcısının boş test dünyasında canlı özel broadcast iki yönde ACK `ok` ve birer gerçek alım verdi (564/635 ms). Canlı SQL test dünyasında davet oluşturma, aynı istek tekrarı, gönderenin alıcı bildirimini okuyamaması, bekleme sınırı, kabul, geçmiş ve süre dolması geçti; bütün test yazıları transaction rollback ile geri alındı. Ardından test kaydı kalmadığı, authenticated RPC izni, anon engeli, tablo RLS ve bildirim publication ayrı sorguda doğrulandı. Bu kontroller fiziksel Android cihazlarda FCM teslimi, film veya ses testi değildir.

@@ -9,11 +9,12 @@ import { getPartners } from "@/utils/partners";
 import { notificationHeading } from "@/utils/notifications";
 import { useState } from "react";
 import { APK_DOWNLOAD_URL } from "@/utils/installLinks";
+import { WatchInvitePrompt } from "@/components/organisms/WatchInvitePrompt/WatchInvitePrompt";
 
 const icons: Record<string, IconName> = {
   movies: "film", savings: "piggy", games: "trophy", places: "map-pin", foods: "utensils",
   activities: "spark", dates: "calendar", notes: "heart", music: "music", poetry: "note",
-  profiles: "user", moods: "heart", relationship: "calendar", release: "gift",
+  profiles: "user", moods: "heart", relationship: "calendar", release: "gift", watch: "film",
 };
 
 export function NotificationsSheet() {
@@ -35,7 +36,7 @@ export function NotificationsSheet() {
               : "ADSE kapalıyken de dünyanızdan haber al.";
   const allowEnable = !legacyDenied && ["permission-required", "denied", "error"].includes(notifications.pushStatus);
 
-  return <BottomSheet open={notifications.open} title="Dünyamızdan haberler" onClose={() => notifications.setOpen(false)}>
+  return <><BottomSheet open={notifications.open} title="Dünyamızdan haberler" onClose={() => notifications.setOpen(false)}>
     <Surface background={colors.goldSoft} padding={16}>
       <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -91,5 +92,5 @@ export function NotificationsSheet() {
       </span>
       {!item.read && <span aria-hidden="true" style={{ width: 6, height: 6, marginTop: 6, flexShrink: 0, borderRadius: 2, background: colors.primary }} />}
     </Squircle>)}
-  </BottomSheet>;
+  </BottomSheet><WatchInvitePrompt /></>;
 }

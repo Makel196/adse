@@ -22,6 +22,7 @@ const source = buildSync({
     "@/services",
     "@/hooks/useAppUpdates",
     "@/hooks/useNotifications",
+    "@/hooks/useWatchInvitations",
     "@/hooks/useCloudAccount",
     "@/services/cloudService",
     "@/services/soundService",
@@ -74,6 +75,7 @@ function setup(initial = createInitialAppState(), initialTime = 1_000) {
     },
     "@/hooks/useAppUpdates": { useAppUpdates: () => ({}) },
     "@/hooks/useNotifications": { useNotifications: () => ({ items: [], unreadCount: 0, refresh: async () => {}, markRead: async () => {}, addRelease() {}, setOpen() {} }) },
+    "@/hooks/useWatchInvitations": { useWatchInvitations: () => ({ state: { open: false }, open() {}, accept: async () => {}, decline: async () => {}, dismiss() {}, retry() {} }) },
     "@/hooks/useCloudAccount": {
       useCloudAccount: () => ({
         loading: false,

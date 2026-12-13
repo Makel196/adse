@@ -63,6 +63,7 @@ describe("private notification inbox", () => {
     assert.equal(notificationHeading(notice(1, { category: "music", action: "deleted" }), names), "Adil bir şarkıyı kaldırdı");
     assert.equal(notificationHeading(notice(1, { category: "poetry", actor: "sevgi" }), names), "Sevgi yeni bir şiir bıraktı");
     assert.equal(notificationHeading(notice(1, { category: "moods", action: "updated" }), { adil: "  Deniz  ", sevgi: "Ece" }), "Deniz ruh hâlini güncelledi");
+    assert.equal(notificationHeading(notice(1, { category: "watch", action: "invited", actor: "sevgi" }), names), "Sevgi seni birlikte izlemeye davet etti");
   });
 
   it("retains server headings for releases, summaries, unknown changes and unnamed actors", () => {
@@ -83,6 +84,7 @@ describe("private notification inbox", () => {
     assert.equal(items.find((item) => item.id === uuid(2))!.targetTab, "home");
     assert.equal(notificationTarget("savings"), "savings");
     assert.equal(notificationTarget("games"), "games");
+    assert.equal(notificationTarget("watch"), "movies");
     for (const category of ["places", "foods", "activities", "dates", "notes", "music"]) assert.equal(notificationTarget(category), "explore");
     assert.equal(notificationTarget("poetry"), "home");
     for (const changed of [null, {}, { ...raw, id: "wrong" }, { ...raw, actor: "unknown" }, { ...raw, createdAt: "bad" }, { ...raw, read: "yes" }]) {

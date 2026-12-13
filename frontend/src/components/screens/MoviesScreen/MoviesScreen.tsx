@@ -16,6 +16,7 @@ import { WatchTogetherSheet } from "@/components/organisms/WatchTogetherSheet/Wa
 import { splitNoteLinks } from "@/utils/noteLinks";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
+import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { notificationTargetId, NOTIFICATION_RECORD_MISSING, useNotificationTarget } from "@/hooks/useNotificationTarget";
 
 type MovieFilter = MovieStatus | "all";
@@ -38,6 +39,7 @@ const COVER_COLORS = [
 ];
 
 export function MoviesScreen() {
+  const cloud = useCloudAccount();
   const {
     state,
     activePartner,
@@ -59,6 +61,11 @@ export function MoviesScreen() {
   const [genre, setGenre] = useState("");
   const [note, setNote] = useState("");
   const [watchUrl, setWatchUrl] = useState<string | null>(null);
+  const watchIdentity = JSON.stringify([cloud.config?.url, cloud.user?.id, cloud.room?.id]);
+  useEffect(() => { setWatchUrl(null); }, [watchIdentity]);
+  useEffect(() => {
+    if (notificationDestination?.category === "watch") setWatchUrl(notificationDestination.watchUrl ?? "");
+  }, [notificationDestination]);
   const activeMovies = useMemo(
     () => state.movies.filter((m) => !m.deleted),
     [state.movies],

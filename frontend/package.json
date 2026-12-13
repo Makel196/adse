@@ -1,7 +1,7 @@
 {
   "name": "adse-frontend",
   "private": true,
-  "version": "2.9.0",
+  "version": "2.9.1",
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",
@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/utils/*.test.ts",
     "test:voice": "tsx --test ../supabase/functions/voice-ice/handler.test.ts",
-    "test:push": "tsx --test ../supabase/functions/push-dispatch/handler.test.ts"
+    "test:push": "tsx --test ../supabase/functions/push-dispatch/*.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.120.0",

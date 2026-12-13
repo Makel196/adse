@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PartnerId } from "@shared/types";
-import { sendRoomWatch, subscribeRoomWatch, type CloudConnection } from "@/services/cloudService";
+import { sendRoomWatch, subscribeRoomWatch, WatchTransportError, type CloudConnection } from "@/services/cloudService";
 import { newPresenceInstanceId } from "@/utils/cloudEpoch";
 import {
   isWatchHost, parseWatchEnvelope, parseWatchSource, shouldAcceptWatchSnapshot, watchPosition, watchMaxPosition,
@@ -14,6 +14,7 @@ interface Run {
   connection: CloudConnection; snapshot: WatchSnapshot | null; peers: Map<string, WatchPeer>; clock: number;
   holdUntil: number; claimUntil: number; hostGone: boolean; retiredSessions: Set<string>;
   foreground: boolean; receipts: Map<string, { serial: number; userId: string; partner: PartnerId }>;
+  transportGeneration: number; outcomeSerial: number;
 }
 const HOST_TTL = 25000;
 const DISCOVERY_MS = 1200;
@@ -53,12 +54,14 @@ export function useWatchTogether({ enabled, roomId, userId, partner }: WatchOpti
     ...(type === "watch-leave" && run.snapshot ? { sessionId: run.snapshot.sessionId } : {}), ...(snapshot ? { snapshot } : {}),
   }), []);
   const send = useCallback(async (run: Run, message: WatchEnvelope) => {
-    if (!current(run) || run.connection !== "connected" || !run.foreground && message.type !== "watch-leave") throw new Error("Birlikte izleme bağlantısını bekle.");
+    if (!current(run) || run.connection !== "connected" || !run.foreground && message.type !== "watch-leave") throw new WatchTransportError("WATCH_NOT_READY");
+    const transport = run.transportGeneration;
+    const acceptsOutcome = () => current(run) && run.connection === "connected" && transport === run.transportGeneration && message.serial >= run.outcomeSerial;
     try {
       await sendRoomWatch(run.roomId, message);
-      if (!current(run)) return;
+      if (acceptsOutcome()) { run.outcomeSerial = message.serial; show(run, null); }
     } catch (cause) {
-      if (current(run)) show(run, cause instanceof Error ? cause.message : "İzleme mesajı iletilemedi.");
+      if (acceptsOutcome()) { run.outcomeSerial = message.serial; show(run, cause instanceof Error ? cause.message : "İzleme mesajı iletilemedi."); }
       throw cause;
     }
   }, [current, show]);
@@ -77,7 +80,7 @@ export function useWatchTogether({ enabled, roomId, userId, partner }: WatchOpti
       setView(initialView(scope, "offline"));
       return;
     }
-    const run: Run = { scope, active: true, roomId, userId, partner, instanceId, connection: "connecting", snapshot: null, peers: new Map(), clock: 0, holdUntil: 0, claimUntil: 0, hostGone: false, retiredSessions: new Set(), foreground: document.visibilityState === "visible", receipts: new Map() };
+    const run: Run = { scope, active: true, roomId, userId, partner, instanceId, connection: "connecting", snapshot: null, peers: new Map(), clock: 0, holdUntil: 0, claimUntil: 0, hostGone: false, retiredSessions: new Set(), foreground: document.visibilityState === "visible", receipts: new Map(), transportGeneration: 0, outcomeSerial: 0 };
     runRef.current = run;
     show(run, null);
     let discoveryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -136,6 +139,7 @@ export function useWatchTogether({ enabled, roomId, userId, partner }: WatchOpti
       }, connection => {
         if (!current(run)) return;
         const wasConnected = run.connection === "connected";
+        if (run.connection !== connection) run.transportGeneration++;
         run.connection = connection;
         if (connection === "connected" && !wasConnected) {
           // Retain the previous owner and heartbeat TTL while the socket reconnects.
@@ -205,7 +209,7 @@ export function useWatchTogether({ enabled, roomId, userId, partner }: WatchOpti
 
   const requireRun = useCallback((): Run => {
     const run = runRef.current;
-    if (!run || !current(run) || !run.foreground || run.connection !== "connected") throw new Error("Önce birlikte izleme odasına bağlan.");
+    if (!run || !current(run) || !run.foreground || run.connection !== "connected") throw new WatchTransportError("WATCH_NOT_READY");
     return run;
   }, [current]);
   const shareSource = useCallback(async (input: WatchSource) => {

@@ -235,7 +235,7 @@ describe("notification SQL static permission guards (not a live PostgreSQL execu
   });
   it("uses update-only authenticated server events, bounded summaries and durable leases/retries", () => {
     const schema = readFileSync(new URL("../../schema.sql", import.meta.url), "utf8").replace(/\r\n?/g, "\n").trimEnd();
-    assert.ok(schema.endsWith(sql.replace(/\r\n?/g, "\n").trimEnd()));
+    assert.ok(schema.includes(sql.replace(/\r\n?/g, "\n").trimEnd()));
     assert.match(sql, /create trigger adse_state_notifications after update of payload/);
     assert.match(sql, /auth\.uid\(\) is null or auth\.role\(\)<>'authenticated'/);
     for (const key of ["movies", "savingEntries", "savingGoals", "challenges", "quizRounds", "places", "foods", "activities", "specialDates", "loveNotes", "monthlyTargets", "partnerProfiles", "partnerStatuses", "reflexRecords", "bonusPoints", "relationshipStartDate"]) assert.ok(sql.includes(`'${key}'`));

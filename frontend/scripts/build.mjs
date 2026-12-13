@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Desteklenen film oynatıcıları ilk oynatma sonrası ADSE izleme alanına yerleşir. Film açılış başlığı ADSE temasına uyar; yönetici kontrolleri, yerel ses ve tam ekran uygulamanın içindedir. Android 2.9 gereklidir.",
+          "İzleme odasından sevgiline özel birlikte izleme daveti gönderebilirsin. Daveti kabul edince aynı odaya katılır. Geçici izleme bağlantısı hataları bağlantı düzeldiğinde temizlenir.",
       },
       null,
       2,

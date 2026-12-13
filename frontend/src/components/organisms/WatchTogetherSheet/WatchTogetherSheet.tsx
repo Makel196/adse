@@ -12,8 +12,10 @@ import { useWatchTogether } from "@/hooks/useWatchTogether";
 import { useWatchVoice } from "@/hooks/useWatchVoice";
 import { parseWatchSource, watchPosition } from "@/utils/watchTogether";
 import { APK_DOWNLOAD_URL } from "@/utils/installLinks";
+import { newPresenceInstanceId } from "@/utils/cloudEpoch";
 import { colors } from "@/constants/theme";
-import { getRoomVoiceIceServers } from "@/services/cloudService";
+import { getRoomVoiceIceServers, isWatchTransportError } from "@/services/cloudService";
+import { inviteWatch, watchInviteScopeKey, type WatchInviteRequest } from "@/services/watchInviteService";
 import { supportsInlineNativeSiteWatch, type NativeSitePresentation } from "@/services/nativeSiteWatchService";
 
 function timeLabel(seconds: number): string {
@@ -47,6 +49,15 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
   const [progress, setProgress] = useState({ position: 0, duration: 0 });
   const [volume, setVolume] = useState(60);
   const [busy, setBusy] = useState(false);
+  const [inviteBusy, setInviteBusy] = useState(false);
+  const [inviteSent, setInviteSent] = useState(false);
+  const [inviteError, setInviteError] = useState<string | null>(null);
+  const inviteScope = cloud.config && cloud.user && cloud.room ? { project: cloud.config.url, userId: cloud.user.id, roomId: cloud.room.id } : null;
+  const inviteKey = JSON.stringify([inviteScope ? watchInviteScopeKey(inviteScope) : null, watch.snapshot?.sessionId ?? null]);
+  const latestInvite = useRef({ key: inviteKey, enabled });
+  latestInvite.current = { key: inviteKey, enabled };
+  const inviteRequest = useRef<{ key: string; request: WatchInviteRequest; pending: boolean } | null>(null);
+  const mounted = useRef(true);
   const player = useRef<SharedPlayerHandle | null>(null);
   const latest = useRef(watch.snapshot);
   latest.current = watch.snapshot;
@@ -62,7 +73,42 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     voice.hangUp();
     onClose();
   }
-  function report(cause: unknown) { setError(cause instanceof Error ? cause.message : "Bu işlem tamamlanamadı. Yeniden dene."); }
+  function report(cause: unknown) {
+    // The live hook owns transport errors and clears them when a newer send succeeds.
+    if (!isWatchTransportError(cause)) setError(cause instanceof Error ? cause.message : "Bu işlem tamamlanamadı. Yeniden dene.");
+  }
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  useEffect(() => { inviteRequest.current = null; setInviteBusy(false); setInviteSent(false); setInviteError(null); }, [inviteKey]);
+  useEffect(() => {
+    if (!inviteSent) return;
+    const timer = window.setTimeout(() => { inviteRequest.current = null; setInviteSent(false); }, 30000);
+    return () => window.clearTimeout(timer);
+  }, [inviteSent, inviteKey]);
+  async function invitePartner() {
+    if (!inviteScope || !enabled || !cloud.room || cloud.room.members.length < 2 || inviteSent || inviteRequest.current?.pending) return;
+    let attempt = inviteRequest.current;
+    if (!attempt || attempt.key !== inviteKey) {
+      attempt = { key: inviteKey, request: { requestId: newPresenceInstanceId(), sessionId: watch.snapshot?.sessionId ?? null, source: watch.snapshot?.source ?? null }, pending: false };
+      inviteRequest.current = attempt;
+    }
+    attempt.pending = true;
+    setInviteBusy(true); setInviteError(null);
+    const current = () => mounted.current && latestInvite.current.key === attempt.key && latestInvite.current.enabled && inviteRequest.current === attempt;
+    try {
+      const receipt = await inviteWatch(inviteScope, attempt.request);
+      if (current()) {
+        if (receipt.expiresAt <= Date.now()) {
+          setInviteError("Bu davetin süresi doldu. Yeni bir davet gönderebilirsin.");
+          setInviteBusy(false); inviteRequest.current = null;
+        } else setInviteSent(true);
+      }
+    } catch (cause) {
+      if (current()) setInviteError(cause instanceof Error ? cause.message : "İzleme daveti gönderilemedi. Yeniden dene.");
+    } finally {
+      attempt.pending = false;
+      if (mounted.current && latestInvite.current.key === attempt.key && inviteRequest.current === attempt) setInviteBusy(false);
+    }
+  }
   function followSnapshot() {
     const snapshot = latest.current;
     const media = player.current;
@@ -193,6 +239,9 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     <Surface background={colors.mintSoft} padding={14}>
       <div style={{ display: "flex", gap: 10, alignItems: "center" }}><Icon name="heart" size={25} /><span style={{ minWidth: 0, overflowWrap: "anywhere" }}><strong style={{ fontSize: 13 }}>{peer ? `${partnerName} odada` : `${partnerName} bekleniyor`}</strong><span role="status" style={{ display: "block", fontSize: 11, lineHeight: 1.6, marginTop: 4 }}>{connected ? "Özel izleme odanız açık" : enabled ? "Odaya bağlanılıyor…" : "Birlikte izlemek için internet ve ortak dünyanız gerekiyor."}</span></span></div>
     </Surface>
+    <Button fullWidth variant="secondary" icon={inviteSent ? "check" : "heart"} loading={inviteBusy} disabled={!enabled || !inviteScope || !cloud.room || cloud.room.members.length < 2 || inviteSent} onClick={() => void invitePartner()}>{inviteSent ? "İzleme daveti gönderildi" : "Birlikte izlemeye davet et"}</Button>
+    <p role="status" style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>{inviteSent ? `${partnerName} daveti kabul ettiğinde izleme odasına katılabilir.` : cloud.room && cloud.room.members.length < 2 ? "Sevgilin ortak dünyanıza katıldıktan sonra izleme daveti gönderebilirsin." : "Sevgiline özel davet gönder. Katıl dediğinde bu odaya gelir."}</p>
+    {inviteError && <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: colors.danger }}>{inviteError}</p>}
     {oldAndroid ? <Surface background={colors.goldSoft} padding={15}><p style={{ fontSize: 13, lineHeight: 1.7, margin: "0 0 8px" }}>YouTube ve sesli sohbet için Android uygulamasını güncelleyin. Mevcut ADSE’nin üzerine kurulabilir.</p><a href={APK_DOWNLOAD_URL} referrerPolicy="no-referrer" style={{ color: colors.primary, fontWeight: 800, display: "inline-flex", minHeight: 44, alignItems: "center" }}>Android sürümünü güncelle</a></Surface> : <>
       {!source ? <>
         <p style={{ margin: 0, fontSize: 13, lineHeight: 1.7, color: colors.textSecondary }}>İkiniz de bu odayı açın. Videoyu odaya getiren kişi yönetir; diğer telefon onun oynatmasını, zamanını ve hızını takip eder.</p>

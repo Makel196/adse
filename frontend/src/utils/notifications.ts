@@ -63,7 +63,7 @@ export function notificationRequestId(detail: unknown): string | null {
 }
 
 export function notificationTarget(category: string): TabId {
-  if (category === "movies") return "movies";
+  if (category === "movies" || category === "watch") return "movies";
   if (category === "savings") return "savings";
   if (category === "games") return "games";
   if (["places", "foods", "activities", "dates", "notes", "music"].includes(category)) return "explore";
@@ -75,6 +75,7 @@ export function notificationHeading(item: AppNotification, names: Record<Partner
   if (item.kind === "release" || item.category === "summary" || item.action === "summary" || !item.actor) return item.title;
   const name = names[item.actor]?.trim();
   if (!name) return item.title;
+  if (item.category === "watch" && item.action === "invited") return `${name} seni birlikte izlemeye davet etti`;
   const phrases: Record<string, { added: string; updated: string; deleted: string }> = {
     movies: { added: "yeni bir film ekledi", updated: "bir filmi güncelledi", deleted: "bir filmi kaldırdı" },
     savings: { added: "kumbaraya yeni bir kayıt ekledi", updated: "kumbara planını güncelledi", deleted: "kumbaradan bir kayıt kaldırdı" },

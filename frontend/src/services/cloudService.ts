@@ -85,7 +85,10 @@ export type PrivateNotificationRpc =
   | "adse_list_notifications"
   | "adse_mark_notifications_read"
   | "adse_register_push_token"
-  | "adse_unregister_push_token";
+  | "adse_unregister_push_token"
+  | "adse_invite_watch"
+  | "adse_get_watch_invite"
+  | "adse_reply_watch_invite";
 
 /** Reuse the existing authenticated client; the server also checks the exact room. */
 export async function callPrivateRoomRpc(
@@ -93,7 +96,7 @@ export async function callPrivateRoomRpc(
   args: Record<string, unknown>,
   expected: { userId: string; roomId: string },
 ): Promise<unknown> {
-  const allowed: readonly string[] = ["adse_list_notifications", "adse_mark_notifications_read", "adse_register_push_token", "adse_unregister_push_token"];
+  const allowed: readonly string[] = ["adse_list_notifications", "adse_mark_notifications_read", "adse_register_push_token", "adse_unregister_push_token", "adse_invite_watch", "adse_get_watch_invite", "adse_reply_watch_invite"];
   if (!allowed.includes(name)) throw new Error("Bildirim işlemi tanınmıyor.");
   const request = await cloudRequest();
   if (request.owner.userId !== expected.userId) throw staleRequest();
@@ -137,8 +140,28 @@ interface RoomWatchBinding {
   current: () => boolean;
   send: (payload: Record<string, unknown>) => Promise<void>;
 }
+interface RoomNotificationListener {
+  client: SupabaseClient;
+  owner: CloudEpochTicket;
+  change: () => void;
+}
 const roomWatchListeners = new Map<string, Set<RoomWatchListener>>();
 const roomWatchBindings = new Map<string, RoomWatchBinding>();
+const roomNotificationListeners = new Map<string, Set<RoomNotificationListener>>();
+export type WatchTransportErrorCode = "WATCH_NOT_READY" | "WATCH_DISCONNECTED" | "WATCH_SEND_UNCONFIRMED" | "WATCH_SEND_FAILED";
+const watchTransportMessages: Record<WatchTransportErrorCode, string> = {
+  WATCH_NOT_READY: "İzleme odasına bağlanılıyor. Birkaç saniye sonra yeniden dene.",
+  WATCH_DISCONNECTED: "İzleme bağlantısı kesildi. İnternetini kontrol edip yeniden eşitle.",
+  WATCH_SEND_UNCONFIRMED: "İzleme mesajının alındığı doğrulanamadı. Bağlantını kontrol edip yeniden eşitle.",
+  WATCH_SEND_FAILED: "İzleme mesajı gönderilemedi. Yeniden eşitleyip tekrar dene.",
+};
+export class WatchTransportError extends Error {
+  readonly code: WatchTransportErrorCode;
+  constructor(code: WatchTransportErrorCode) { super(watchTransportMessages[code]); this.name = "WatchTransportError"; this.code = code; }
+}
+export function isWatchTransportError(error: unknown): error is WatchTransportError {
+  return error instanceof Error && "code" in error && typeof error.code === "string" && Object.hasOwn(watchTransportMessages, error.code);
+}
 const watchEvent = "adse-watch-v1";
 const isTerminalWatchPayload = (payload: Record<string, unknown>) =>
   payload.type === "voice-end" || payload.type === "voice-decline" || payload.type === "watch-leave";
@@ -183,12 +206,27 @@ export function subscribeRoomWatch(
     if (!listeners!.size && roomWatchListeners.get(roomId) === listeners) roomWatchListeners.delete(roomId);
   };
 }
+/** Notification inserts are only invalidation hints on the existing authorized presence channel. */
+export function subscribeRoomNotifications(roomId: string, onChange: () => void): () => void {
+  if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(roomId)) throw new Error("Önce kendi dünyana bağlan.");
+  const requestClient = requireClient();
+  const owner = identityEpoch.capture();
+  if (!owner.userId) throw staleRequest();
+  const listener: RoomNotificationListener = { client: requestClient, owner, change: onChange };
+  let listeners = roomNotificationListeners.get(roomId);
+  if (!listeners) { listeners = new Set(); roomNotificationListeners.set(roomId, listeners); }
+  listeners.add(listener);
+  return () => {
+    listeners!.delete(listener);
+    if (!listeners!.size && roomNotificationListeners.get(roomId) === listeners) roomNotificationListeners.delete(roomId);
+  };
+}
 export async function sendRoomWatch(roomId: string, payload: unknown): Promise<void> {
   if (!validWatchPayload(payload)) throw new Error("İzleme mesajı geçersiz veya çok büyük.");
   const binding = roomWatchBindings.get(roomId);
   if (!binding || !binding.current() || binding.connection !== "connected" ||
       cachedRoom?.id !== roomId || !cachedRoomOwner || !identityEpoch.current(cachedRoomOwner))
-    throw new Error("Birlikte izleme bağlantısı hazır değil. Yeniden bağlanmayı bekle.");
+    throw new WatchTransportError("WATCH_NOT_READY");
   await binding.send(payload);
   if (roomWatchBindings.get(roomId) !== binding || !binding.current()) throw staleRequest();
 }
@@ -846,8 +884,12 @@ export function subscribeRoomPresence(
         if (alive && current() && !hidden()) onRemoteChange();
       },
     )
-    .on("postgres_changes", { event: "INSERT", schema: "public", table: "adse_notifications", filter: `room_id=eq.${room.id}` }, () => {
-      if (alive && current() && !hidden()) onRemoteChange();
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "adse_notifications", filter: `room_id=eq.${room.id}` }, payload => {
+      if (!alive || !current() || hidden() || payload.new?.room_id !== room.id || cachedRoom?.id !== room.id || !cachedRoomOwner || !identityEpoch.current(cachedRoomOwner)) return;
+      onRemoteChange();
+      for (const listener of roomNotificationListeners.get(room.id) ?? []) {
+        if (listener.client === request.client && listener.client === client && listener.owner.userId === request.owner.userId && identityEpoch.current(listener.owner)) listener.change();
+      }
     })
     .on("presence", { event: "sync" }, () => {
       void refresh();
@@ -859,10 +901,16 @@ export function subscribeRoomPresence(
     send: async (payload) => {
       // These synchronous checks mirror the SDK's canPush gate, avoiding its REST fallback.
       if (!alive || !current() || !connected || (hidden() && !isTerminalWatchPayload(payload)) || channel.state !== "joined" || !channel.socket.isConnected())
-        throw new Error("Bağlantı kesildi. Yeniden bağlanmayı bekle.");
-      const result = await channel.send({ type: "broadcast", event: watchEvent, payload }, { timeout: 5000 });
+        throw new WatchTransportError("WATCH_DISCONNECTED");
+      let result: string;
+      try { result = await channel.send({ type: "broadcast", event: watchEvent, payload }, { timeout: 5000 }); }
+      catch {
+        if (!alive || !current()) throw staleRequest();
+        throw new WatchTransportError("WATCH_SEND_FAILED");
+      }
       if (!alive || !current()) throw staleRequest();
-      if (result !== "ok") throw new Error("İzleme mesajı iletilemedi. Yeniden dene.");
+      if (result === "timed out") throw new WatchTransportError("WATCH_SEND_UNCONFIRMED");
+      if (result !== "ok") throw new WatchTransportError("WATCH_SEND_FAILED");
     },
   };
   roomWatchBindings.set(room.id, watchBinding);
