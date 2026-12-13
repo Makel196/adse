@@ -1,14 +1,14 @@
 {
-  "version": "2.14.0",
-  "buildId": "2.14.0-20261213143723224",
-  "builtAt": "2026-12-13T14:37:23.224Z",
+  "version": "2.15.0",
+  "buildId": "2.15.0-20261213181530598",
+  "builtAt": "2026-12-13T18:15:30.598Z",
   "android": {
-    "runtimeVersion": "2.14.0",
-    "version": "2.14.0",
-    "versionCode": 17,
-    "sha256": "a4d53f7ef62a9bf5f9e2c6ff6f9336cc2b5b3510e05605a4f78de3be06bfe95a",
-    "size": 7089562,
-    "url": "https://github.com/Makel196/adse/releases/download/v2.14.0/ADSE.apk"
+    "runtimeVersion": "2.15.0",
+    "version": "2.15.0",
+    "versionCode": 18,
+    "sha256": "cdb4fc9496f3289e31bc6cb4b02f13f85dcb5a59452821bfe7b721ee361c2a45",
+    "size": 7091601,
+    "url": "https://github.com/Makel196/adse/releases/download/v2.15.0/ADSE.apk"
   },
-  "notes": "Samsung Health ile adım yarışı, puanları sıfırlama ve önceki turlar geldi. Beni Tanı, Refleks ve Görev Çarkı yenilendi. Adım paylaşımı için iki telefonda da Android 2.14.0 güncellemesini kurun."
+  "notes": "Birlikte izlemede film açılışı, alternatif oynatıcı seçimi ve sesli görüşme iyileştirildi. YouTube için yeniden yükleme ve TV için yeniden arama eklendi. İki telefonda da Android 2.15.0 güncellemesini kurun."
 }
