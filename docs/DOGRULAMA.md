@@ -527,3 +527,15 @@ Pages ilk 50 saniyede eski sürümü gösterdiği için o aşamada bildirim gön
 - Android 16 emülatöründe imzalı 2.16.0 paketi 2.15.0 üzerine kuruldu. İlk kurulum zamanı korundu. 320 × 640 ekranda adım gizlilik açıklaması açıldı, kaydırıldı ve kapatıldı. Adım izni verilmedi. Gerçek Samsung Health verileriyle bir eşleştirme yapılmadı.
 
 2.16.0 yayımlandı. `v2.16.0` etiketi `2200a75` kaydını, Pages dalı `8c32a8b` kaydını gösteriyor. Canlı sürüm `2.16.0-20261213182934290`. Ana sayfa, service worker, sürüm dosyası, kurulum bağlantısı ve son APK yönlendirmesi doğrulandı. İndirilen dosyanın boyutu ve SHA-256 özeti imzalı yerel APK ile eşleşti. Canlı güncelleme yayımlandıktan sonra bildirim servisi 8 dünya için sürüm kaydı oluşturdu ve 2 telefona gönderim bildirdi. Bildirimlerin telefonda görüntülenmesi doğrulanmadı.
+
+## 2.17.0 YouTube tam ekranı ve ADSE oynatıcısına geçiş
+
+13 Aralık 2026 tarihinde 418 istemci, 11 ses işlevi, 34 bildirim ve 10 yayın testi geçti. Android sürüm kodu 20 için 1.281 Java kontrolü, 52 medya gözlemci testi ve Android lint başarılı.
+
+- İki mobil Chromium sayfasındaki yerel oda denemesinde YouTube çerçevesi her iki rolde de 360 × 800 ve 800 × 369 ekranı kapladı. Tam ekrana geçiş, yön değiştirme ve çıkışta çerçeve yeniden yüklenmedi. Oynatma, duraklatma, hız ve ileri alma komutlarında yönetici 8 durum mesajı gönderdi, izleyici 0.
+- Ayrı bir denemede YouTube’un resmî örnek videosu iki Chrome sayfasında birlikte oynatıldı. Her iki kişi de kendi ekranında 800 × 369 alanın tamamını kullandı. Tam ekranda ADSE düğmesi ve açıklama yoktu. Oynatma iki tarafta da ilerlemeye devam etti.
+- Film sitesi için tarayıcının gerçek konum ölçümü ve benzetilmiş Android bağlantısıyla sorun yeniden üretildi. Düzeltme öncesi açılış paneli video hedefini örtüyordu. Sonrasında yönetici ve izleyici için 320, 360 ve 430 pikselde altı senaryoda da hedef görünür oldu. Kaydırma ve başka bir iletişim kutusu açıldığında görünürlük doğru şekilde değişti.
+- Yerel WebM ve üç örnek gömülü oynatıcı düzeninde ADSE görünümüne geçiş ve site alt menüsünün gizlenmesi kontrol edildi. Canlı film sayfası HTTP 403 döndürdü. Sitedeki gerçek sağlayıcıların davranışı ve iki fiziksel telefondaki görünüm ayrıca doğrulanmalı.
+- Android 16 emülatöründe 2.16.0 üzerine imzalı 2.17.0 kuruldu. İlk kurulum zamanı korundu ve çevrimdışı açılış başarılı oldu. Aynı Android sınıfı ayrı bir yerel deneme ekranında 1080 × 2400 ve 2400 × 1080 boyutlarını doldurdu. Durum ve gezinme çubukları gizlendi, çıkışta önceki görünüm geri geldi. Deneme ekranı video akışı içermiyordu.
+
+2.17.0 yayımlandı. `v2.17.0` etiketi `918a690` kaydını, Pages dalı `1c35af4` kaydını gösteriyor. Canlı sürüm `2.17.0-20261213184319823`. Ana sayfa, service worker, sürüm dosyası, kurulum bağlantısı ve son sürüm yönlendirmesi doğrulandı. İndirilen dosyanın boyutu ve SHA-256 özeti imzalı yerel APK ile eşleşti. Bildirim servisi 8 dünya için sürüm kaydı oluşturdu ve 2 telefona gönderim bildirdi. Bildirimlerin telefon ekranında görüntülendiği doğrulanmadı.
