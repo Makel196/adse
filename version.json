@@ -1,14 +1,14 @@
 {
-  "version": "2.15.0",
-  "buildId": "2.15.0-20261213181530598",
-  "builtAt": "2026-12-13T18:15:30.598Z",
+  "version": "2.16.0",
+  "buildId": "2.16.0-20261213182934290",
+  "builtAt": "2026-12-13T18:29:34.290Z",
   "android": {
-    "runtimeVersion": "2.15.0",
-    "version": "2.15.0",
-    "versionCode": 18,
-    "sha256": "cdb4fc9496f3289e31bc6cb4b02f13f85dcb5a59452821bfe7b721ee361c2a45",
-    "size": 7091601,
-    "url": "https://github.com/Makel196/adse/releases/download/v2.15.0/ADSE.apk"
+    "runtimeVersion": "2.16.0",
+    "version": "2.16.0",
+    "versionCode": 19,
+    "sha256": "d1637b6fd4416659807f6372cceee18a119d6fbe2103ffebf25cf6b0f8cf3e44",
+    "size": 7108193,
+    "url": "https://github.com/Makel196/adse/releases/download/v2.16.0/ADSE.apk"
   },
-  "notes": "Birlikte izlemede film açılışı, alternatif oynatıcı seçimi ve sesli görüşme iyileştirildi. YouTube için yeniden yükleme ve TV için yeniden arama eklendi. İki telefonda da Android 2.15.0 güncellemesini kurun."
+  "notes": "ADSE’ye döndüğünde adımların otomatik yenilenir. “Adımlar eksik mi?” bölümünden Samsung Health ile Health Connect toplamlarını karşılaştırıp bu yarışın kaynağını seçebilirsin. Karşılaştırma için Android 2.16.0 paketini kur."
 }
