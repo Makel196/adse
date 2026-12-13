@@ -1,14 +1,14 @@
 {
-  "version": "2.13.0",
-  "buildId": "2.13.0-20261213140552747",
-  "builtAt": "2026-12-13T14:05:52.747Z",
+  "version": "2.14.0",
+  "buildId": "2.14.0-20261213143723224",
+  "builtAt": "2026-12-13T14:37:23.224Z",
   "android": {
-    "runtimeVersion": "2.13.0",
-    "version": "2.13.0",
-    "versionCode": 16,
-    "sha256": "5e11dc5198f262ac4395d814cb06fead0e3c6d5271952badfd7817f88f9a9ee0",
-    "size": 5535144,
-    "url": "https://github.com/Makel196/adse/releases/download/v2.13.0/ADSE.apk"
+    "runtimeVersion": "2.14.0",
+    "version": "2.14.0",
+    "versionCode": 17,
+    "sha256": "a4d53f7ef62a9bf5f9e2c6ff6f9336cc2b5b3510e05605a4f78de3be06bfe95a",
+    "size": 7089562,
+    "url": "https://github.com/Makel196/adse/releases/download/v2.14.0/ADSE.apk"
   },
-  "notes": "TV’ye yalnızca video gönderilir. Desteklenen siteler ADSE’de, YouTube videoları kendi oynatıcısında açılır. Keşfet’te 24 fikirden dilediğinizi seçin, kendi planınızı ekleyin ve yaptıklarınızı işaretleyin. Android 2.13.0 güncellemesini kurun."
+  "notes": "Samsung Health ile adım yarışı, puanları sıfırlama ve önceki turlar geldi. Beni Tanı, Refleks ve Görev Çarkı yenilendi. Adım paylaşımı için iki telefonda da Android 2.14.0 güncellemesini kurun."
 }
