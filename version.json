@@ -1,14 +1,14 @@
 {
-  "version": "2.9.3",
-  "buildId": "2.9.3-20261213002938908",
-  "builtAt": "2026-12-13T00:29:38.908Z",
+  "version": "2.10.0",
+  "buildId": "2.10.0-20261213053444859",
+  "builtAt": "2026-12-13T05:34:44.859Z",
   "android": {
-    "runtimeVersion": "2.9",
-    "version": "2.9.0",
-    "versionCode": 10,
-    "sha256": "7eb42ca5375e8d67a848b2508475f7b25b81fce09f3b6703614463a6f6881177",
-    "size": 3051145,
-    "url": "https://github.com/Makel196/adse/releases/download/v2.9.0/ADSE.apk"
+    "runtimeVersion": "2.10",
+    "version": "2.10.0",
+    "versionCode": 11,
+    "sha256": "cbb0158df3bdb0d765f49478d57e785ce4cb658fad9e25f8174db91e0b0fd062",
+    "size": 3051207,
+    "url": "https://github.com/Makel196/adse/releases/download/v2.10.0/ADSE.apk"
   },
-  "notes": "Bildirimden açılan kayıtların vurgu çizgisi kart köşelerinin içinde kalır. Şiir defterindeki şiirlerin başlığını, dizelerini ve şair bilgisini düzenleyebilirsiniz."
+  "notes": "Sinema görünümünde tam ekran kontroller kendiliğinden gizlenir. ±10 saniye, oynatma hızı, izlerken ADSE bildirimlerini gizleme ve TV ekran yansıtma kısayolları eklendi. Tam özellikler için Android 2.10.0 güncellemesini kurun."
 }
