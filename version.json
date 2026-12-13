@@ -1,14 +1,14 @@
 {
-  "version": "2.10.0",
-  "buildId": "2.10.0-20261213053444859",
-  "builtAt": "2026-12-13T05:34:44.859Z",
+  "version": "2.11.0",
+  "buildId": "2.11.0-20261213060145985",
+  "builtAt": "2026-12-13T06:01:45.985Z",
   "android": {
-    "runtimeVersion": "2.10",
-    "version": "2.10.0",
-    "versionCode": 11,
-    "sha256": "cbb0158df3bdb0d765f49478d57e785ce4cb658fad9e25f8174db91e0b0fd062",
-    "size": 3051207,
-    "url": "https://github.com/Makel196/adse/releases/download/v2.10.0/ADSE.apk"
+    "runtimeVersion": "2.11",
+    "version": "2.11.0",
+    "versionCode": 12,
+    "sha256": "af7a371719cc94455b1d0ca9dac3ed2c15f6644f756a7091d67057094a655ee3",
+    "size": 3052389,
+    "url": "https://github.com/Makel196/adse/releases/download/v2.11.0/ADSE.apk"
   },
-  "notes": "Sinema görünümünde tam ekran kontroller kendiliğinden gizlenir. ±10 saniye, oynatma hızı, izlerken ADSE bildirimlerini gizleme ve TV ekran yansıtma kısayolları eklendi. Tam özellikler için Android 2.10.0 güncellemesini kurun."
+  "notes": "Film oynatıcısında site menülerinin görünmesi düzeltildi. Küçük ekran ve tam ekran kontrolleri aynı düzene getirildi; özel hız/ses panelleri, yuvarlak simgeler ve adse. logosu eklendi. Android 2.11.0 güncellemesini kurun."
 }
