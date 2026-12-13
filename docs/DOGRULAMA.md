@@ -516,3 +516,14 @@ Android API 36 emülatöründe temiz 2.13.0 kurulumundan sonra yeni dünya ve da
 2.15.0 yayımlandı. `v2.15.0` etiketi `af7503b` kaydını, Pages dalı `ae3f484` kaydını gösteriyor. Canlı sürüm `2.15.0-20261213181530598`. Ana sayfa, service worker, kurulum bağlantısı, sürüm dosyası ve GitHub son sürüm yönlendirmesi doğrulandı. İndirilen APK imzalı yerel paketle aynı boyutta ve aynı SHA-256 özetine sahip.
 
 Pages ilk 50 saniyede eski sürümü gösterdiği için o aşamada bildirim gönderilmedi. Canlı sayfa ve paket doğrulandıktan sonra bildirim servisi 8 dünya için sürüm kaydı oluşturdu ve 2 telefona gönderim bildirdi. Cihazlarda görünme doğrulanmadı. Sonraki yayınlar için bekleme süresi uzatıldı. Yerel denemede gecikmeli yayında yalnızca bir kez bildirim gönderimi istendi ve süre aşımında hiç istenmedi.
+
+## 2.16.0 adım yarışında veri kaynağı ve gecikmiş kayıtlar
+
+13 Aralık 2026 tarihinde 416 istemci, 11 ses işlevi, 34 bildirim ve 10 yayın testi geçti. Android sürüm kodu 19 için 1.281 Java kontrolü, 52 medya gözlemci testi ve Android lint başarılı.
+
+- Test verileriyle Samsung Health ve Health Connect toplamları aynı yarış aralığı için okundu. Karşılaştırma ortak puanı değiştirmedi. Açık seçimle yeni toplam öncekinin yerini aldı. Kaynak değişimi diğer katılımcının adımlarını etkilemedi. İzin iptali, boş sonuç, eski yarış ve hatalı veri durumları denendi.
+- Uygulamaya dönüşte, elle yenilemede ve doğal bitişten sonraki 24 saat içinde geciken kayıtların yeniden alınması test edildi. Paylaşım durduğunda, yarış kapandığında veya uygulama arka plandayken okuma yapılmadı.
+- 320, 390 ve 740 pikselde açık ve koyu temada 6 yeni ve 6 eski Android bağlantısı senaryosu geçti. Kaynak seçimi, Samsung Health’e dönüş, yarıştan veri kaldırma ve tur sıfırlama denendi.
+- Android 16 emülatöründe imzalı 2.16.0 paketi 2.15.0 üzerine kuruldu. İlk kurulum zamanı korundu. 320 × 640 ekranda adım gizlilik açıklaması açıldı, kaydırıldı ve kapatıldı. Adım izni verilmedi. Gerçek Samsung Health verileriyle bir eşleştirme yapılmadı.
+
+2.16.0 yayımlandı. `v2.16.0` etiketi `2200a75` kaydını, Pages dalı `8c32a8b` kaydını gösteriyor. Canlı sürüm `2.16.0-20261213182934290`. Ana sayfa, service worker, sürüm dosyası, kurulum bağlantısı ve son APK yönlendirmesi doğrulandı. İndirilen dosyanın boyutu ve SHA-256 özeti imzalı yerel APK ile eşleşti. Canlı güncelleme yayımlandıktan sonra bildirim servisi 8 dünya için sürüm kaydı oluşturdu ve 2 telefona gönderim bildirdi. Bildirimlerin telefonda görüntülenmesi doğrulanmadı.
