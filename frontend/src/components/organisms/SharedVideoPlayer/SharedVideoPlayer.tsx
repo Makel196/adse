@@ -31,6 +31,8 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
   const [fullscreenError, setFullscreenError] = useState<string | null>(null);
   const [chromeVisible, setChromeVisible] = useState(true);
   const chromeVisibility = useRef<ReturnType<typeof createWatchChromeVisibility> | null>(null);
+  const blankGesture = useRef<{ id: number; x: number; y: number; at: number; moved: boolean } | null>(null);
+  const consumeBlankClick = useRef(false);
   const { source } = props;
   const canControl = props.canControl !== false;
   const sourceKey = `${source.kind}:${source.url}:${source.videoId ?? ""}:${canControl ? "host" : "viewer"}`;
@@ -287,7 +289,11 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
       onChange: setChromeVisible,
     });
     chromeVisibility.current = visibility;
-    const pointerFinished = () => visibility.release("pointer");
+    const pointerFinished = () => {
+      blankGesture.current = null;
+      visibility.release("blank", false);
+      visibility.release("pointer");
+    };
     window.addEventListener("pointerup", pointerFinished);
     window.addEventListener("pointercancel", pointerFinished);
     window.addEventListener("blur", pointerFinished);
@@ -296,11 +302,13 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
       window.removeEventListener("pointercancel", pointerFinished);
       window.removeEventListener("blur", pointerFinished);
       visibility.dispose(); if (chromeVisibility.current === visibility) chromeVisibility.current = null;
+      blankGesture.current = null;
     };
   }, [sourceKey]);
   useEffect(() => {
-    chromeVisibility.current?.update(Boolean(props.chrome && fullscreen && props.chrome.playing && props.chrome.ready &&
-      !props.chrome.localPlaybackRequired && !loading && !error));
+    const interactiveFullscreen = Boolean(props.chrome && fullscreen && props.chrome.ready &&
+      !props.chrome.localPlaybackRequired && !loading && !error);
+    chromeVisibility.current?.update(interactiveFullscreen && Boolean(props.chrome?.playing), interactiveFullscreen);
   }, [sourceKey, fullscreen, props.chrome?.playing, props.chrome?.ready, props.chrome?.localPlaybackRequired, loading, error]);
 
   function toggleFullscreen() {
@@ -323,11 +331,44 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
   const chrome = props.chrome;
   const modern = Boolean(chrome);
   const directChrome = modern && source.kind === "video";
+  const blankTarget = (target: EventTarget | null) => {
+    const element = target as Element | null;
+    return Boolean(element && typeof element.closest === "function" &&
+      !element.closest('button,input,select,textarea,a[href],iframe,[role="button"],[role="slider"],[role="menu"],[role="menuitemradio"],[role="dialog"],[contenteditable="true"],[data-player-menu]'));
+  };
   return <div ref={fullscreenRoot} data-adse-player={modern ? source.kind : undefined}
-    onPointerMove={() => chromeVisibility.current?.reveal()}
-    onPointerDown={() => { chromeVisibility.current?.hold("pointer"); }}
-    onPointerUp={() => chromeVisibility.current?.release("pointer")}
-    onPointerCancel={() => chromeVisibility.current?.release("pointer")}
+    onPointerMoveCapture={event => {
+      const gesture = blankGesture.current;
+      if (gesture && (event.pointerId !== gesture.id || Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) > 8)) gesture.moved = true;
+      // Finger movement during a drag never reopens a deliberately hidden player.
+      if (event.pointerType === "mouse" && event.buttons === 0) chromeVisibility.current?.reveal();
+    }}
+    onPointerDownCapture={event => {
+      consumeBlankClick.current = false;
+      const visibility = chromeVisibility.current;
+      if (event.isPrimary === false || event.button !== 0) { if (blankGesture.current) blankGesture.current.moved = true; return; }
+      if (modern && fullscreen && blankTarget(event.target) && visibility?.canToggle()) {
+        blankGesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, at: now(), moved: false };
+        visibility.hold("blank", false);
+        if (!visibility.isVisible()) { event.preventDefault(); event.stopPropagation(); }
+      } else visibility?.hold("pointer");
+    }}
+    onPointerUpCapture={event => {
+      const gesture = blankGesture.current;
+      blankGesture.current = null;
+      const visibility = chromeVisibility.current;
+      visibility?.release("blank", false);
+      if (gesture && gesture.id === event.pointerId && !gesture.moved && now() - gesture.at <= 600 &&
+          Math.hypot(event.clientX - gesture.x, event.clientY - gesture.y) <= 8 && blankTarget(event.target) && visibility?.toggle()) {
+        consumeBlankClick.current = true;
+        event.preventDefault(); event.stopPropagation();
+      }
+      visibility?.release("pointer");
+    }}
+    onPointerCancel={() => { blankGesture.current = null; chromeVisibility.current?.release("blank", false); chromeVisibility.current?.release("pointer"); }}
+    onClickCapture={event => {
+      if (consumeBlankClick.current && event.detail > 0) { consumeBlankClick.current = false; event.preventDefault(); event.stopPropagation(); }
+    }}
     onFocusCapture={event => { if ((event.target as Element).matches(":focus-visible")) chromeVisibility.current?.hold("focus"); }}
     onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) chromeVisibility.current?.release("focus"); }}
     onKeyDown={() => chromeVisibility.current?.reveal()}

@@ -21,7 +21,7 @@ function clock(value: number) {
   const hours = Math.floor(seconds / 3600);
   return `${hours ? `${hours}:` : ""}${String(Math.floor(seconds / 60) % 60).padStart(hours ? 2 : 1, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
-type Glyph = "play" | "pause" | "back" | "forward" | "volume" | "sync" | "cast" | "expand" | "collapse" | "bell" | "check" | "close";
+type Glyph = "play" | "pause" | "back" | "forward" | "volume" | "sync" | "cast" | "expand" | "collapse" | "bell" | "close";
 function Glyph({ name }: { name: Glyph }) {
   const paths: Partial<Record<Glyph, ReactNode>> = {
     play: <path d="M7.5 5.7c0-1.4 1.5-2.3 2.7-1.5l9.1 6.3c1 .7 1 2.3 0 3l-9.1 6.3c-1.2.8-2.7-.1-2.7-1.5Z" fill="currentColor" stroke="none" />,
@@ -32,7 +32,6 @@ function Glyph({ name }: { name: Glyph }) {
     expand: <path d="M8 3.5H5.5a2 2 0 0 0-2 2V8M16 3.5h2.5a2 2 0 0 1 2 2V8M3.5 16v2.5a2 2 0 0 0 2 2H8m8 0h2.5a2 2 0 0 0 2-2V16" />,
     collapse: <path d="M3.5 8H6a2 2 0 0 0 2-2V3.5m8 0V6a2 2 0 0 0 2 2h2.5M8 20.5V18a2 2 0 0 0-2-2H3.5m17 0H18a2 2 0 0 0-2 2v2.5" />,
     bell: <><path d="M17.5 8a5.5 5.5 0 0 0-11 0c0 4.5-.9 5.7-1.9 7.1-.6.8-.1 1.9 1 1.9h12.8c1.1 0 1.6-1.1 1-1.9-1-1.4-1.9-2.6-1.9-7.1M10 20.5a2.5 2.5 0 0 0 4 0" /></>,
-    check: <path d="m5 12 4 4L19 6" />,
     close: <path d="m6 6 12 12M18 6 6 18" />,
   };
   return <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
@@ -142,7 +141,7 @@ export function WatchPlayerChrome({ chrome, canControl = true, connected = true,
           {rates.map(value => <Squircle key={value} as="button" radius={12} role="menuitemradio" aria-label={`${value}×`} aria-checked={rate === value} tabIndex={rate === value ? 0 : -1}
             background={rate === value ? "#f6a0bc" : "#382e40"} onClick={() => { if (transportReady) { chrome.onRateChange(value); closeMenu(); } }}
             style={{ minHeight: 44, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 5, color: rate === value ? "#301620" : "#fff5f8", fontSize: 13, fontWeight: 800 }}>
-            {rate === value && <Glyph name="check" />}<span>{value}×</span>
+            <span>{value}×</span>
           </Squircle>)}
         </div> : <input type="range" min={0} max={100} step={1} value={volume} aria-label="Video ses seviyesi" aria-valuetext={`${Math.round(volume)}%`}
           onChange={event => chrome.onVolumeChange(bounded(Number(event.currentTarget.value), 100))} style={styles.range} />}

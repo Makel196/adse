@@ -25,7 +25,7 @@ test("published Android metadata matches the native runtime and APK build defaul
   assert.equal(release.runtimeVersion, activity.match(/ADSEAndroid\/(\d+(?:\.\d+)*)/)?.[1]);
   assert.equal(release.version, androidBuild.match(/\$VersionName\s*=\s*'([^']+)'/)?.[1]);
   assert.equal(release.versionCode, Number(androidBuild.match(/\$VersionCode\s*=\s*(\d+)/)?.[1]));
-  assert.ok(release.version.startsWith(`${release.runtimeVersion}.`));
+  assert.ok(release.version === release.runtimeVersion || release.version.startsWith(`${release.runtimeVersion}.`));
   assert.deepEqual(validateAndroidRelease(release), release);
 });
 
@@ -42,6 +42,12 @@ test("installer releases require a bounded hash, size and immutable matching APK
     { ...release, url: release.url.replace("https:", "http:") },
     { ...release, credentials: "must-never-enter-the-web-manifest" },
   ]) assert.throws(() => validateAndroidRelease(invalid), /Android/);
+});
+
+test("patch-level native runtimes can match the APK version without accepting a different patch", () => {
+  const patch = { runtimeVersion: "2.12.1", version: "2.12.1", versionCode: 14, sha256: "a".repeat(64), size: 3000000, url: "https://github.com/Makel196/adse/releases/download/v2.12.1/ADSE.apk" };
+  assert.deepEqual(validateAndroidRelease(patch), patch);
+  for (const runtimeVersion of ["2.12.2", "2.120", "2.12.10"]) assert.throws(() => validateAndroidRelease({ ...patch, runtimeVersion }), /Android/);
 });
 
 test("empty local preview configuration is allowed but online release requires both values", () => {

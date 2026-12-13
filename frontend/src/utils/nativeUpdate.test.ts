@@ -41,6 +41,9 @@ describe("Android host updates", () => {
     assert.equal(getNativeUpdate(`ADSEAndroid/${futureMajor}.10.0`, remote).hasUpdate, false);
     assert.equal(getNativeUpdate(`ADSEAndroid/${futureMajor}.11`, remote).hasUpdate, false);
     assert.equal(getNativeUpdate(`ADSEAndroid/${futureMajor}.9`, remote).latestVersion, remote.version);
+    const patch = { runtimeVersion: `${futureMajor}.10.1`, version: `${futureMajor}.10.1`, versionCode: remote.versionCode + 1 };
+    assert.equal(getNativeUpdate(`ADSEAndroid/${futureMajor}.10`, patch).hasUpdate, true);
+    assert.equal(getNativeUpdate(`ADSEAndroid/${futureMajor}.10.1`, patch).hasUpdate, false);
   });
 
   it("does not let an older server descriptor hide a known APK update", () => {

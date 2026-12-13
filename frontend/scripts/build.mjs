@@ -19,7 +19,7 @@ export function validateAndroidRelease(value) {
   if (Object.keys(value).some((key) => !allowed.has(key)) ||
     typeof value.runtimeVersion !== "string" || !/^\d+(?:\.\d+)+$/.test(value.runtimeVersion) || value.runtimeVersion.length > 32 ||
     typeof value.version !== "string" || !/^\d+\.\d+\.\d+(?:\.\d+)?$/.test(value.version) || value.version.length > 32 ||
-    !value.version.startsWith(value.runtimeVersion + ".") ||
+    value.version !== value.runtimeVersion && !value.version.startsWith(value.runtimeVersion + ".") ||
     !Number.isSafeInteger(value.versionCode) || value.versionCode < 1 || value.versionCode > 2100000000) return failure();
   const parts = value.runtimeVersion.split(".").map(Number);
   const requiresIntegrity = parts[0] > 2 || parts[0] === 2 && parts[1] >= 6;
@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Desteklenen film videoları için uygulama içi TV seçimi ve Google Cast aktarımı eklendi. Telefon ve TV aynı Wi-Fi’da olmalı. Android 2.12.0 güncellemesini kurun.",
+          "Tam ekran simgeleri ortalandı ve adse. yazısı büyütüldü. Boş alana dokunarak kontrolleri açıp gizleyebilirsin; hız seçimindeki tik kaldırıldı. Android 2.12.1 güncellemesini kurun.",
       },
       null,
       2,

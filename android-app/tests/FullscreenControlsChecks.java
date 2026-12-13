@@ -31,6 +31,26 @@ public final class FullscreenControlsChecks {
         c.tick(3000); check(c.visible()&&c.remaining(3000)==2500); // An old fullscreen deadline cannot hide the newly entered surface.
         c.reveal(3500); check(c.remaining(3500)==3000);
         c.tick(5500); check(c.visible()); c.tick(6500); check(!c.visible());
+
+        c=new FullscreenControls(); c.activate(0); c.update(0,true,false,false);
+        c.hide(); check(!c.visible()&&c.remaining(0)==-1);
+        c.update(1000,true,false,false); c.tick(100000); check(!c.visible()); // Paused metadata cannot undo an explicit empty-area hide.
+        c.update(101000,true,true,false); check(!c.visible()&&c.remaining(101000)==-1); // Starting playback also preserves the explicit choice.
+        c.reveal(102000); check(c.visible()&&c.remaining(102000)==3000);
+        c.update(103000,true,true,false); check(c.remaining(103000)==2000);
+        c.tick(105000); check(!c.visible()); // Reopening starts the normal three-second timer again.
+        c.update(106000,true,false,false); check(c.visible()); // Timed hiding, unlike explicit hiding, reopens on pause.
+        c.hide(); c.reveal(107000); check(c.visible()&&c.remaining(107000)==-1);
+        c.update(108000,true,false,false); check(c.visible());
+
+        c=playing(0); c.hide(); c.update(1000,true,true,true); check(c.visible()&&c.remaining(1000)==-1);
+        c.hide(); check(c.visible()); // Menu, drag, error or accessibility focus cannot be hidden by an empty-area gesture.
+        c.update(2000,true,true,false); check(c.visible()&&c.remaining(2000)==3000);
+        c.hide(); c.update(3000,false,true,false); check(c.visible()&&c.remaining(3000)==-1);
+        c.hide(); check(c.visible()); // Not-ready presentation stays available.
+        c.update(4000,true,false,false); check(c.visible());
+        c.hide(); c.deactivate(); c.hide(); c.tick(100000); check(!c.active()&&!c.visible());
+        c.activate(101000); c.update(101000,true,false,false); check(c.visible()); // A new fullscreen does not inherit a retired manual hide.
         System.out.println("Fullscreen controls checks: "+checks);
     }
 }

@@ -157,6 +157,8 @@ public final class SiteWatchController {
         }
         overlay = new SiteWatchChrome.ClipFrame(activity); overlay.setBackgroundColor(Color.BLACK);
         final WebView player = new WebView(activity); view = player;
+        // Native fullscreen owns its controls; disabled-child fallthrough must not toggle the site.
+        player.setOnTouchListener((browser,event)->view==player&&localExpanded);
         try { WebViewCompat.setProfile(player, "ADSESiteWatch"); }
         catch (RuntimeException ignored) { errorAndClose("Ayrı film profili açılamadı. Android System WebView'ı Play Store'dan güncelleyip ADSE'yi yeniden aç."); return; }
         player.setBackgroundColor(Color.BLACK);
@@ -309,7 +311,7 @@ public final class SiteWatchController {
         fullscreen.expand(player,()->view==player&&listener.current(mainGeneration,mainNonce),()->{
             localExpanded=true; presentation="fullscreen"; overlay.interactive(true); overlay.clip(0,0,0,0,0);
             overlay.setLayoutParams(new FrameLayout.LayoutParams(-1,-1)); player.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));
-            overlay.fullscreenTouch(chrome::hidden,chrome::reveal,chrome::reveal);
+            overlay.fullscreenTouch(chrome::hidden,chrome::reveal,chrome::reveal,chrome::hide,chrome.fullscreenTop,chrome.fullscreenPanel,chrome.fullscreenTransport);
             chrome.page.setVisibility(View.GONE); updateChrome(); handler.post(chromeTick); status(status,message);
         },()->{ handler.removeCallbacks(chromeTick); if(chrome!=null) chrome.fullscreen(false,false,false); if(overlay!=null) overlay.fullscreenTouch(null,null,null); localExpanded=false; presentation="player"; applyDock(); status(status,message); });
     }

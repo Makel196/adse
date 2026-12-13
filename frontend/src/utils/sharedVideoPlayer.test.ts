@@ -281,3 +281,126 @@ it("site presentation and metadata changes do not rerun the parent's readiness o
   assert.equal(f.readyCount(), 2, "a new readiness cycle still informs the parent");
   f.nativeStatus("closed", "page");
 });
+
+// Runs the real component's event handlers and effects with a deterministic local clock.
+// No browser, media URL, UI driver, or app account is opened by this fixture.
+function fullscreenGestureFixture(playing = false) {
+  const states = new Map<number, any>();
+  const effects = new Map<number, { deps: unknown[]; cleanup?: () => void }>();
+  const timers = new Map<number, { at: number; callback: () => void }>();
+  const playback: unknown[][] = [];
+  let clock = 0, timerId = 0, cursor = 0, dirty = false;
+  let pending: Array<() => void> = [];
+  const handle = { current: null as any };
+  const document = Object.assign(new EventTarget(), { visibilityState: "visible", fullscreenElement: null as any,
+    exitFullscreen() { document.fullscreenElement = null; document.dispatchEvent(new Event("fullscreenchange")); return Promise.resolve(); } });
+  const window = Object.assign(new EventTarget(), { location: { origin: "https://adse.example.invalid" },
+    setTimeout(callback: () => void, delay: number) { timers.set(++timerId, { at: clock + delay, callback }); return timerId; },
+    clearTimeout(id: number) { timers.delete(id); }, setInterval() { return 1; }, clearInterval() {},
+  });
+  const hooks = { ...React,
+    useState(initial: any) { const index = cursor++; if (!states.has(index)) states.set(index, typeof initial === "function" ? initial() : initial);
+      return [states.get(index), (next: any) => { const value = typeof next === "function" ? next(states.get(index)) : next;
+        if (!Object.is(value, states.get(index))) { states.set(index, value); dirty = true; } }]; },
+    useRef(initial: unknown) { const index = cursor++; if (!states.has(index)) states.set(index, { current: initial }); return states.get(index); },
+    useImperativeHandle(ref: any, create: () => unknown) { ref.current = create(); },
+    useEffect(callback: () => void | (() => void), deps: unknown[]) {
+      const index = cursor++, previous = effects.get(index);
+      if (!previous || deps.some((value, i) => !Object.is(value, previous.deps[i]))) pending.push(() => {
+        previous?.cleanup?.(); const cleanup = callback(); effects.set(index, { deps, cleanup: typeof cleanup === "function" ? cleanup : undefined });
+      });
+    },
+    useLayoutEffect(callback: () => void | (() => void), deps: unknown[]) { hooks.useEffect(callback, deps); },
+  };
+  const actualRequire = createRequire(import.meta.url);
+  const module = { exports: {} as any };
+  vm.runInNewContext(bundle, { module, exports: module.exports, require: (name: string) => name === "react" ? hooks : actualRequire(name),
+    document, window, performance: { now: () => clock }, navigator: { userAgent: "Chrome" }, URL, URLSearchParams, DOMException });
+  let props = { source: parseWatchSource("https://media.example.invalid/gesture.mp4"), canControl: true, connected: true,
+    chrome: { playing, ready: true, position: 20, duration: 300, volume: 60, rate: 1, quiet: false, canSync: true, localPlaybackRequired: false,
+      onTogglePlayback() {}, onSeek() {}, onVolumeChange() {}, onSync() {}, onEnableLocalPlayback() {}, onCast() {}, onRateChange() {}, onQuietChange() {} },
+    onReady() {}, onPlayback: (...args: unknown[]) => playback.push(args), onError() {}, onAutoplayBlocked() {} };
+  const rootDom = { contains: () => false, requestFullscreen() { document.fullscreenElement = rootDom; document.dispatchEvent(new Event("fullscreenchange")); return Promise.resolve(); } };
+  const media = { paused: true, ended: false, seeking: false, readyState: 4, duration: 300, volume: 1,
+    currentTime: 0, playbackRate: 1, pause() {}, removeAttribute() {}, load() {} };
+  const find = (node: any, predicate: (value: any) => boolean): any => {
+    if (!node || typeof node !== "object") return null;
+    if (predicate(node)) return node;
+    for (const child of React.Children.toArray(node.props?.children)) { const result = find(child, predicate); if (result) return result; }
+    return null;
+  };
+  let tree: any;
+  const chrome = () => find(tree, node => node.props?.chrome && typeof node.props?.onMenuOpenChange === "function");
+  const video = () => find(tree, node => node.type === "video");
+  function render() {
+    do {
+      dirty = false; cursor = 0; pending = [];
+      const outer = module.exports.SharedVideoPlayer.render(props, handle);
+      tree = outer.type.render(outer.props, handle);
+      tree.props.ref.current = rootDom; video().props.ref.current = media;
+      pending.forEach(effect => effect());
+    } while (dirty);
+  }
+  render(); video().props.onLoadedMetadata(); render();
+  const blank = { closest: () => null };
+  const control = { closest: () => ({}) };
+  const event = (target: any = blank, extra: Record<string, unknown> = {}) => ({
+    target, currentTarget: rootDom, pointerId: 1, pointerType: "touch", button: 0, buttons: 1, isPrimary: true,
+    clientX: 100, clientY: 100, detail: 1, defaultPrevented: false, stopped: false,
+    preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.stopped = true; }, ...extra,
+  });
+  function fire(name: string, target = blank, extra = {}) {
+    const e = event(target, extra); tree.props[name](e); render(); return e;
+  }
+  return { playback, blank, control, fire,
+    get visible() { return chrome().props.visible; }, get timers() { return timers.size; },
+    enter() { chrome().props.onFullscreen(); render(); },
+    exit() { void document.exitFullscreen(); render(); },
+    update(next: Partial<typeof props.chrome>) { props = { ...props, chrome: { ...props.chrome, ...next } }; render(); },
+    menu(open: boolean) { chrome().props.onMenuOpenChange(open); render(); },
+    focus() { fire("onFocusCapture", { matches: () => true } as any); },
+    blur() { fire("onBlurCapture", blank, { relatedTarget: null }); },
+    tap(target = blank) { fire("onPointerDownCapture", target); const up = fire("onPointerUpCapture", target);
+      // Even a redundant window pointer-up must not undo manual hiding.
+      window.dispatchEvent(new Event("pointerup")); render();
+      const click = fire("onClickCapture", target); return { up, click }; },
+    advance(ms: number) { clock += ms; for (const [id, timer] of [...timers]) if (timer.at <= clock) { timers.delete(id); timer.callback(); } render(); },
+    error() { video().props.onError(); render(); },
+    dispose() { effects.forEach(effect => effect.cleanup?.()); },
+  };
+}
+
+describe("real fullscreen blank-tap handlers", () => {
+  it("hides paused controls, consumes the next reveal tap, preserves manual hiding across playback changes and restores inline", () => {
+    const f = fullscreenGestureFixture();
+    f.tap(); assert.equal(f.visible, true, "inline blank taps cannot hide controls");
+    f.enter();
+    const hide = f.tap(); assert.equal(f.visible, false); assert.equal(hide.up.defaultPrevented, true); assert.equal(hide.click.stopped, true);
+    f.update({ playing: true }); f.advance(4000); f.update({ playing: false }); assert.equal(f.visible, false);
+    f.fire("onPointerMoveCapture", f.blank, { clientX: 140 }); assert.equal(f.visible, false, "touch movement does not reveal hidden chrome");
+    const reveal = f.tap(); assert.equal(f.visible, true); assert.equal(reveal.up.stopped, true); assert.equal(reveal.click.defaultPrevented, true);
+    f.tap(); f.exit(); assert.equal(f.visible, true);
+    assert.deepEqual(f.playback, [], "blank taps never become playback commands"); f.dispose();
+  });
+  it("keeps controls stable during drag, control/menu/focus input and long or cancelled touches", () => {
+    const f = fullscreenGestureFixture(true); f.enter();
+    f.fire("onPointerDownCapture"); f.advance(4000); assert.equal(f.visible, true, "blank dragging blocks automatic hiding");
+    f.fire("onPointerMoveCapture", f.blank, { clientX: 130 }); f.fire("onPointerUpCapture", f.blank, { clientX: 130 });
+    assert.equal(f.visible, true); f.tap(f.control); assert.equal(f.visible, true, "buttons and inputs keep chrome visible");
+    f.menu(true); f.tap(); f.advance(4000); assert.equal(f.visible, true); f.menu(false);
+    f.focus(); f.tap(); f.advance(4000); assert.equal(f.visible, true); f.blur();
+    f.fire("onPointerDownCapture"); f.advance(650); f.fire("onPointerUpCapture"); assert.equal(f.visible, true);
+    f.fire("onPointerDownCapture"); f.fire("onPointerCancel"); f.fire("onPointerUpCapture"); assert.equal(f.visible, true);
+    f.advance(3000); assert.equal(f.visible, false, "automatic hiding still runs after interaction ends");
+    f.fire("onPointerMoveCapture", f.blank, { pointerType: "mouse", buttons: 0 }); assert.equal(f.visible, true);
+    assert.deepEqual(f.playback, []); f.dispose();
+  });
+  it("ignores multi-touch/keyboard activation as blank taps and reveals controls on error", () => {
+    const f = fullscreenGestureFixture(); f.enter();
+    f.fire("onPointerDownCapture"); f.fire("onPointerDownCapture", f.blank, { pointerId: 2, isPrimary: false });
+    f.fire("onPointerUpCapture"); assert.equal(f.visible, true);
+    f.fire("onClickCapture", f.blank, { detail: 0 }); assert.equal(f.visible, true, "accessibility/keyboard clicks do not hide chrome");
+    f.tap(); assert.equal(f.visible, false); f.error(); assert.equal(f.visible, true);
+    f.dispose(); assert.equal(f.timers, 0);
+  });
+});

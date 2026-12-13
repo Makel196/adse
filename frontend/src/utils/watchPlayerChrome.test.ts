@@ -181,6 +181,28 @@ function visibilityFixture() {
   } };
 }
 describe("fullscreen watch chrome visibility", () => {
+  it("allows paused fullscreen blank taps to hide and reveal while no-op releases preserve the choice", () => {
+    const f = visibilityFixture(); f.chrome.update(false, true);
+    assert.equal(f.chrome.toggle(), true); assert.equal(f.changes.at(-1), false);
+    f.chrome.release("pointer"); f.chrome.release("menu"); f.advance(10_000);
+    assert.equal(f.changes.at(-1), false); assert.equal(f.timers.size, 0);
+    f.chrome.update(true, true); f.chrome.update(false, true);
+    assert.equal(f.changes.at(-1), false, "play/pause changes preserve explicit manual hiding");
+    assert.equal(f.chrome.toggle(), true); assert.equal(f.changes.at(-1), true);
+    f.chrome.toggle(); f.chrome.update(false, false);
+    assert.equal(f.changes.at(-1), true, "leaving fullscreen/loading/error restores visible controls");
+    assert.equal(f.chrome.toggle(), false, "inline controls cannot be hidden");
+  });
+  it("holds a blank drag without revealing hidden controls, and protects focus/menu input", () => {
+    const f = visibilityFixture(); f.chrome.update(true, true); f.chrome.toggle();
+    f.chrome.hold("blank", false); f.advance(4000);
+    assert.equal(f.changes.at(-1), false); assert.equal(f.chrome.toggle(), false);
+    f.chrome.release("blank", false); assert.equal(f.changes.at(-1), false);
+    f.chrome.hold("focus"); assert.equal(f.changes.at(-1), true);
+    assert.equal(f.chrome.toggle(), false); f.advance(4000); assert.equal(f.timers.size, 0);
+    f.chrome.hold("menu"); f.chrome.release("focus"); assert.equal(f.chrome.toggle(), false);
+    f.chrome.release("menu"); f.advance(3000); assert.equal(f.changes.at(-1), false);
+  });
   it("hides after three idle seconds and re-arms from the latest reveal gesture", () => {
     const f = visibilityFixture(); f.chrome.update(true);
     f.advance(2900); assert.deepEqual(f.changes, [true]);
