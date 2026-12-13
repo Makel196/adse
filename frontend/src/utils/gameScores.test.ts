@@ -56,6 +56,18 @@ describe("step competitions", () => {
     assert.equal(shareSteps(last, "adil", 3_100, end + RACE_DAY, end + RACE_DAY), last);
   });
 
+  it("replaces a partial step count with the complete race total even after the first post-finish sync", () => {
+    const end = t + RACE_DAY;
+    const early = shareSteps(start(), "adil", 1321, t + 90_000, t + 90_000);
+    const partial = shareSteps(early, "adil", 1321, end + 1, end + 1);
+    const late = shareSteps(partial, "adil", 6174, end + 90_000, end + 90_000);
+    const partner = shareSteps(partial, "sevgi", 4100, end + 1, end + 1);
+    for (const merged of [mergeAppState(world(late), world(partner)), mergeAppState(world(partner), world(late))]) {
+      assert.equal(merged.challenges[0].stepRace?.entries.adil?.total, 6174);
+      assert.deepEqual(getGameScores(merged), { adil: 6, sevgi: 4 });
+    }
+  });
+
   it("preserves both phones' overlapping edits on revision conflict without a write loop", async () => {
     const race = start();
     const a = world(shareSteps(race, "adil", 2_201, t + 2, t + 2));

@@ -23,17 +23,44 @@ public final class StepBridgeChecks {
 
     public static void main(String[] args) {
         check("com.sec.android.app.shealth".equals(StepBridgePolicy.SAMSUNG));
+        check(StepBridgePolicy.validTotal(0) && StepBridgePolicy.validTotal(10_000_000L));
+        check(!StepBridgePolicy.validTotal(-1) && !StepBridgePolicy.validTotal(10_000_001L));
         for (int days : new int[] { 1, 3, 7 }) {
             long end = START + days * DAY;
             String interval = START + "/" + end;
-            for (String action : new String[] { "connect", "read", "settings", "disconnect" }) {
+            String combined = interval + "/all";
+            for (String action : new String[] { "connect", "read", "settings", "disconnect",
+                "compare", "connect-all", "read-all" }) {
                 String uri = url(action, START, end);
                 StepBridgePolicy.Request req = parse(uri, true);
                 check(req != null && action.equals(req.action) && REQUEST.equals(req.request));
-                check((parse(uri, false) != null) == ("read".equals(action) || "disconnect".equals(action)));
-                check(req.approved(interval));
+                check((parse(uri, false) != null) ==
+                    ("read".equals(action) || "read-all".equals(action) || "disconnect".equals(action)));
+                check(req.combined() == ("connect-all".equals(action) || "read-all".equals(action)));
+                check(req.approved(interval) == !"read-all".equals(action));
+                check(req.approved(combined) == !"read".equals(action));
                 check(!req.approved(null) && !req.approved((START - 1) + "/" + end));
                 check(!req.approved(START + "/" + (end + 1)));
+                check(!req.approved(START + "/" + (end + 1) + "/all"));
+                check(!req.approved(interval + "/") && !req.approved(combined + "/all"));
+                boolean standalone = "connect".equals(action) || "settings".equals(action);
+                check(req.mayStart(null) == standalone);
+                check(req.mayStart((START - 1) + "/" + end + "/all") == standalone);
+                check(req.newGrant(interval, -1L) == null && req.newGrant(combined, 10_000_001L) == null);
+                if ("connect".equals(action)) {
+                    check(interval.equals(req.newGrant(null, null)));
+                    check(interval.equals(req.newGrant(combined, 1321L)));
+                    check(interval.equals(req.newGrant(combined, null)));
+                } else if ("connect-all".equals(action)) {
+                    check(req.newGrant(interval, null) == null && req.newGrant(combined, null) == null);
+                    check(req.newGrant(null, 6174L) == null);
+                    check(req.newGrant((START - 1) + "/" + end, 6174L) == null);
+                    check(combined.equals(req.newGrant(interval, 6174L)));
+                    check(combined.equals(req.newGrant(combined, 0L)));
+                } else {
+                    check(req.newGrant(interval, 6174L) == null && req.newGrant(combined, 1321L) == null);
+                    check(req.newGrant(interval, null) == null);
+                }
                 check(req.readUntil(START - 1) == 0 && req.readUntil(START) == 0);
                 check(req.readUntil(START + 50) == START + 50);
                 check(req.readUntil(end) == end);
@@ -45,6 +72,9 @@ public final class StepBridgeChecks {
         for (String invalid : new String[] {
             null, "", "adse://steps", "adse://steps?", valid + "#", valid + "&", valid + "&foo=x",
             valid + "&action=connect", valid + "&token=" + TOKEN, valid.replace("read", "save"),
+            valid.replace("read", "read_all"), valid.replace("read", "read%2Dall"),
+            valid.replace("read", "compare-all"), valid.replace("read", "connect-All"),
+            valid + "&source=all", valid.replace("read", "read-all") + "&source=samsung",
             valid.replace("steps?", "steps/?"), valid.replace("adse://", "https://"),
             valid.replace("steps?", "user@steps?"), valid.replace("steps?", "steps:443?"),
             valid.replace("action=", "%61ction="), valid.replace("token=", "nonce="),

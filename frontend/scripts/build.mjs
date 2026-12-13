@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Birlikte izlemede film açılışı, alternatif oynatıcı seçimi ve sesli görüşme iyileştirildi. YouTube için yeniden yükleme ve TV için yeniden arama eklendi. İki telefonda da Android 2.15.0 güncellemesini kurun.",
+          "ADSE’ye döndüğünde adımların otomatik yenilenir. “Adımlar eksik mi?” bölümünden Samsung Health ile Health Connect toplamlarını karşılaştırıp bu yarışın kaynağını seçebilirsin. Karşılaştırma için Android 2.16.0 paketini kur.",
       },
       null,
       2,

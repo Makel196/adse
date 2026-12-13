@@ -9,7 +9,7 @@ import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 import { notificationTargetId } from "@/hooks/useNotificationTarget";
-import { hasStepReader, type StepResult } from "@/services/stepReader";
+import { hasStepComparison, hasStepReader, type StepResult } from "@/services/stepReader";
 import { orderedWalks, useStepControls, type Walk } from "@/store/StepSync";
 import { canRefreshRace, isRunning, RACE_DAYS, STEPS_PER_POINT } from "@/utils/gameScores";
 import { INSTALL_PAGE_URL } from "@/utils/installLinks";
@@ -20,8 +20,10 @@ const date = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", 
 const stack: CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12 };
 const row: CSSProperties = { display: "flex", alignItems: "center", gap: 9, minWidth: 0 };
 const hint: CSSProperties = { margin: 0, fontSize: 12, lineHeight: 1.6, color: colors.textSecondary };
-const feedback: Record<StepResult["status"], string> = {
-  ok: "Adımlar güncel",
+const feedback: Record<StepResult["status"] | "no-alternative", string> = {
+  ok: "Son kontrol",
+  comparison: "Kaynaklar karşılaştırıldı",
+  "no-alternative": "Health Connect toplamı alınamadı. Samsung Health ile devam ediyorsun.",
   "no-data": "Samsung Health henüz bu yarış için adım göndermedi. Samsung Health’i açıp eşitle, ardından tekrar dene.",
   permission: "Adım okuma izni verilmedi. Health Connect’te ADSE’nin adım iznini kontrol et.",
   unsupported: "Bu cihazda Health Connect kullanılamıyor. Desteklenen bir Android telefondan bağlanabilirsin.",
@@ -30,7 +32,7 @@ const feedback: Record<StepResult["status"], string> = {
   busy: "Başka bir izin işlemi sürüyor. Birazdan tekrar dene.",
   cancelled: "Okuma iptal edildi. Tekrar deneyebilirsin.",
   disconnected: "Bu telefonda adım paylaşımı durdu.",
-  settings: "İzinleri kontrol ettikten sonra Samsung Health’i bağla.",
+  settings: "Health Connect’te adım izinlerini kontrol et.",
   update: "Adımları bağlamak için güncel Android uygulamasını kur.",
   timeout: "Telefondan yanıt alınamadı. İzinleri kontrol edip yeniden dene.",
 };
@@ -122,24 +124,80 @@ function Standings({ race, running }: { race: StepRace; running: boolean }) {
   </>;
 }
 
+function SourceCheck() {
+  const controls = useStepControls();
+  if (!controls) return null;
+  const { run, busy, comparison, combined } = controls;
+  const alternative = combined ? comparison?.samsungTotal : comparison?.combinedTotal;
+  return <details>
+    <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 800, paddingBlock: 13, color: colors.primary }}>
+      Adımlar eksik mi?
+    </summary>
+    <div style={{ ...stack, gap: 10 }}>
+      <p style={hint}>Yalnızca yarış süresindeki adımlar sayılır. Samsung Health’in günlük toplamı farklı olabilir.</p>
+      {hasStepComparison() ? <>
+        {!comparison && <p style={hint}>Samsung Health ile Health Connect’in tüm kaynaklardan hesapladığı toplamı karşılaştır. Sonucu yalnız sen görürsün. Puanın değişmez.</p>}
+        {comparison && <Squircle radius={radii.md} background={colors.surfaceAlt} style={{ ...stack, gap: 10, padding: 12 }}>
+          <span style={hint}>Karşılaştırma · {date.format(comparison.measuredAt)}</span>
+          {([false, true] as const).map(all => {
+            const value = all ? comparison.combinedTotal : comparison.samsungTotal;
+            const selected = all === combined;
+            return <div key={String(all)} style={{ ...row, flexWrap: "wrap", justifyContent: "space-between", gap: 5 }}>
+              <div style={{ display: "grid", gap: 3 }}>
+                <strong style={{ fontSize: 13 }}>{all ? "Health Connect" : "Samsung Health"}</strong>
+                <span style={{ ...hint, fontSize: 11, color: selected ? colors.green : colors.textSecondary }}>
+                  {all ? "Tüm kaynaklar" : "Yalnız Samsung"}{selected ? " · Seçili" : ""}
+                </span>
+              </div>
+              <strong style={{ fontSize: 15, fontVariantNumeric: "tabular-nums" }}>{value === null ? "Veri yok" : number.format(value)}</strong>
+            </div>;
+          })}
+          {comparison.samsungTotal === comparison.combinedTotal && alternative != null &&
+            <p style={hint}>İki kaynak da aynı sayıyı gösteriyor. Adım eksikse aşağıdaki eşitleme adımlarını dene.</p>}
+          {alternative != null && <>
+            <p style={hint}>Kaynağı değiştirirsen bu yarışta yeni toplam paylaşılır. İki sayı birbirine eklenmez.</p>
+            <Button fullWidth size="sm" disabled={busy} onClick={() => run(combined ? "connect" : "connect-all")}>
+              {combined ? "Samsung Health’e dön" : "Health Connect toplamını kullan"}
+            </Button>
+          </>}
+        </Squircle>}
+        <Button fullWidth size="sm" variant="secondary" disabled={busy} onClick={() => run("compare")}>
+          {comparison ? "Tekrar karşılaştır" : "Kaynakları karşılaştır"}
+        </Button>
+      </> : <p style={hint}>Kaynakları karşılaştırmak için ADSE’yi 2.16 veya üzeri bir sürüme güncelle.</p>}
+      <ol style={{ ...hint, paddingInlineStart: 18 }}>
+        <li>Health Connect → Uygulama izinleri → Samsung Health bölümünde adım yazma iznini kontrol et.</li>
+        <li>Samsung Health → Ayarlar → Samsung hesabıyla eşitle bölümünde “Şimdi eşitle”ye dokun.</li>
+        <li>ADSE’ye dön. Bu yarıştaki adımların otomatik olarak yeniden kontrol edilir.</li>
+      </ol>
+      <Button fullWidth size="sm" variant="link" disabled={busy} onClick={() => run("settings")}>Health Connect’i aç</Button>
+    </div>
+  </details>;
+}
+
 function Reader() {
   const controls = useStepControls();
   if (!hasStepReader() || !controls) return <StepSetup />;
-  const { busy, linked, run, status, checkedAt } = controls;
+  const { busy, linked, combined, run, status, checkedAt } = controls;
   return <div style={{ ...stack, gap: 6 }}>
-    {!linked && <p style={hint}>Health Connect’ten yalnız Samsung Health adım toplamın ve güncelleme saatin alınır. Bağlandığında bu yarış için ortak dünyanızda ikiniz de görürsünüz.</p>}
-    {linked && <p style={hint}>ADSE açıkken yaklaşık 2 dakikada bir kontrol edilir. Samsung Health verileri gecikmeli gönderebilir.</p>}
-    {status && <p role="status" style={{ ...hint, color: status === "ok" ? colors.green : colors.textSecondary }}>
-      {feedback[status]}{status === "ok" && !!checkedAt && " · " + date.format(checkedAt)}
+    {!linked && <p style={hint}>Bağlandığında Health Connect’ten alınan Samsung Health yarış toplamın ve değişim saatin ikinize görünür.</p>}
+    {linked && <div style={{ ...stack, gap: 3 }}>
+      <strong style={{ fontSize: 13 }}>{combined ? "Health Connect · Tüm kaynaklar" : "Samsung Health"}</strong>
+      <p style={hint}>ADSE’ye döndüğünde ve açıkken otomatik yenilenir.</p>
+    </div>}
+    {status && status !== "comparison" && <p role="status" style={hint}>
+      {status === "no-data" && combined ? "Health Connect henüz bu yarış için veri döndürmedi. Önceki toplam korunuyor." : feedback[status]}
+      {status === "ok" && !!checkedAt && " · " + date.format(checkedAt)}
     </p>}
     <Button fullWidth disabled={busy} icon={linked ? "sync" : "steps"} onClick={() => run(linked ? "read" : "connect")}>
       {busy ? "Health Connect bekleniyor…" : linked ? "Adımlarımı yenile" : "Samsung Health’i bağla ve paylaş"}
     </Button>
-    {status && !["ok", "disconnected", "unsupported"].includes(status) &&
+    {linked && <SourceCheck />}
+    {!linked && status && !["ok", "disconnected", "unsupported"].includes(status) &&
       <Button size="sm" variant="secondary" fullWidth disabled={busy} onClick={() => run("settings")}>
         {status === "unavailable" ? "Health Connect’i yükle" : "Health Connect’i aç"}
       </Button>}
-    <StepSetup />
+    {!linked && <StepSetup />}
   </div>;
 }
 

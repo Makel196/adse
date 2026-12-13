@@ -64,17 +64,16 @@ internal class NativeSteps(private val activity: Activity, private val listener:
                 contextLost()
                 send(it, "cancelled")
             }
-            if (approved(request)) prefs.edit().remove(INTERVAL).apply()
+            if (request.approved(grant())) prefs.edit().remove(INTERVAL).apply()
             return send(call, "disconnected")
         }
         if (pending != null) return send(call, "busy")
-        if (request.action == "read" && !approved(request)) return send(call, "permission")
+        if (!request.mayStart(grant())) return send(call, "permission")
         pending = call
         start(call)
     }
 
-    private fun approved(request: StepBridgePolicy.Request) =
-        request.approved(prefs.getString(INTERVAL, null))
+    private fun grant() = prefs.getString(INTERVAL, null)
 
     private fun current(call: Call) = resumed && listener.current(call.generation, call.nonce)
 
@@ -115,31 +114,48 @@ internal class NativeSteps(private val activity: Activity, private val listener:
         val until = request.readUntil(measuredAt)
         if (until == 0L) return finish(call, "error")
         if (!granted) {
-            if (approved(request)) prefs.edit().remove(INTERVAL).apply()
+            if (request.action != "compare" && request.approved(grant())) prefs.edit().remove(INTERVAL).apply()
             if (request.action != "connect" || call.permissionRequested) return finish(call, "permission")
             if (!listener.canPrompt()) return finish(call, "busy")
             call.permissionRequested = true
             requestPermission()
             return
         }
-        if (request.action == "connect") {
-            prefs.edit().putString(INTERVAL, request.interval()).apply()
+        val previous = grant()
+        if (!request.mayStart(previous)) return finish(call, "permission")
+        val window = TimeRangeFilter.between(
+            Instant.ofEpochMilli(request.start), Instant.ofEpochMilli(until)
+        )
+        fun stillAuthorized() = pending === call && current(call) && grant() == previous
+        if (request.action == "compare") {
+            // Use the exact same [start, until) for both totals. Never cache or combine them.
+            val samsung = aggregate(client, window, combined = false)
+            if (!stillAuthorized()) return finish(call, "cancelled")
+            val combined = aggregate(client, window, combined = true)
+            if (!stillAuthorized()) return finish(call, "cancelled")
+            return finish(call, "comparison", JSONObject()
+                .put("samsungTotal", samsung ?: JSONObject.NULL)
+                .put("combinedTotal", combined ?: JSONObject.NULL)
+                .put("measuredAt", measuredAt))
         }
-        if (!approved(request)) return finish(call, "permission")
+        val total = aggregate(client, window, request.combined())
+        if (!stillAuthorized()) return finish(call, "cancelled")
+        request.newGrant(previous, total)?.let { prefs.edit().putString(INTERVAL, it).apply() }
+        if (total == null) return finish(call, "no-data")
+        finish(call, "ok", JSONObject().put("total", total).put("measuredAt", measuredAt))
+    }
+
+    private suspend fun aggregate(client: HealthConnectClient, window: TimeRangeFilter, combined: Boolean): Long? {
+        // Health Connect handles overlaps according to the device's data priorities.
         val result = withContext(Dispatchers.IO) {
             client.aggregate(AggregateRequest(
                 metrics = setOf(StepsRecord.COUNT_TOTAL),
-                timeRangeFilter = TimeRangeFilter.between(
-                    Instant.ofEpochMilli(request.start), Instant.ofEpochMilli(until)
-                ),
-                dataOriginFilter = setOf(origin)
+                timeRangeFilter = window,
+                dataOriginFilter = if (combined) emptySet() else setOf(origin)
             ))
         }
-        if (pending !== call || !current(call) || !approved(request)) return
-        if (result.dataOrigins.any { it != origin }) return finish(call, "error")
-        val total = result[StepsRecord.COUNT_TOTAL] ?: return finish(call, "no-data")
-        if (total !in 0..10_000_000L) return finish(call, "error")
-        finish(call, "ok", total, measuredAt)
+        check(combined || result.dataOrigins.all { it == origin })
+        return result[StepsRecord.COUNT_TOTAL]?.also { check(StepBridgePolicy.validTotal(it)) }
     }
 
     // The platform contract delegates to RequestMultiplePermissions on Android 14+.
@@ -204,18 +220,15 @@ internal class NativeSteps(private val activity: Activity, private val listener:
         scope.cancel()
     }
 
-    private fun finish(call: Call, status: String, total: Long? = null, measuredAt: Long? = null) {
+    private fun finish(call: Call, status: String, detail: JSONObject = JSONObject()) {
         if (pending !== call) return
         pending = null
-        send(call, status, total, measuredAt)
+        send(call, status, detail)
     }
 
-    private fun send(call: Call, status: String, total: Long? = null, measuredAt: Long? = null) {
+    private fun send(call: Call, status: String, detail: JSONObject = JSONObject()) {
         if (!current(call)) return
-        val detail = JSONObject().put("request", call.request.request).put("status", status)
-        if (status == "ok" && total != null && measuredAt != null) {
-            detail.put("total", total).put("measuredAt", measuredAt)
-        }
+        detail.put("request", call.request.request).put("status", status)
         listener.result(detail, call.generation)
     }
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { getEventListeners } from "node:events";
 import { describe, it, type TestContext } from "node:test";
 import type { StepRace } from "@shared/types";
-import { hasStepReader, parseStepResult, requestSteps } from "../services/stepReader";
+import { hasStepComparison, hasStepReader, parseStepResult, requestSteps } from "../services/stepReader";
 import { MAX_STEP_TOTAL, RACE_DAY } from "./gameScores";
 
 const eventName = "adse-steps-result";
@@ -59,6 +59,44 @@ function bridge(t: TestContext) {
 }
 
 describe("Samsung Health WebView bridge", () => {
+  it("previews two totals for the same interval without producing a score or switching sources", async t => {
+    const b = bridge(t);
+    const interval = race();
+    b.navigator.userAgent = "Android ADSEAndroid/2.15.0";
+    assert.equal(hasStepComparison(), false);
+    for (const action of ["compare", "connect-all", "read-all"] as const)
+      assert.deepEqual(await requestSteps(action, interval), { status: "update" });
+    assert.equal(b.calls.length, 0);
+    b.navigator.userAgent = "Android ADSEAndroid/2.16.0";
+    assert.equal(hasStepComparison(), true);
+    const preview = requestSteps("compare", interval);
+    assert.equal(b.calls[0].searchParams.get("action"), "compare");
+    assert.equal(b.calls[0].searchParams.get("start"), String(interval.startedAt));
+    assert.equal(b.calls[0].searchParams.get("end"), String(interval.endsAt));
+    const result = { status: "comparison", measuredAt: now, samsungTotal: 1321, combinedTotal: 6174 };
+    b.emit({ ...result, request: b.id(0), records: ["discard"] });
+    assert.deepEqual(await preview, result);
+    assert.equal(b.calls.length, 1);
+    assert.deepEqual(interval.entries, {});
+    for (const action of ["connect-all", "read-all"] as const) {
+      const pending = requestSteps(action, interval);
+      assert.equal(b.calls.at(-1)!.searchParams.get("action"), action);
+      b.emit({ request: b.id(b.calls.length - 1), status: "ok", total: 6174, measuredAt: now });
+      assert.deepEqual(await pending, { status: "ok", total: 6174, measuredAt: now });
+    }
+  });
+
+  it("separates comparison callbacks from scoring and distinguishes missing results from zero", () => {
+    const result = { status: "comparison", measuredAt: now, samsungTotal: null, combinedTotal: 0 };
+    const preview = { ...result, request: token };
+    const parse = (data: object) => parseStepResult({ ...preview, ...data }, token, race(), now, "compare");
+    assert.deepEqual(parse({}), result);
+    assert.deepEqual(parseStepResult(preview, token, race(), now, "read-all"), { status: "error" });
+    for (const invalid of [{ samsungTotal: -1 }, { combinedTotal: 0.5 }, { measuredAt: now + 61_000 },
+      { status: "ok", total: 7200 }, { samsungTotal: undefined }, { combinedTotal: MAX_STEP_TOTAL + 1 }])
+      assert.deepEqual(parse(invalid), { status: "error" });
+  });
+
   it("detects the required Android app version and avoids navigation from web or legacy installs", async t => {
     const b = bridge(t);
     for (const ua of ["Chrome/142 Android", "ADSEAndroid/2.13.9", "ADSEAndroid/2.14dev", "xADSEAndroid/2.14.0"]) {
