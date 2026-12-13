@@ -10,7 +10,7 @@ const source = buildSync({
   bundle: true, write: false, format: "cjs", platform: "browser", external: ["react"],
 }).outputFiles[0].text;
 
-function setup(reduced = false) {
+function setup(reduced = false, previousClip?: string) {
   let effect: () => void | (() => void) = () => {};
   let next = 0;
   const handled = { current: null };
@@ -19,9 +19,21 @@ function setup(reduced = false) {
   const classes = new Set<string>();
   const scrolls: ScrollIntoViewOptions[] = [];
   const lookedUp: string[] = [];
+  const ringAttributes = new Map<string, string>();
+  if (previousClip !== undefined) ringAttributes.set("clip-path", previousClip);
+  const ring = {
+    getAttribute: (name: string) => ringAttributes.get(name) ?? null,
+    setAttribute: (name: string, value: string) => ringAttributes.set(name, value),
+    removeAttribute: (name: string) => ringAttributes.delete(name),
+  };
+  const paint = {
+    querySelector: (selector: string) => selector === ":scope > .squircle-focus-ring" ? ring
+      : selector === "defs > clipPath[id]" ? { id: "sq-target-card" } : null,
+  };
   const element = {
     scrollIntoView: (options: ScrollIntoViewOptions) => scrolls.push(options),
     classList: { add: (name: string) => classes.add(name), remove: (name: string) => classes.delete(name) },
+    querySelector: (selector: string) => selector === ":scope > .squircle-paint" ? paint : null,
   };
   const module = { exports: {} };
   vm.runInNewContext(source, {
@@ -38,7 +50,7 @@ function setup(reduced = false) {
   });
   const api = module.exports as typeof Target;
   return {
-    api, frames, timers, classes, scrolls, lookedUp,
+    api, frames, timers, classes, scrolls, lookedUp, ringAttributes,
     render(...args: Parameters<typeof api.useNotificationTarget>) {
       const missing = api.useNotificationTarget(...args);
       const cleanup = effect();
@@ -63,8 +75,10 @@ describe("notification record reveal", () => {
     assert.equal(h.scrolls[0].behavior, "smooth");
     assert.equal(h.scrolls[0].block, "center");
     assert.equal(h.classes.has("notification-record-highlight"), true);
+    assert.equal(h.ringAttributes.get("clip-path"), "url(#sq-target-card)", "highlight follows this card's squircle clip rather than spilling over its corners");
     h.expire();
     assert.equal(h.classes.size, 0);
+    assert.equal(h.ringAttributes.has("clip-path"), false);
     shown.cleanup();
   });
 
@@ -80,7 +94,7 @@ describe("notification record reveal", () => {
   });
 
   it("cancels work on cleanup and reveals a later click on the same record again", () => {
-    const h = setup(true);
+    const h = setup(true, "url(#existing-clip)");
     h.render(destination, "movies", true).cleanup();
     h.paint();
     assert.equal(h.scrolls.length, 0);
@@ -89,6 +103,7 @@ describe("notification record reveal", () => {
     assert.equal(h.scrolls[0].behavior, "auto");
     shown.cleanup();
     assert.equal(h.classes.size, 0);
+    assert.equal(h.ringAttributes.get("clip-path"), "url(#existing-clip)");
     assert.equal(h.timers.size, 0);
     h.render(destination, "movies", true);
     h.paint();

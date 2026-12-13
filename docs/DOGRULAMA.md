@@ -391,3 +391,11 @@ Direct ve Play Java derleme/lint, **454 Java politika/geometri/lifecycle kontrol
 13 Aralık 2026: Bağlantı ve yedekleme alt sayfalarındaki 11 px metin bağlantısı ortak secondary Button ile değiştirildi. Soft tema rengi, 12 px squircle köşeler, 48 px dokunma alanı, 14 px yazı ve solda 18 px geri oku kullanılır. Aynı mevcut `setPage("general")` işlemi korunur. Tür kontrolü, üretim build ve Pages dry-run geçti; bu görünüm değişikliği için yeni test veya Android APK eklenmedi.
 
 Kaynak `5d1e390`, canlı build `2.9.2-20261213001920583`. Anonim HTTPS kontrolünde manifest, ana sayfa ve service worker aynı build’i gösterdi; Android bütünlük bilgisi değişmedi. Sürüm duyurusu 8 dünya kaydı ve bu dispatch çağrısında 1 kabul edilen FCM gönderimi döndürdü; fiziksel telefon görünümü ayrıca doğrulanmadı.
+
+## 2.9.3 Şiir düzenleme ve bildirim vurgusu
+
+13 Aralık 2026: Bildirimden gidilen kayıttaki kırmızı vurgu çizgisi hedef kartın kendi canlı SVG squircle clipPath’iyle sınırlandı. Kart içeriği ve gölgesi kırpılmıyor; 1,8 saniye sonunda veya yönlendirme temizliğinde çizginin eski clip-path değeri geri yükleniyor. Kayda kaydırma ve bildirim yönlendirmesi korunuyor.
+
+Şiir defterindeki her şiire **Şiiri düzenle** eklendi. Mevcut başlık/dizeler/şair formda açılır, kaydetmek aynı kaydı günceller, iptal ve başarılı kayıttan sonra deftere dönülür. İki üye de ortak şiirleri düzenleyebilir; ilk yazar, kimlik ve oluşturulma tarihi korunur. Geçersiz, silinmiş veya şiir olmayan kayıtlar reddedilir; değişmeyen içerik tekrar kaydedilmez. Düzenleme ve sonraki silme zamanları monoton tutularak eski senkron kopyanın geri gelmesi engellenir. Proje/kullanıcı/dünya/profil değişiminden kalan form callback’leri yeni editörü veya kayıtları değiştiremez.
+
+**311 arayüz testi**, TypeScript, üretim build ve Pages dry-run geçti. Gerçek provider testleri kalıcı kayıt, metadata, tombstone ve saat geri alma/birleştirmeyi; 4 bileşen testi prefill, aynı-ID güncelleme, iptal, başarısızlıkta taslağı koruma ve eski callback sınırlarını kapsıyor. Bağımsız kaynak incelemesinde engelleyici bulgu kalmadı. Bu sürüm mevcut ortak veri/sunucu akışını kullanır; yeni şema veya Android APK içermez. Fiziksel telefon görsel testi yapılmadı.

@@ -21,7 +21,7 @@ ADSE'nin ayrı Supabase projesi `kyohigqvchetmnijjpuh` hazırlanmış, özel oda
 | Kumbara     | Aylık birikim, kişi katkıları, geçmiş aylar ve ortak hayaller                                         |
 | Yarış       | Meydan okumalar, refleks oyunu, çift quizi ve görev çarkı                                             |
 | Keşfet      | Aktiviteler, gezilecek yerler, yemekler, özel günler ve notlar                                        |
-| Şiir köşesi | Başlık, dizeler ve isteğe bağlı şair adıyla ortak şiir defteri                                        |
+| Şiir köşesi | Başlık, dizeler ve isteğe bağlı şair adıyla ortak şiir defteri; mevcut şiirleri düzenleme |
 | Müziklerimiz | Keşfet'te ortak şarkı listesi; sanatçı, dinleme bağlantısı ve size özel notlar |
 | Sesler      | Minik Kalpler ve Ay Işığı temaları; ses açma/kapatma, seviye ve dinleme örnekleri                     |
 | Görünüm     | Açık, koyu ve telefonun temasını izleyen sistem seçimi; her cihazda ayrı saklanır                  |

@@ -7,7 +7,7 @@ import { createInitialAppState } from "../../../shared/constants/defaults";
 import type { CoupleAppState, LoveNoteItem as LoveNote } from "../../../shared/types/domain";
 import { mergeAppState } from "./mergeState";
 import { parseMusic, serializeMusic, type MusicContent } from "./music";
-import { serializePoem } from "./poetry";
+import { MAX_POEM_LENGTH, parsePoem, serializePoem, type PoemContent } from "./poetry";
 
 const source = buildSync({
   entryPoints: [fileURLToPath(new URL("../store/AppContext.tsx", import.meta.url))],
@@ -33,6 +33,8 @@ interface MusicActions {
   addMusic(input: MusicContent): boolean;
   updateMusic(id: string, input: MusicContent): boolean;
   deleteMusic(id: string): void;
+  updatePoem(id: string, input: PoemContent): boolean;
+  deleteLoveNote(id: string): void;
   exportStateJson(): string;
 }
 
@@ -53,6 +55,7 @@ function note(id: string, text: string): LoveNote {
 function setup(initial = createInitialAppState(), initialTime = 1_000) {
   let now = initialTime;
   const saves: CoupleAppState[] = [];
+  const sounds: string[] = [];
   const react = {
     createContext: () => ({ Provider: {} }),
     useCallback: (callback: unknown) => callback,
@@ -88,7 +91,7 @@ function setup(initial = createInitialAppState(), initialTime = 1_000) {
       }),
     },
     "@/services/cloudService": {},
-    "@/services/soundService": { playSound() {} },
+    "@/services/soundService": { playSound(cue: string) { sounds.push(cue); } },
   };
   const module = { exports: {} };
   const scope = vm.createContext({
@@ -110,6 +113,7 @@ function setup(initial = createInitialAppState(), initialTime = 1_000) {
   return {
     actions,
     saves,
+    sounds,
     state: () => JSON.parse(actions.exportStateJson()) as CoupleAppState,
     setTime: (time: number) => { now = time; },
   };
@@ -207,5 +211,89 @@ describe("music store actions", () => {
     assert.ok(deleted.lastModifiedAt > edited.lastModifiedAt);
     assert.equal(mergeAppState(deleted, initial).loveNotes[0].deleted, true);
     assert.equal(mergeAppState(initial, deleted).loveNotes[0].deleted, true);
+  });
+});
+
+describe("poem store edits", () => {
+  const content: PoemContent = { title: "Bir pencere", body: "Bir dize\n\nİkinci dize", poet: "Biz" };
+
+  it("lets either partner edit shared poems while preserving authorship and original identity", () => {
+    const first = note("first-poem", serializePoem(content));
+    const second = { ...note("second-poem", serializePoem(content)), author: "sevgi" as const };
+    const ordinary = note("ordinary", "Küçük bir not");
+    const song = note("song", serializeMusic(draft));
+    const { actions, saves, state } = setup({ ...createInitialAppState(), loveNotes: [first, second, ordinary, song] });
+    const edited: PoemContent = { title: "İki pencere", body: 'Yeni dize\n\n"İyi ki biz"', poet: "İkimiz" };
+
+    for (const original of [first, second]) {
+      assert.equal(actions.updatePoem(original.id, edited), true);
+      const updated = state().loveNotes.find((item) => item.id === original.id)!;
+      assert.deepEqual(parsePoem(updated.text), edited);
+      assert.equal(updated.id, original.id);
+      assert.equal(updated.author, original.author);
+      assert.equal(updated.createdAt, original.createdAt);
+      assert.ok(updated.updatedAt > original.updatedAt);
+    }
+    assert.equal(saves.length, 2);
+    assert.deepEqual(saves[1], state());
+    assert.deepEqual(state().loveNotes.slice(2), [ordinary, song]);
+  });
+
+  it("rejects absent, deleted, malformed and non-poem records without persisting", () => {
+    const initial = { ...createInitialAppState(), loveNotes: [
+      note("ordinary", "Sadece bir not"),
+      note("song", serializeMusic(draft)),
+      note("malformed", "[şiir]\nbozuk"),
+      { ...note("deleted-poem", serializePoem(content)), deleted: true },
+    ] };
+    const { actions, saves, state } = setup(initial);
+    const before = state();
+    for (const id of ["ordinary", "song", "malformed", "deleted-poem", "absent"])
+      assert.equal(actions.updatePoem(id, content), false);
+    assert.equal(saves.length, 0);
+    assert.deepEqual(state(), before);
+  });
+
+  it("keeps invalid and unchanged drafts from writing or notifying again", () => {
+    const existing = note("poem", serializePoem(content));
+    const { actions, saves, sounds, state } = setup({ ...createInitialAppState(), loveNotes: [existing] });
+    const before = state();
+    for (const invalid of [
+      { ...content, body: " \n " },
+      { ...content, body: "x".repeat(MAX_POEM_LENGTH + 1) },
+      { ...content, title: "x".repeat(81) },
+      { ...content, poet: "x".repeat(81) },
+    ]) assert.equal(actions.updatePoem(existing.id, invalid), false);
+    const previousSounds = sounds.length;
+    assert.equal(actions.updatePoem(existing.id, { ...content, title: ` ${content.title} `, body: content.body.replaceAll("\n", "\r\n") }), true);
+    assert.equal(sounds.length, previousSounds);
+    assert.equal(saves.length, 0);
+    assert.deepEqual(state(), before);
+  });
+
+  it("keeps edits and later removal ahead of future-dated poems and stale snapshots after clock rollback", () => {
+    const existing = { ...note("future-poem", serializePoem(content)), updatedAt: 4_000_000 };
+    const initial = { ...createInitialAppState(), loveNotes: [existing], lastModifiedAt: 50_000 };
+    const { actions, saves, state, setTime } = setup(initial, 10_000);
+    assert.equal(actions.updatePoem(existing.id, { ...content, body: "Yeni dizeler" }), true);
+    const edited = state();
+    assert.ok(edited.loveNotes[0].updatedAt > existing.updatedAt);
+    assert.ok(edited.lastModifiedAt > initial.lastModifiedAt);
+    assert.equal(mergeAppState(initial, edited).loveNotes[0].text, edited.loveNotes[0].text);
+    assert.equal(mergeAppState(edited, initial).loveNotes[0].text, edited.loveNotes[0].text);
+    setTime(1_000);
+    assert.equal(actions.updatePoem(existing.id, { ...content, body: "Bir sonraki dize" }), true);
+    assert.ok(state().loveNotes[0].updatedAt > edited.loveNotes[0].updatedAt);
+    assert.ok(state().lastModifiedAt > edited.lastModifiedAt);
+    assert.equal(saves.length, 2);
+    assert.equal(mergeAppState(edited, state()).loveNotes[0].text, state().loveNotes[0].text);
+    const beforeRemoval = state();
+    actions.deleteLoveNote(existing.id);
+    const removed = state();
+    assert.equal(saves.length, 3);
+    assert.equal(removed.loveNotes[0].deleted, true);
+    assert.ok(removed.loveNotes[0].updatedAt > beforeRemoval.loveNotes[0].updatedAt);
+    assert.equal(mergeAppState(beforeRemoval, removed).loveNotes[0].deleted, true);
+    assert.equal(mergeAppState(removed, beforeRemoval).loveNotes[0].deleted, true);
   });
 });

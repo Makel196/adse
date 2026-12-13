@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Ayarlara dönüş düğmesi soft renk, squircle köşeler, daha okunaklı yazı ve rahat dokunma alanıyla yenilendi.",
+          "Bildirimden açılan kayıtların vurgu çizgisi kart köşelerinin içinde kalır. Şiir defterindeki şiirlerin başlığını, dizelerini ve şair bilgisini düzenleyebilirsiniz.",
       },
       null,
       2,

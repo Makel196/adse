@@ -51,6 +51,7 @@ import { subscribeRoomNotifications, syncCloudState } from "@/services/cloudServ
 import { playSound, type SoundCue } from "@/services/soundService";
 import { getPartners, normalizePartnerName } from "@/utils/partners";
 import { isMusicText, serializeMusic, type MusicContent } from "@/utils/music";
+import { parsePoem, serializePoem, type PoemContent } from "@/utils/poetry";
 import {
   cloudOwner,
   cloudScopeKey,
@@ -166,6 +167,7 @@ interface AppContextValue {
   }) => void;
   deleteSpecialDate: (id: string) => void;
   addLoveNote: (text: string) => void;
+  updatePoem: (id: string, input: PoemContent) => boolean;
   deleteLoveNote: (id: string) => void;
   addMusic: (input: MusicContent) => boolean;
   updateMusic: (id: string, input: MusicContent) => boolean;
@@ -1264,13 +1266,37 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentPartner, mutateState, notify],
   );
 
+  const updatePoem = useCallback((id: string, input: PoemContent): boolean => {
+    const existing = stateRef.current.loveNotes.find((note) => note.id === id && !note.deleted);
+    const poem = existing ? parsePoem(existing.text) : null;
+    if (!existing || !poem) {
+      notify("Bu şiir artık defterinizde değil.", "danger");
+      return false;
+    }
+    let text: string;
+    try { text = serializePoem(input); }
+    catch (error) {
+      notify(error instanceof Error ? error.message : "Şiir güncellenemedi.", "danger");
+      return false;
+    }
+    if (text === serializePoem(poem)) return true;
+    mutateState((prev) => ({
+      ...prev,
+      loveNotes: prev.loveNotes.map((note) => note.id === id ? {
+        ...note, text, updatedAt: Math.max(Date.now(), prev.lastModifiedAt + 1, note.updatedAt + 1),
+      } : note),
+    }));
+    notify("Şiiriniz güncellendi.", "success", "note");
+    return true;
+  }, [mutateState, notify]);
+
   const deleteLoveNote = useCallback(
     (id: string) => {
       const now = Date.now();
       mutateState((prev) => ({
         ...prev,
         loveNotes: prev.loveNotes.map((n) =>
-          n.id === id ? { ...n, deleted: true, updatedAt: now } : n,
+          n.id === id ? { ...n, deleted: true, updatedAt: Math.max(now, prev.lastModifiedAt + 1, n.updatedAt + 1) } : n,
         ),
       }));
     },
@@ -1461,6 +1487,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addSpecialDate,
       deleteSpecialDate,
       addLoveNote,
+      updatePoem,
       deleteLoveNote,
       addMusic,
       updateMusic,
@@ -1524,6 +1551,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addSpecialDate,
       deleteSpecialDate,
       addLoveNote,
+      updatePoem,
       deleteLoveNote,
       addMusic,
       updateMusic,

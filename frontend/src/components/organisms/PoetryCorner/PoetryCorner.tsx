@@ -1,5 +1,5 @@
 import { getPartners } from "@/utils/partners";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
 import { Input } from "@/components/atoms/Input";
@@ -8,6 +8,7 @@ import { Squircle } from "@/components/atoms/Squircle";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { colors } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
+import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { notificationTargetId, NOTIFICATION_RECORD_MISSING, useNotificationTarget } from "@/hooks/useNotificationTarget";
 import { formatShortDate } from "@/utils/format";
 import {
@@ -17,7 +18,11 @@ import {
 } from "@/utils/poetry";
 
 export function PoetryCorner() {
-  const { state, activePartner, addLoveNote, deleteLoveNote, notificationDestination } = useAppStore();
+  const { state, activePartner, addLoveNote, updatePoem, deleteLoveNote, notificationDestination } = useAppStore();
+  const cloud = useCloudAccount();
+  const scope = JSON.stringify([cloud.config?.url ?? null, cloud.user?.id ?? cloud.offlineWorld?.userId ?? null, cloud.room?.id ?? cloud.offlineWorld?.roomId ?? null, activePartner]);
+  const scopeRef = useRef(scope);
+  scopeRef.current = scope;
   const partners = getPartners(state);
   const [composeOpen, setComposeOpen] = useState(false);
   const [notebookOpen, setNotebookOpen] = useState(false);
@@ -25,6 +30,9 @@ export function PoetryCorner() {
   const [body, setBody] = useState("");
   const [poet, setPoet] = useState("");
   const [error, setError] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draftScope, setDraftScope] = useState(scope);
+  const [returnToNotebook, setReturnToNotebook] = useState(false);
   const poems = useMemo(
     () =>
       state.loveNotes
@@ -39,20 +47,50 @@ export function PoetryCorner() {
   const latest = poems[0];
   const featured = latest?.poem;
   useEffect(() => {
-    if (notificationDestination?.category === "poetry" && notificationDestination.entityId) setNotebookOpen(true);
+    setComposeOpen(false); setNotebookOpen(false); setEditingId(null);
+    setTitle(""); setBody(""); setPoet(""); setError("");
+    setDraftScope(scope); setReturnToNotebook(false);
+  }, [scope]);
+  useEffect(() => {
+    if (notificationDestination?.category === "poetry" && notificationDestination.entityId) {
+      setComposeOpen(false); setEditingId(null); setReturnToNotebook(false);
+      setNotebookOpen(true);
+    }
   }, [notificationDestination]);
   const missingTarget = useNotificationTarget(notificationDestination, "poetry",
     poems.some(({ note }) => note.id === notificationDestination?.entityId), notebookOpen);
 
+  function openComposer(entry?: (typeof poems)[number], fromNotebook = false) {
+    if (scopeRef.current !== scope) return;
+    setEditingId(entry?.note.id ?? null);
+    setTitle(entry?.poem.title ?? "");
+    setBody(entry?.poem.body ?? "");
+    setPoet(entry?.poem.poet ?? "");
+    setDraftScope(scope); setReturnToNotebook(fromNotebook); setError("");
+    setNotebookOpen(false); setComposeOpen(true);
+  }
+  function closeComposer() {
+    if (scope !== scopeRef.current || draftScope !== scopeRef.current) return;
+    setComposeOpen(false); setEditingId(null); setError("");
+    if (returnToNotebook && draftScope === scopeRef.current) setNotebookOpen(true);
+  }
   function savePoem(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (draftScope !== scopeRef.current) return;
     try {
-      addLoveNote(serializePoem({ title, body, poet }));
+      const content = { title, body, poet };
+      const text = serializePoem(content);
+      if (editingId) {
+        if (!updatePoem(editingId, content)) {
+          setError("Şiir güncellenemedi. Kayıt kaldırılmış olabilir; yeniden deneyebilirsin.");
+          return;
+        }
+      } else addLoveNote(text);
       setTitle("");
       setBody("");
       setPoet("");
       setError("");
-      setComposeOpen(false);
+      closeComposer();
     } catch (err) {
       setError(
         err instanceof Error
@@ -162,10 +200,7 @@ export function PoetryCorner() {
             fullWidth
             variant="ghost"
             icon="note"
-            onClick={() => {
-              setError("");
-              setComposeOpen(true);
-            }}
+            onClick={() => openComposer()}
           >
             Bir şiir bırak
           </Button>
@@ -183,9 +218,9 @@ export function PoetryCorner() {
       </Surface>
 
       <BottomSheet
-        open={composeOpen}
-        title="Kalbinden birkaç dize"
-        onClose={() => setComposeOpen(false)}
+        open={composeOpen && draftScope === scope}
+        title={editingId ? "Şiiri düzenle" : "Kalbinden birkaç dize"}
+        onClose={closeComposer}
       >
         <form
           onSubmit={savePoem}
@@ -199,8 +234,8 @@ export function PoetryCorner() {
               margin: "0 0 2px",
             }}
           >
-            İçinden geleni yaz ya da sevdiğin dizeleri buraya bırak. Birlikte
-            okuyacağınız küçük bir şiir defteri olsun.
+            {editingId ? "Başlığı, dizeleri veya şair bilgisini güncelleyebilirsin."
+              : "İçinden geleni yaz ya da sevdiğin dizeleri buraya bırak. Birlikte okuyacağınız küçük bir şiir defteri olsun."}
           </p>
           <Input
             label="Şiirin başlığı (isteğe bağlı)"
@@ -230,8 +265,8 @@ export function PoetryCorner() {
             onChange={setPoet}
             maxLength={80}
           />
-          <Button type="submit" fullWidth icon="heart" disabled={!body.trim()}>
-            Dizelerimi bırak
+          <Button type="submit" fullWidth icon={editingId ? "check" : "heart"} disabled={!body.trim()}>
+            {editingId ? "Değişiklikleri kaydet" : "Dizelerimi bırak"}
           </Button>
         </form>
       </BottomSheet>
@@ -306,6 +341,9 @@ export function PoetryCorner() {
                 — {poem.poet}
               </span>
             )}
+            <Button size="sm" variant="secondary" icon="edit" style={{ marginTop: 16 }} onClick={() => openComposer({ note, poem }, true)}>
+              Şiiri düzenle
+            </Button>
           </Surface>
         ))}
         {poems.length === 0 && (
@@ -323,11 +361,7 @@ export function PoetryCorner() {
           fullWidth
           variant="secondary"
           icon="plus"
-          onClick={() => {
-            setNotebookOpen(false);
-            setError("");
-            setComposeOpen(true);
-          }}
+          onClick={() => openComposer(undefined, true)}
         >
           Yeni bir şiir bırak
         </Button>
