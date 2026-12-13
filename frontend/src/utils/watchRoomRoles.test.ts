@@ -16,7 +16,6 @@ const fixtures: Record<string, string> = {
   "@/services/cloudService": "export async function getRoomVoiceIceServers(){return []}; export const isWatchTransportError=e=>['WATCH_NOT_READY','WATCH_DISCONNECTED','WATCH_SEND_UNCONFIRMED','WATCH_SEND_FAILED'].includes(e?.code)",
   "@/services/watchInviteService": "export const watchInviteScopeKey=s=>JSON.stringify([s.project,s.userId,s.roomId]); export const inviteWatch=(...args)=>globalThis.fixture.invite(...args)",
   "@/services/playerQuietService": "export const usePlayerQuiet=()=>false;export const acquirePlayerQuiet=()=>({setQuiet(){},dispose(){}})",
-  "@/components/organisms/DisplayCastSheet": "export function DisplayCastSheet(){return null}",
   "@/components/organisms/SharedVideoPlayer": "import React from 'react';import {WatchPlayerChrome} from '@/components/organisms/SharedVideoPlayer/WatchPlayerChrome';export function SharedVideoPlayer(p){globalThis.fixture.player=p;p.ref.current=globalThis.fixture.media;return React.createElement('div',{'data-player':'shared'},p.chrome?React.createElement(WatchPlayerChrome,{chrome:p.chrome,canControl:p.canControl,connected:p.connected}):null)}",
   "@/components/molecules/BottomSheet": "import React from 'react';export function BottomSheet(p){globalThis.fixture.sheet=p;return React.createElement('div',{role:'dialog'},p.children)}",
   "@/components/atoms/Button": "import React from 'react';export function Button(p){globalThis.fixture.buttons.push(p);return React.createElement('button',{disabled:p.disabled},p.children)}",
@@ -37,7 +36,7 @@ const bundle = (await build({
 })).outputFiles[0].text;
 
 const now = 2_000_000;
-function harness({ host = false, playing = true, hostPresent = true, kind = "video" } = {}) {
+function harness({ host = false, playing = true, hostPresent = true, kind = "video", peer = true } = {}) {
   const updates: unknown[][] = [], applies: SitePlayback[] = [], volumes: number[] = [], seeks: number[] = [];
   const buttons: any[] = [], ranges: any[] = [], invitations: any[][] = [], timers: Array<() => void> = [];
   const state = { playing, position: 60, rate: 1.25 };
@@ -51,7 +50,7 @@ function harness({ host = false, playing = true, hostPresent = true, kind = "vid
       scope: "room+current-owner", instanceId: host ? "host-instance" : "viewer-instance", connection: "connected", error: null,
       isHost: host, hostPresent, canShare: host || !hostPresent,
       snapshot: { sessionId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", source: { kind, url: kind === "site" ? "https://www.hdfilmcehennemi.nl/the-thing/" : "https://media.example.invalid/movie.mp4" }, ...state, hostId: "host-instance", hostUserId: "user-host", hostPartner: "adil", controllerId: "host-instance", receivedAt: now, revision: 1, sequence: 1 },
-      peers: [{ userId: host ? "user-viewer" : "user-host", instanceId: host ? "viewer-instance" : "host-instance", partner: host ? "sevgi" : "adil" }],
+      peers: peer ? [{ userId: host ? "user-viewer" : "user-host", instanceId: host ? "viewer-instance" : "host-instance", partner: host ? "sevgi" : "adil" }] : [],
       async updatePlayback(...args: unknown[]) { updates.push(args); }, async requestSync() {}, async shareSource() {},
     },
     voice: { status: "idle", muted: false, error: null, needsAudioTap: false, remoteAudioRef: { current: null }, hangUp() { hangups++; }, async call() {}, async accept() {}, decline() {}, toggleMute() {}, async resumeAudio() {} },
@@ -81,7 +80,7 @@ function harness({ host = false, playing = true, hostPresent = true, kind = "vid
 
 describe("watch room host and viewer UI integration", () => {
   it("sends a scoped partner invite without starting playback and ignores double taps while pending", async () => {
-    const h = harness();
+    const h = harness({ peer: false });
     let complete: () => void = () => {};
     h.fixture.invite = (...args: any[]) => { h.invitations.push(args); return new Promise(resolve => { complete = () => resolve({}); }); };
     const invite = h.buttons.find(button => button.children === "Birlikte izlemeye davet et");
@@ -95,9 +94,16 @@ describe("watch room host and viewer UI integration", () => {
     assert.equal(h.applies.length, 0);
     assert.equal(h.fixture.voice.status, "idle");
     complete(); await Promise.resolve();
-    const solo = harness(); solo.fixture.cloud.room.members.splice(1);
+    const solo = harness({ peer: false }); solo.fixture.cloud.room.members.splice(1);
     solo.buttons.find(button => button.children === "Birlikte izlemeye davet et").onClick();
     assert.equal(solo.invitations.length, 0);
+  });
+  it("hides the invitation once both partners have joined", () => {
+    for (const host of [true, false]) {
+      const { html } = harness({ host });
+      assert.match(html, /odada/);
+      assert.doesNotMatch(html, /Birlikte izlemeye davet et/);
+    }
   });
   it("keeps the active viewer's controls read-only while preserving its local volume", () => {
     const h = harness();
@@ -164,6 +170,18 @@ describe("watch room host and viewer UI integration", () => {
     viewer.flushTimers();
     assert.equal(viewer.updates.length, 0);
     assert.equal(viewer.seeks.length, 0);
+  });
+  it("does not let a delayed seek resume playback after a pause or player close", () => {
+    for (const action of ["pause", "close"]) {
+      const host = harness({ host: true });
+      host.fixture.player.onReady();
+      host.fixture.player.chrome.onSeek(100);
+      if (action === "pause") host.fixture.player.chrome.onTogglePlayback();
+      else host.fixture.player.onClosed(100, 1.25);
+      host.flushTimers();
+      assert.equal(host.updates.length, 1);
+      assert.deepEqual(host.updates[0].slice(0, 2), [false, 100]);
+    }
   });
   it("corrects a site's initial observed Play to the host's paused or playing snapshot after an earlier follow command", () => {
     for (const playing of [false, true]) {

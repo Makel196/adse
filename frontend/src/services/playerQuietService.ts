@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { supportsDisplayMirrorBridge } from "./displayService";
+import { nativeAtLeast } from "./nativePlayerRuntime";
 
 interface QuietLease { scope: string; quiet: boolean }
 const MAX_LEASES = 8;
@@ -16,7 +16,7 @@ function visible(): boolean {
 }
 
 function syncNative(): void {
-  if (!visible() || !supportsDisplayMirrorBridge()) { lastNative = null; return; }
+  if (!visible() || typeof window === "undefined" || !nativeAtLeast(window.navigator.userAgent, 10)) { lastNative = null; return; }
   const token = document.documentElement.dataset.introToken;
   if (!token || !/^[a-f0-9]{32}$/.test(token)) { lastNative = null; return; }
   const request = `${token}:${snapshot ? 1 : 0}`;

@@ -1,7 +1,6 @@
 import { getPartners } from "@/utils/partners";
 import { useEffect, useMemo, useState } from "react";
 import type {
-  ActivityCategory,
   FoodCategory,
   PlaceCategory,
 } from "@shared/types";
@@ -11,8 +10,8 @@ import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
 import { Input } from "@/components/atoms/Input";
+import { LinkifiedText } from "@/components/atoms/LinkifiedText/LinkifiedText";
 import { Pill } from "@/components/atoms/Pill";
-import { ProgressBar } from "@/components/atoms/ProgressBar";
 import { Squircle } from "@/components/atoms/Squircle";
 import { Surface } from "@/components/atoms/Surface";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
@@ -24,16 +23,10 @@ import { useAppStore } from "@/hooks/useAppStore";
 import { notificationTargetId, NOTIFICATION_RECORD_MISSING, useNotificationTarget } from "@/hooks/useNotificationTarget";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { daysUntilNextOccurrence, formatShortDate } from "@/utils/format";
+import { getTodayCalendarDate } from "@/utils/calendar";
+import { ActivityPlans } from "./ActivityPlans";
 
 type ExploreSubTab = "activities" | "places" | "foods" | "dates" | "notes" | "music";
-
-const ACTIVITY_CAT_LABELS: Record<ActivityCategory | "all", string> = {
-  all: "Tümü",
-  evde: "Evde",
-  disarida: "Dışarıda",
-  romantik: "Romantik",
-  yaratici: "Yaratıcı",
-};
 
 const PLACE_CAT_LABELS: Record<PlaceCategory, string> = {
   doga: "Doğa",
@@ -51,10 +44,6 @@ const FOOD_CAT_LABELS: Record<FoodCategory, string> = {
   evde: "Evde Yapalım",
 };
 
-/**
- * Birlikte Keşfet ekranı: 28+ sevgili aktivitesi, gezilecek yerler, yenilecek yemekler, özel günler ve aşk notları.
- * Path: src/components/screens/ExploreScreen/ExploreScreen.tsx
- */
 export function ExploreScreen() {
   const cloud = useCloudAccount();
   const dateScope = JSON.stringify([
@@ -65,9 +54,6 @@ export function ExploreScreen() {
   const {
     state,
     activePartner,
-    addActivity,
-    toggleActivityCompleted,
-    deleteActivity,
     addPlace,
     togglePlaceVisited,
     deletePlace,
@@ -88,23 +74,14 @@ export function ExploreScreen() {
   const destinationTab = (category?: string): ExploreSubTab =>
     (["activities", "places", "foods", "dates", "notes", "music"] as string[]).includes(category ?? "") ? category as ExploreSubTab : "activities";
   const [subTab, setSubTab] = useState<ExploreSubTab>(() => destinationTab(notificationDestination?.category));
-  const [actFilter, setActFilter] = useState<ActivityCategory | "all">("all");
-  const [randomAct, setRandomAct] = useState<string | null>(null);
-  const [randomFood, setRandomFood] = useState<string | null>(null);
+  const [randomFoodId, setRandomFoodId] = useState<string | null>(null);
   useEffect(() => {
     if (!notificationDestination) return;
     setSubTab(destinationTab(notificationDestination.category));
-    setActFilter("all");
-    setRandomAct(null);
-    setRandomFood(null);
+    setRandomFoodId(null);
   }, [notificationDestination]);
 
-  const [sheetKind, setSheetKind] = useState<Exclude<ExploreSubTab, "music"> | null>(null);
-
-  // Form state'leri
-  const [actTitle, setActTitle] = useState("");
-  const [actDesc, setActDesc] = useState("");
-  const [actCat, setActCat] = useState<ActivityCategory>("romantik");
+  const [sheetKind, setSheetKind] = useState<Exclude<ExploreSubTab, "music" | "activities"> | null>(null);
 
   const [placeName, setPlaceName] = useState("");
   const [placeCity, setPlaceCity] = useState("");
@@ -117,29 +94,10 @@ export function ExploreScreen() {
   const [foodNote, setFoodNote] = useState("");
 
   const [dateTitle, setDateTitle] = useState("");
-  const [dateIso, setDateIso] = useState(() => {
-    const today = new Date();
-    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-  });
+  const [dateIso, setDateIso] = useState(getTodayCalendarDate);
   const [dateYearly, setDateYearly] = useState(true);
 
   const [noteDraft, setNoteDraft] = useState("");
-
-  const activeActivities = useMemo(
-    () => state.activities.filter((a) => !a.deleted),
-    [state.activities],
-  );
-  const filteredActivities = useMemo(
-    () =>
-      (actFilter === "all"
-        ? activeActivities
-        : activeActivities.filter((a) => a.category === actFilter)
-      )
-        .slice()
-        .sort((a, b) => Number(a.completed) - Number(b.completed)),
-    [activeActivities, actFilter],
-  );
-  const completedActCount = activeActivities.filter((a) => a.completed).length;
 
   const activePlaces = useMemo(
     () => state.places.filter((p) => !p.deleted),
@@ -149,6 +107,7 @@ export function ExploreScreen() {
     () => state.foods.filter((f) => !f.deleted),
     [state.foods],
   );
+  const randomFood = activeFoods.find((food) => food.id === randomFoodId);
   const activeDates = useMemo(
     () => state.specialDates.filter((d) => !d.deleted),
     [state.specialDates],
@@ -157,35 +116,23 @@ export function ExploreScreen() {
     () => state.loveNotes.filter((n) => !n.deleted && !isPoemText(n.text) && !isMusicText(n.text)),
     [state.loveNotes],
   );
-  const targetCategory = ["activities", "places", "foods", "dates", "notes"].includes(notificationDestination?.category ?? "")
+  const targetCategory = ["places", "foods", "dates", "notes"].includes(notificationDestination?.category ?? "")
     ? notificationDestination!.category : "";
-  const targetItems = { activities: activeActivities, places: activePlaces, foods: activeFoods, dates: activeDates, notes: activeNotes };
+  const targetItems = { places: activePlaces, foods: activeFoods, dates: activeDates, notes: activeNotes };
   const targetExists = (targetItems[targetCategory as keyof typeof targetItems] ?? []).some((item) => item.id === notificationDestination?.entityId);
   const missingTarget = useNotificationTarget(notificationDestination, targetCategory, targetExists,
-    subTab === destinationTab(targetCategory) && (targetCategory !== "activities" || actFilter === "all"));
-
-  function pickRandomActivity() {
-    const pool = activeActivities.filter((a) => !a.completed);
-    if (pool.length === 0) {
-      notify(
-        "Tüm aktiviteleri tamamladınız! Yeni fikir ekleyebilirsiniz.",
-        "success",
-      );
-      return;
-    }
-    const chosen = pool[Math.floor(Math.random() * pool.length)];
-    setRandomAct(`${chosen.title} — ${chosen.description}`);
-  }
+    subTab === destinationTab(targetCategory));
 
   function pickRandomFood() {
     const pool = activeFoods.filter((f) => !f.tried);
-    const list = pool.length > 0 ? pool : activeFoods;
+    const candidates = pool.length > 0 ? pool : activeFoods;
+    const list = candidates.length > 1 ? candidates.filter((item) => item.id !== randomFoodId) : candidates;
     if (list.length === 0) {
       notify("Henüz yemek eklenmemiş.");
       return;
     }
     const chosen = list[Math.floor(Math.random() * list.length)];
-    setRandomFood(`${chosen.name} (${chosen.placeName || "Mekan"})`);
+    setRandomFoodId(chosen.id);
   }
 
   return (
@@ -274,216 +221,7 @@ export function ExploreScreen() {
       {missingTarget && <p className="notification-record-notice" role="status">{NOTIFICATION_RECORD_MISSING}</p>}
       {subTab === "music" && <MusicLibrary />}
 
-      {/* 1. AKTİVİTELER */}
-      {subTab === "activities" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <Surface
-            background={colors.lavenderSoft}
-            radius={radii.card}
-            padding={20}
-          >
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                }}
-              >
-                <span
-                  style={{ fontSize: 14, fontWeight: 800, color: colors.ink }}
-                >
-                  {completedActCount} güzel anı biriktirdik
-                </span>
-                <Icon name="heart" size={20} />
-              </div>
-              <ProgressBar
-                value={completedActCount}
-                max={activeActivities.length}
-                color={colors.lavender}
-                trackColor={colors.surface}
-              />
-              {randomAct && (
-                <Squircle
-                  radius={radii.md}
-                  background={colors.surface}
-                  style={{ padding: 12 }}
-                >
-                  <span
-                    style={{
-                      fontSize: 13,
-                      fontWeight: 600,
-                      lineHeight: 1.6,
-                      color: colors.ink,
-                    }}
-                  >
-                    Bugün bunu deneyelim: {randomAct}
-                  </span>
-                </Squircle>
-              )}
-              <div style={{ display: "flex", gap: 8 }}>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  icon="plus"
-                  fullWidth
-                  onClick={() => setSheetKind("activities")}
-                >
-                  Fikir Ekle
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  icon="shuffle"
-                  fullWidth
-                  onClick={pickRandomActivity}
-                >
-                  Bir fikir seç
-                </Button>
-              </div>
-            </div>
-          </Surface>
-
-          <div
-            style={{ display: "flex", gap: 6, overflowX: "auto" }}
-            className="no-scrollbar"
-          >
-            {(["all", "evde", "disarida", "romantik", "yaratici"] as const).map(
-              (cat) => (
-                <Pill
-                  key={cat}
-                  label={ACTIVITY_CAT_LABELS[cat]}
-                  selected={actFilter === cat}
-                  onClick={() => setActFilter(cat)}
-                />
-              ),
-            )}
-          </div>
-
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            {filteredActivities.length === 0 && (
-              <EmptyState
-                icon="spark"
-                title="Buraya bir fikir yakışır"
-                description="İkinizin de seveceği küçük bir plan ekleyin."
-                actionLabel="Fikir ekle"
-                onAction={() => setSheetKind("activities")}
-              />
-            )}
-            {filteredActivities.map((act) => (
-              <Surface
-                key={act.id}
-                id={notificationTargetId("activities", act.id)}
-                radius={radii.lg}
-                padding={18}
-                background={act.completed ? colors.mintSoft : colors.surface}
-              >
-                <div
-                  style={{ display: "flex", alignItems: "flex-start", gap: 12 }}
-                >
-                  <Squircle
-                    as="button"
-                    onClick={() => toggleActivityCompleted(act.id)}
-                    aria-label={`${act.title}: ${act.completed ? "tamamlandı işaretini kaldır" : "tamamlandı işaretle"}`}
-                    aria-pressed={act.completed}
-                    radius={radii.sm}
-                    background={act.completed ? colors.mint : colors.surfaceAlt}
-                    style={{
-                      width: 44,
-                      height: 44,
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexShrink: 0,
-                      marginTop: 2,
-                    }}
-                  >
-                    <Icon name="check" size={20} muted={!act.completed} />
-                  </Squircle>
-
-                  <div
-                    style={{
-                      flex: 1,
-                      minWidth: 0,
-                      overflowWrap: "anywhere",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: 4,
-                    }}
-                  >
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 6,
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      <Badge
-                        label={ACTIVITY_CAT_LABELS[act.category]}
-                        background={
-                          act.category === "romantik"
-                            ? colors.roseSoft
-                            : act.category === "disarida"
-                              ? colors.mintSoft
-                              : act.category === "yaratici"
-                                ? colors.lavenderSoft
-                                : colors.goldSoft
-                        }
-                        color={colors.ink}
-                      />
-                      {act.completedAt && (
-                        <span
-                          style={{
-                            fontSize: 12,
-                            fontWeight: 700,
-                            color: colors.green,
-                          }}
-                        >
-                          {formatShortDate(act.completedAt)} tarihinde yapıldı
-                        </span>
-                      )}
-                    </div>
-                    <span
-                      style={{
-                        fontSize: 14,
-                        fontWeight: 800,
-                        color: colors.ink,
-                        textDecoration: act.completed ? "line-through" : "none",
-                      }}
-                    >
-                      {act.title}
-                    </span>
-                    <span
-                      style={{
-                        fontSize: 13,
-                        lineHeight: 1.6,
-                        color: colors.textSecondary,
-                      }}
-                    >
-                      {act.description}
-                    </span>
-                  </div>
-
-                  {act.addedBy !== "sistem" && (
-                    <Squircle
-                      as="button"
-                      type="button"
-                      radius={16}
-                      background={colors.surface}
-                      className="icon-button"
-                      aria-label="Aktiviteyi sil"
-                      onClick={() => deleteActivity(act.id)}
-                    >
-                      <Icon name="trash" size={17} />
-                    </Squircle>
-                  )}
-                </div>
-              </Surface>
-            ))}
-          </div>
-        </div>
-      )}
+      {subTab === "activities" && <ActivityPlans key={dateScope} />}
 
       {/* 2. GEZİLECEK YERLER */}
       {subTab === "places" && (
@@ -588,7 +326,7 @@ export function ExploreScreen() {
                         color: colors.textSecondary,
                       }}
                     >
-                      {place.note}
+                      <LinkifiedText text={place.note} />
                     </p>
                   )}
 
@@ -600,14 +338,14 @@ export function ExploreScreen() {
                       fullWidth
                       onClick={() => togglePlaceVisited(place.id)}
                     >
-                      {place.visited ? "Gidildi ✓" : "Gittik İşaretle"}
+                      {place.visited ? "Gidildi" : "Buraya gittik"}
                     </Button>
                     <Squircle
                       as="a"
                       radius={20}
                       background={colors.primarySoft}
                       href={`https://maps.google.com/?q=${encodeURIComponent(`${place.name} ${place.city}`)}`}
-                      target="_blank"
+                      target={typeof navigator !== "undefined" && /ADSEAndroid\//i.test(navigator.userAgent) ? "_self" : "_blank"}
                       rel="noreferrer"
                       style={{
                         display: "inline-flex",
@@ -660,7 +398,7 @@ export function ExploreScreen() {
               <span
                 style={{ fontSize: 13, fontWeight: 800, color: colors.ink }}
               >
-                Bugünkü lezzet önerisi: {randomFood}
+                Bugün {randomFood.name} deneyelim{randomFood.placeName ? ` · ${randomFood.placeName}` : ""}
               </span>
             </Surface>
           )}
@@ -763,7 +501,7 @@ export function ExploreScreen() {
                           color: colors.textSecondary,
                         }}
                       >
-                        {food.note}
+                        <LinkifiedText text={food.note} />
                       </p>
                     )}
 
@@ -774,40 +512,24 @@ export function ExploreScreen() {
                         gap: 8,
                       }}
                     >
-                      <div
-                        style={{
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 4,
-                        }}
-                      >
-                        <span
-                          style={{
-                            fontSize: 12,
-                            fontWeight: 700,
-                            color: colors.ink,
-                          }}
-                        >
-                          {partners[me].name}:
-                        </span>
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <button
-                            key={star}
-                            type="button"
-                            onClick={() => rateFood(food.id, star)}
-                            aria-label={`${food.name}: ${star} yıldız ver`}
-                            aria-pressed={myRate === star}
-                            style={{
-                              width: 44,
-                              height: 44,
-                              padding: 0,
-                              display: "grid",
-                              placeItems: "center",
-                            }}
-                          >
-                            <Icon name="star" size={22} muted={star > myRate} />
-                          </button>
-                        ))}
+                      <div role="group" aria-label="Senin puanın" style={{
+                        display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 6,
+                      }}>
+                        <span style={{ fontSize: 12, fontWeight: 700, color: colors.ink }}>Puanın</span>
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", width: "min(220px, 100%)" }}>
+                          {[1, 2, 3, 4, 5].map((star) => (
+                            <button
+                              key={star}
+                              type="button"
+                              onClick={() => rateFood(food.id, star)}
+                              aria-label={`${food.name} · ${star} yıldız ver`}
+                              aria-pressed={myRate === star}
+                              style={{ width: "100%", height: 44, padding: 0, display: "grid", placeItems: "center" }}
+                            >
+                              <Icon name="star" size={22} muted={star > myRate} />
+                            </button>
+                          ))}
+                        </div>
                       </div>
 
                       <span
@@ -822,7 +544,7 @@ export function ExploreScreen() {
                         icon="check"
                         onClick={() => toggleFoodTried(food.id)}
                       >
-                        {food.tried ? "Denendi ✓" : "Denedik"}
+                        {food.tried ? "Denendi" : "Denedik"}
                       </Button>
                     </div>
                   </div>
@@ -1011,68 +733,13 @@ export function ExploreScreen() {
                     overflowWrap: "anywhere",
                   }}
                 >
-                  {n.text}
+                  <LinkifiedText text={n.text} />
                 </p>
               </div>
             </Surface>
           ))}
         </div>
       )}
-
-      {/* Aktivite Ekleme Sheet */}
-      <BottomSheet
-        open={sheetKind === "activities"}
-        title="Yeni Aktivite Fikri"
-        onClose={() => setSheetKind(null)}
-      >
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          {(["evde", "disarida", "romantik", "yaratici"] as const).map(
-            (cat) => (
-              <Pill
-                key={cat}
-                label={ACTIVITY_CAT_LABELS[cat]}
-                selected={actCat === cat}
-                onClick={() => setActCat(cat)}
-              />
-            ),
-          )}
-        </div>
-        <Input
-          label="Aktivite Adı"
-          placeholder="Örn: Sahilde Termos Kahve"
-          value={actTitle}
-          onChange={setActTitle}
-        />
-        <Input
-          multiline
-          rows={2}
-          label="Detay"
-          placeholder="Nasıl yapacağız?"
-          value={actDesc}
-          onChange={setActDesc}
-        />
-        <Button
-          variant="primary"
-          fullWidth
-          icon="check"
-          onClick={() => {
-            if (!actTitle.trim()) {
-              notify("Başlık girin.", "danger");
-              return;
-            }
-            addActivity({
-              title: actTitle,
-              description: actDesc,
-              category: actCat,
-            });
-            setActTitle("");
-            setActDesc("");
-            setSheetKind(null);
-          }}
-        >
-          Aktiviteyi Ekle
-        </Button>
-      </BottomSheet>
 
       {/* Yer Ekleme Sheet */}
       <BottomSheet
@@ -1219,7 +886,7 @@ export function ExploreScreen() {
           value={dateIso}
           onChange={setDateIso}
         />
-        <div style={{ display: "flex", gap: 8 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
           <Pill
             label="Her Yıl Tekrarla"
             selected={dateYearly}

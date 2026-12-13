@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$VersionName = '2.12.2',
-    [ValidateRange(1, 2100000000)][int]$VersionCode = 15,
+    [string]$VersionName = '2.13.0',
+    [ValidateRange(1, 2100000000)][int]$VersionCode = 16,
     [ValidateSet('direct', 'play')][string]$Distribution = 'direct',
     [string]$JdkPath = 'C:\Program Files\Android\Android Studio\jbr',
     [string]$SdkPath = (Join-Path $env:LOCALAPPDATA 'Android\Sdk'),
@@ -68,13 +68,12 @@ try {
     $classes = Join-Path $androidDir 'build\navigation-checks'
     New-Item -ItemType Directory -Force -Path $classes | Out-Null
     Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\TrustedNavigation.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundSession.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundPcm.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\PushBridgePolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\NotificationTapQueue.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\UpdatePolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\SiteWatchPolicy.java'), (Join-Path $androidDir 'tests\NavigationChecks.java'), (Join-Path $androidDir 'tests\IntroSoundChecks.java'), (Join-Path $androidDir 'tests\PushNotificationChecks.java'), (Join-Path $androidDir 'tests\UpdatePolicyChecks.java'), (Join-Path $androidDir 'tests\SiteWatchChecks.java'))
-    Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-classpath', $classes, '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\DisplayPolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\FullscreenControls.java'), (Join-Path $androidDir 'tests\DisplayPolicyChecks.java'), (Join-Path $androidDir 'tests\FullscreenControlsChecks.java'))
+    Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-classpath', $classes, '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\FullscreenControls.java'), (Join-Path $androidDir 'tests\FullscreenControlsChecks.java'))
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.NavigationChecks')
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.IntroSoundChecks')
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.PushNotificationChecks')
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.UpdatePolicyChecks')
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.SiteWatchChecks')
-    Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.DisplayPolicyChecks')
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.FullscreenControlsChecks')
     Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-classpath', $classes, '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\PlayerQuietPolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\PlayerQuietState.java'), (Join-Path $androidDir 'tests\PlayerQuietChecks.java'))
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.PlayerQuietChecks')

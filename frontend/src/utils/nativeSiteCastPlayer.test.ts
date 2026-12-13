@@ -99,14 +99,14 @@ function fixture(userAgent = "Android ADSEAndroid/2.12") {
 }
 
 describe("site Cast chrome integration", () => {
-  it("uses current-film Cast on2.12 and preserves explicit screen-mirroring fallback on old runtimes", () => {
+  it("casts only the current film on 2.12 and never offers screen mirroring on older runtimes", () => {
     const current = fixture(); current.ready(); current.cast();
     assert.equal(current.current.castCalls, 1); assert.equal(current.model.fallbackCasts, 0);
     assert.equal(current.chrome().props.castLabel, "Filmi TV’ye gönder");
     assert.equal(current.readout().props["data-native-site-cast-status"], "opening");
     assert.deepEqual(current.model.playback, []);
-    const old = fixture("Android ADSEAndroid/2.11"); old.ready(); old.cast();
-    assert.equal(old.current.castCalls, 0); assert.equal(old.model.fallbackCasts, 1); assert.equal(old.chrome().props.castLabel, undefined);
+    const old = fixture("Android ADSEAndroid/2.11"); old.ready(); assert.equal(old.chrome().props.chrome.onCast, undefined);
+    assert.equal(old.current.castCalls, 0); assert.equal(old.model.fallbackCasts, 0); assert.equal(old.chrome().props.castLabel, undefined);
     current.dispose(); old.dispose();
   });
   it("requests the shared timeline once after actual connection and keeps Cast errors visible while player stays ready", () => {

@@ -42,6 +42,7 @@ export function Badge({ label, partner, background, color }: BadgeProps) {
           style={{
             width: 6,
             height: 6,
+            flexShrink: 0,
           }}
         />
       )}

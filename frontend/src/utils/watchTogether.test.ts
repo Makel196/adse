@@ -36,13 +36,13 @@ describe("private shared watching", () => {
       `https://user:secret@youtube.com/watch?v=${video}`,
     ]) assert.throws(() => parseWatchSource(input));
   });
-  it("preserves signed direct-video URLs and rejects arbitrary pages and schemes", () => {
+  it("preserves signed direct-video URLs and rejects invalid schemes and credentials", () => {
     const signed = "https://media.example.org/Film.MP4?expires=42&signature=a%2Fb%2Bc#part";
     assert.deepEqual(parseWatchSource(signed), { kind: "video", url: signed });
     assert.equal(parseWatchSource("https://media.example.org/film.webm").kind, "video");
-    for (const input of ["http://media.example.org/film.mp4", "javascript:alert(1)", "data:video/mp4,anything", "/film.mp4", "https://example.org/watch/film", "https://user:password@example.org/film.mp4", "https://example.org/?url=film.mp4"]) assert.throws(() => parseWatchSource(input));
+    for (const input of ["http://media.example.org/film.mp4", "javascript:alert(1)", "data:video/mp4,anything", "/film.mp4", "https://user:password@example.org/film.mp4"]) assert.throws(() => parseWatchSource(input));
   });
-  it("accepts only canonical film pages for the experimental site adapter, never embeds or normalized authority tricks", () => {
+  it("keeps the original film adapter strict for legacy URLs", () => {
     const slug = "the-thing-sey-1-hd-hdf-hdf-7";
     const canonical = `https://www.hdfilmcehennemi.nl/${slug}/`;
     for (const input of [canonical, `https://hdfilmcehennemi.nl/${slug}`, `https://hdfilmcehennemi.nl/${slug}/`])
@@ -57,6 +57,22 @@ describe("private shared watching", () => {
       "https://hdfilmcehennemi.nl/", `https://hdfilmcehennemi.nl/${slug}/video.mp4`,
       `https://hdfilmcehennemi.nl/${"a".repeat(199)}/`,
     ]) assert.throws(() => parseWatchSource(input), input);
+  });
+  it("keeps page URLs distinct from direct videos and never routes YouTube through the general adapter", () => {
+    for (const page of ["https://vimeo.com/1234", "https://player.vimeo.com/video/1234?title=0", "https://example.org/?url=film.mp4", "https://example.org/watch/film"]) {
+      assert.deepEqual(parseWatchSource(page), { kind: "site", url: page });
+    }
+    for (const ext of ["m4v", "m3u8", "webm", "mp4", "ogg", "ogv"]) {
+      const url = "https://video.example.org/path/film." + ext + "?a=1&b=2";
+      assert.deepEqual(parseWatchSource(url), { kind: "video", url });
+    }
+    assert.equal(parseWatchSource("https://music.youtube.com/watch?v=" + video).kind, "youtube");
+    for (const url of [
+      "https://youtube.com/a.mp4", "https://video.googlevideo.com/film.mp4", "https://embed.youtube.com/show",
+      "https://example.org:444/watch", "https://user@media.example.org/watch", "https://example.org/" + "x".repeat(2048),
+      "https://127.0.0.1/film", "https://0x7f000001/film", "https://localhost/film", "https://tv.local/film",
+      "https://makel196.github.io/adse/", "https://example.org/a#fragment", "https://example.org/%ZZ",
+    ]) assert.throws(() => parseWatchSource(url), url);
   });
   it("keeps site sessions ephemeral and bounds their native-compatible position and playback rate", () => {
     const source = parseWatchSource("https://hdfilmcehennemi.nl/the-thing-sey-1-hd-hdf-hdf-7/");

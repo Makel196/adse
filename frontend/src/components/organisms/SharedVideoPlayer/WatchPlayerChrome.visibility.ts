@@ -4,7 +4,7 @@ interface VisibilityEnvironment {
   onChange(visible: boolean): void;
 }
 
-/** Fullscreen chrome sleeps only during uninterrupted playback, never during input. */
+/** Controls drawn over video fade only during uninterrupted playback, never during input. */
 export function createWatchChromeVisibility(environment: VisibilityEnvironment) {
   let enabled = false;
   let manualEnabled = false;

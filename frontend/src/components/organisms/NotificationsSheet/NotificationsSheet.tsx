@@ -90,7 +90,8 @@ export function NotificationsSheet() {
           {new Date(item.createdAt).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
         </span>
       </span>
-      {!item.read && <span aria-hidden="true" style={{ width: 6, height: 6, marginTop: 6, flexShrink: 0, borderRadius: 2, background: colors.primary }} />}
+      {!item.read && <Squircle as="span" aria-hidden="true" radius={2} background={colors.primary}
+        style={{ width: 6, height: 6, marginTop: 6, flexShrink: 0 }} />}
     </Squircle>)}
   </BottomSheet><WatchInvitePrompt /></>;
 }

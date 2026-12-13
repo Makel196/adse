@@ -167,7 +167,7 @@ export function MoviesScreen() {
           </div>
           <Squircle
             aria-hidden="true"
-            radius={24}
+            radius={radii.card}
             background={colors.surface}
             style={{
               transform: "rotate(10deg)",
@@ -218,7 +218,7 @@ export function MoviesScreen() {
           Yeni ekle
         </Button>
       </div>
-      {activeMovies.length > 3 && (
+      {(activeMovies.length > 3 || search !== "") && (
         <Input
           variant="search"
           label="Film rafında ara"
@@ -227,10 +227,7 @@ export function MoviesScreen() {
           onChange={setSearch}
         />
       )}
-      <div
-        style={{ display: "flex", gap: 8, overflowX: "auto" }}
-        className="no-scrollbar"
-      >
+      <div className="screen-filters" role="group" aria-label="Film rafını filtrele">
         {(["watchlist", "watching", "watched", "all"] as const).map(
           (status) => (
             <Pill
@@ -276,7 +273,7 @@ export function MoviesScreen() {
                   style={{ display: "flex", alignItems: "flex-start", gap: 12 }}
                 >
                   <Squircle
-                    radius={20}
+                    radius={radii.control}
                     background={COVER_COLORS[index % COVER_COLORS.length]}
                     style={{
                       width: 58,
@@ -321,7 +318,7 @@ export function MoviesScreen() {
                   <Squircle
                     as="button"
                     type="button"
-                    radius={16}
+                    radius={radii.control}
                     background={colors.background}
                     aria-label={`${movie.title} filmini sil`}
                     onClick={() => deleteMovie(movie.id)}
@@ -351,7 +348,7 @@ export function MoviesScreen() {
                 )}
                 <Button fullWidth variant="secondary" icon="film" onClick={() => setWatchUrl(splitNoteLinks(movie.note).find(part => part.href)?.href ?? "")}>Birlikte izle</Button>
                 <Squircle
-                  radius={20}
+                  radius={radii.control}
                   background={colors.background}
                   style={{
                     display: "grid",
@@ -367,7 +364,7 @@ export function MoviesScreen() {
                         as="button"
                         aria-pressed={movie.status === status}
                         onClick={() => setMovieStatus(movie.id, status)}
-                        radius={16}
+                        radius={radii.control}
                         background={
                           movie.status === status
                             ? colors.primarySoft

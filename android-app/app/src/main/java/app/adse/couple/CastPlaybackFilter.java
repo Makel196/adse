@@ -3,6 +3,7 @@ package app.adse.couple;
 /** Receiver buffering and command echoes must not become new room transport intents. */
 public final class CastPlaybackFilter {
     public static final int IDLE=1,PLAYING=2,PAUSED=3,BUFFERING=4;
+    public static boolean canHandoff(int state) { return state==PLAYING || state==PAUSED; }
     public static final class Sample {
         public final boolean playing,publish;
         public final double position,rate;
@@ -13,7 +14,8 @@ public final class CastPlaybackFilter {
     private long at,until;
     public void apply(long now,boolean playing,double position,double rate) { this.playing=playing; this.position=position; this.rate=rate; at=now; until=now+3000; expected=true; seen=true; }
     public Sample sample(long now,int state,double position,double rate,boolean terminal) {
-        if(!SiteWatchPolicy.playback(position,rate)||!terminal&&state!=PLAYING&&state!=PAUSED) return null;
+        if (rate==0 && (state==PAUSED || terminal)) rate=this.rate;
+        if(!SiteWatchPolicy.playback(position,rate)||!terminal&&!canHandoff(state)) return null;
         boolean next=state==PLAYING&&!terminal;
         double estimated=this.position+(playing?Math.max(0,now-at)/1000.0*this.rate:0);
         boolean matches=next==playing&&Math.abs(rate-this.rate)<.01&&Math.abs(position-estimated)<2;

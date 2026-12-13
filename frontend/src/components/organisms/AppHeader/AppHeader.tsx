@@ -7,11 +7,15 @@ import { Surface } from "@/components/atoms/Surface";
 import { Squircle } from "@/components/atoms/Squircle";
 import { colors } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
+import { useCloudAccount } from "@/hooks/useCloudAccount";
+import { PresenceBadge } from "@/components/molecules/PresenceBadge";
 
 export function AppHeader() {
   const { state, activePartner, setActivePartner, setSyncSheetOpen, notifications } = useAppStore();
+  const { room, offlineWorld } = useCloudAccount();
   const [profilesOpen, setProfilesOpen] = useState(false);
-  const me = activePartner ?? "adil";
+  const devicePartner = room?.partner ?? offlineWorld?.partner;
+  const me = devicePartner ?? activePartner ?? "adil";
   const partners = getPartners(state);
   return (
     <>
@@ -38,7 +42,7 @@ export function AppHeader() {
             radius={16}
             background={me === "adil" ? colors.lavenderSoft : colors.roseSoft}
             className={`header-avatar ${me}`}
-            aria-label="Profil seç"
+            aria-label={devicePartner ? "Profillerimiz" : "Profil seç"}
             onClick={() => setProfilesOpen(true)}
           >
             {partners[me].initial}
@@ -57,7 +61,7 @@ export function AppHeader() {
       </header>
       <BottomSheet
         open={profilesOpen}
-        title="Profilini seç"
+        title={devicePartner ? "Profillerimiz" : "Profilini seç"}
         onClose={() => setProfilesOpen(false)}
       >
         {(["adil", "sevgi"] as const).map((id) => (
@@ -65,7 +69,7 @@ export function AppHeader() {
             key={id}
             padding={18}
             background={id === me ? colors.primarySoft : colors.surfaceAlt}
-            onClick={() => {
+            onClick={devicePartner ? undefined : () => {
               setActivePartner(id);
               setProfilesOpen(false);
             }}
@@ -79,7 +83,14 @@ export function AppHeader() {
               >
                 {partners[id].initial}
               </Squircle>
-              <strong style={{ minWidth: 0, flex: 1, overflowWrap: "anywhere" }}>{partners[id].name}</strong>
+              <span style={{ minWidth: 0, flex: 1, display: "grid", gap: 5 }}>
+                <strong style={{ overflowWrap: "anywhere" }}>
+                  {partners[id].name}{devicePartner === id && " · sen"}
+                </strong>
+                {devicePartner && (room && id !== me && room.members.length < 2
+                  ? <span style={{ color: colors.textSecondary, fontSize: 12 }}>Davet bekleniyor</span>
+                  : <PresenceBadge partner={id} />)}
+              </span>
               {id === me && <Icon name="check" size={20} />}
             </span>
           </Surface>

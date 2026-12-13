@@ -101,12 +101,12 @@ export function Input({
           <input
             id={fieldId}
             aria-invalid={!!error}
-            type={variant}
+            type={variant === "currency" ? "text" : variant}
             value={value}
             maxLength={maxLength}
             autoFocus={autoFocus}
             placeholder={placeholder}
-            inputMode={variant === "number" ? "decimal" : undefined}
+            inputMode={variant === "currency" ? "decimal" : variant === "number" ? "numeric" : undefined}
             onFocus={() => setFocused(true)}
             onBlur={() => setFocused(false)}
             onChange={(e) => onChange(e.target.value)}

@@ -24,7 +24,7 @@ public final class SiteCastPolicy {
         try {
             URI uri=new URI(url); String host=uri.getHost(); if(host!=null) host=host.toLowerCase(Locale.ROOT);
             if(!"https".equals(uri.getScheme())||host==null||uri.getRawUserInfo()!=null||uri.getRawFragment()!=null||
-                uri.getPort()!=-1&&uri.getPort()!=443||host.equalsIgnoreCase("localhost")||host.endsWith(".localhost")||host.endsWith(".local")||host.contains(":")||host.matches("[0-9.]+")) return null;
+                uri.getPort()!=-1&&uri.getPort()!=443||!SiteWatchPolicy.playerHost(host)) return null;
             return new Source(url,mime,Math.min(position,duration),duration,rate,playing);
         } catch(URISyntaxException ignored) { return null; }
     }

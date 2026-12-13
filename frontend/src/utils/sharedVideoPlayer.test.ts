@@ -34,7 +34,9 @@ describe("shared player source isolation and full screen", () => {
     const direct = render("https://media.example.invalid/movie.mp4", undefined, true, chrome);
     assert.ok(!/<video[^>]*\scontrols(?:=|\s|>)/.test(direct));
     assert.match(direct, /data-player-overlay="true"/); assert.match(direct, /aria-label="10 saniye geri"/);
-    assert.match(direct, /aria-label="TV’ye ekranı yansıt"/);
+    assert.doesNotMatch(direct, /data-adse-player="video"[^>]*background:/);
+    assert.match(direct, /data-squircle-radius="14"/);
+    assert.doesNotMatch(direct, /ekranı yansıt|noremoteplayback/i);
     const youtube = render("https://youtu.be/M7lc1UVf-VE", undefined, true, chrome);
     assert.match(youtube, /[?&](?:amp;)?controls=1(?:&|"|$)/);
     assert.match(youtube, /allowfullscreen=""/i);
@@ -48,6 +50,19 @@ describe("shared player source isolation and full screen", () => {
     assert.ok(viewer.includes("Bu telefonda tam ekran"));
     const localStart = render("https://youtu.be/M7lc1UVf-VE", undefined, false, { ...chrome, localPlaybackRequired: true });
     assert.ok(localStart.includes("Bu telefonda izlemeyi etkinleştir"));
+  });
+  it("uses the Android media adapter on public pages and direct media while YouTube stays in its iframe", () => {
+    for (const url of ["https://media.example.org/movie.mp4", "https://video.example.org/film.m3u8?id=2", "https://player.example.org/watch?id=27"]) {
+      const html = render(url, "Android ADSEAndroid/2.13.0");
+      assert.ok(html.includes("data-native-site-slot"));
+      assert.ok(html.includes("Filmi bu telefonda aç"));
+      assert.ok(!/<iframe|<video|ekranı yansıt/i.test(html));
+    }
+    const legacy = render("https://player.example.org/watch?id=27", "Android ADSEAndroid/2.12.2");
+    assert.ok(!legacy.includes("data-native-site-slot"));
+    const youtube = render("https://www.youtube.com/shorts/M7lc1UVf-VE", "Android ADSEAndroid/2.13.0");
+    assert.match(youtube, /<iframe[^>]+youtube\.com\/embed\//);
+    assert.ok(!youtube.includes("data-native-site-slot"));
   });
   it("keeps official YouTube embeds inside the shared player with full-screen permission", () => {
     const html = render("https://youtu.be/M7lc1UVf-VE");
@@ -379,6 +394,14 @@ function fullscreenGestureFixture(playing = false) {
 }
 
 describe("real fullscreen blank-tap handlers", () => {
+  it("leaves the inline video unobstructed while playing and reveals controls on tap or pause", () => {
+    const f = fullscreenGestureFixture(true);
+    f.advance(3000); assert.equal(f.visible, false);
+    f.tap(); assert.equal(f.visible, true);
+    f.tap(); assert.equal(f.visible, false);
+    f.update({ playing: false }); assert.equal(f.visible, true);
+    assert.deepEqual(f.playback, []); f.dispose();
+  });
   it("hides paused controls, consumes the next reveal tap, preserves manual hiding across playback changes and restores inline", () => {
     const f = fullscreenGestureFixture();
     f.tap(); assert.equal(f.visible, true, "inline blank taps cannot hide controls");

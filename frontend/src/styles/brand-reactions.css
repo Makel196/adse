@@ -8,13 +8,12 @@
   min-height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 15px;
   background: transparent;
   color: inherit;
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.brand-reaction-button:focus-visible { outline: 3px solid var(--primary); outline-offset: 4px; }
+.brand-reaction-button:focus-visible > .squircle-paint .squircle-focus-ring { stroke: var(--primary); }
 .brand-motion .brand-eyes-adil { transform-box: view-box; transform-origin: 226px 258px; }
 .brand-motion .brand-eyes-sevgi { transform-box: view-box; transform-origin: 275px 258px; }
 

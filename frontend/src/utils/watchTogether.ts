@@ -45,13 +45,42 @@ const maxPosition = 7 * 24 * 60 * 60;
 export const SITE_WATCH_MAX_POSITION = 24 * 60 * 60;
 const siteSessionPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 
-/** A film page is passed intact to the site's own player; media URLs are never extracted. */
+const legacyFilm = /^https:\/\/(?:www\.)?hdfilmcehennemi\.nl\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/;
+const directMedia = /\.(?:mp4|m4v|webm|ogg|ogv|m3u8)$/i;
+const youtubeHosts = ["youtube.com", "youtube-nocookie.com", "youtu.be", "googlevideo.com", "ytimg.com"];
+const excludedHosts = ["localhost", "local", "internal", "lan", "home.arpa", "makel196.github.io", "challenges.cloudflare.com", "recaptcha.net", "hcaptcha.com"];
+const isDomain = (host: string, domain: string) => host === domain || host.endsWith("." + domain);
+
+export function isLegacyFilmUrl(input: string) {
+  const slug = input.match(legacyFilm)?.[1];
+  return !!slug && slug.length <= 198;
+}
+
+function publicVideoUrl(input: string): URL | null {
+  if (!/^https:\/\/[^/?#:@\s\\]+(?:[/?#]|$)/i.test(input) || /[\u0000-\u001f\u007f\\]/.test(input)) return null;
+  let url: URL;
+  try { url = new URL(input); } catch { return null; }
+  const host = url.hostname;
+  if (host.length > 253 || !host.includes(".") || /^[0-9.]+$/.test(host) ||
+      !host.split(".").every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(label)) ||
+      excludedHosts.some(domain => isDomain(host, domain))) return null;
+  return url;
+}
+
+/** Native page and direct media adapters accept the same public sources as SiteWatchPolicy. */
 export function parseSiteWatchUrl(input: string): string | null {
-  if (typeof input !== "string" || input.length > 512) return null;
-  // Validate the original authority too: URL normalizes default ports and empty credentials.
-  const match = input.trim().match(/^https:\/\/(?:www\.)?hdfilmcehennemi\.nl\/([a-z0-9]+(?:-[a-z0-9]+)*)\/?$/);
-  if (!match || match[1].length + 2 > 200) return null;
-  return `https://www.hdfilmcehennemi.nl/${match[1]}/`;
+  if (typeof input !== "string" || input.length > 2048) return null;
+  const text = input.trim();
+  const url = publicVideoUrl(text);
+  if (!url || url.href.length > 2048 || url.href.includes("#") || /%(?![a-f\d]{2})|[|{}^]/i.test(url.href)) return null;
+  const host = url.hostname;
+  if (isDomain(host, "hdfilmcehennemi.nl") || isDomain(host, "hdfilmcehennemi.mobi")) {
+    const slug = text.match(legacyFilm)?.[1];
+    return slug && slug.length <= 198 ? "https://www.hdfilmcehennemi.nl/" + slug + "/" : null;
+  }
+  if (isDomain(host, "invalid") || youtubeHosts.some(domain => isDomain(host, domain)) ||
+      /(?:^|\.)(?:youtube(?:-nocookie)?\.com|youtu\.be|hdfilmcehennemi\.nl)\./.test(host)) return null;
+  return url.href;
 }
 
 export function watchMaxPosition(source: WatchSource): number {
@@ -60,32 +89,22 @@ export function watchMaxPosition(source: WatchSource): number {
 
 export function parseWatchSource(input: string): WatchSource {
   if (typeof input !== "string" || input.length > 4096) throw new Error("Geçerli bir video bağlantısı yapıştır.");
-  const siteUrl = parseSiteWatchUrl(input);
-  if (siteUrl) return { kind: "site", url: siteUrl };
-  let url: URL;
-  try { url = new URL(/^www\./i.test(input.trim()) ? `https://${input.trim()}` : input.trim()); }
-  catch { throw new Error("YouTube veya doğrudan video bağlantısı yapıştır."); }
-  if (url.protocol !== "https:" || !url.hostname || url.username || url.password)
-    throw new Error("Video bağlantısı https:// ile başlamalı.");
-  const host = url.hostname.toLowerCase();
-  if (["hdfilmcehennemi.nl", "www.hdfilmcehennemi.nl"].includes(host))
-    throw new Error("Film sayfasının https:// ile başlayan tam bağlantısını kullan. Ek adres parametreleri desteklenmiyor.");
-  let videoId: string | null = null;
-  if (["youtube.com", "www.youtube.com", "m.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com"].includes(host)) {
-    if (url.port) throw new Error("Geçerli bir YouTube bağlantısı yapıştır.");
-    videoId = url.pathname === "/watch" ? url.searchParams.get("v") : url.pathname.match(/^\/(?:embed|shorts|live)\/([a-zA-Z0-9_-]{11})\/?$/)?.[1] ?? null;
+  const text = input.trim().replace(/^www\./i, "https://www.");
+  const url = publicVideoUrl(text);
+  if (!url || url.href.length > 4096) throw new Error("Herkese açık, https:// ile başlayan bir video bağlantısı yapıştır.");
+  const host = url.hostname;
+  if (["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "www.youtube-nocookie.com", "youtu.be", "www.youtu.be"].includes(host)) {
+    const videoId = isDomain(host, "youtu.be") ? url.pathname.match(/^\/([a-zA-Z0-9_-]{11})\/?$/)?.[1]
+      : url.pathname === "/watch" ? url.searchParams.get("v") : url.pathname.match(/^\/(?:embed|shorts|live|v)\/([a-zA-Z0-9_-]{11})\/?$/)?.[1];
     if (!videoId || !videoIdPattern.test(videoId)) throw new Error("YouTube video bağlantısını tam olarak yapıştır.");
-    return { kind: "youtube", videoId, url: `https://www.youtube.com/watch?v=${videoId}` };
+    return { kind: "youtube", videoId, url: "https://www.youtube.com/watch?v=" + videoId };
   }
-  if (["youtu.be", "www.youtu.be"].includes(host)) {
-    if (url.port) throw new Error("Geçerli bir YouTube bağlantısı yapıştır.");
-    videoId = url.pathname.match(/^\/([a-zA-Z0-9_-]{11})\/?$/)?.[1] ?? null;
-    if (!videoId) throw new Error("YouTube video bağlantısını tam olarak yapıştır.");
-    return { kind: "youtube", videoId, url: `https://www.youtube.com/watch?v=${videoId}` };
-  }
-  if (!/\.(?:mp4|webm|ogg|ogv)$/i.test(url.pathname))
-    throw new Error("Bu site burada eşitlenemiyor. YouTube veya doğrudan MP4/WebM video bağlantısı kullan.");
-  return { kind: "video", url: url.href };
+  if (youtubeHosts.some(domain => isDomain(host, domain))) throw new Error("YouTube’un paylaş menüsündeki video bağlantısını kullan.");
+  if (directMedia.test(url.pathname) && !isDomain(host, "hdfilmcehennemi.nl") && !isDomain(host, "hdfilmcehennemi.mobi"))
+    return { kind: "video", url: url.href };
+  const siteUrl = parseSiteWatchUrl(text);
+  if (!siteUrl) throw new Error("Video sayfasının tam HTTPS bağlantısını kullan. Sayfa içi işaretleri (#) kaldır.");
+  return { kind: "site", url: siteUrl };
 }
 
 /** Extrapolate only from this device's receipt time, never another phone's clock. */

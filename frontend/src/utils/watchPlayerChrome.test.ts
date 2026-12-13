@@ -103,7 +103,7 @@ describe("controlled cinematic watch chrome", () => {
     const f = fixture();
     assert.deepEqual(f.calls, []);
     f.find("10 saniye geri").props.onClick(); f.find("10 saniye ileri").props.onClick(); f.find("Duraklat").props.onClick();
-    f.find("Aynı ana gel").props.onClick(); f.find("TV’ye ekranı yansıt").props.onClick(); f.find("Bu telefonda tam ekran").props.onClick();
+    f.find("Aynı ana gel").props.onClick(); f.find("Filmi TV’ye gönder").props.onClick(); f.find("Bu telefonda tam ekran").props.onClick();
     assert.deepEqual(f.calls, [["seek", 0], ["seek", 8], ["toggle"], ["sync"], ["cast"], ["fullscreen"]]);
     f.click("Video sesi"); f.change("Video ses seviyesi", "120"); f.click("Oynatıcı menüsünü kapat");
     f.find("Video zamanı").props.onChange({ currentTarget: { value: "100" } });
@@ -133,7 +133,7 @@ describe("controlled cinematic watch chrome", () => {
     f.find("Bu telefonda izlemeyi etkinleştir").props.onClick(); assert.deepEqual(first.calls, [["unlock"]]);
     const hidden = fixture({ visible: false, fullscreen: true });
     assert.equal(hidden.tree.props.inert, true); assert.equal(hidden.tree.props["aria-hidden"], true);
-    for (const label of ["Duraklat", "Video zamanı", "Video sesi", "TV’ye ekranı yansıt", "Tam ekrandan çık"])
+    for (const label of ["Duraklat", "Video zamanı", "Video sesi", "Filmi TV’ye gönder", "Tam ekrandan çık"])
       assert.equal(hidden.find(label).props.disabled, true);
     assert.match(hidden.html(), /visibility:hidden/);
     assert.deepEqual(hidden.calls, []);

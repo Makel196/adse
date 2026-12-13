@@ -29,18 +29,20 @@ import android.view.accessibility.AccessibilityManager;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.GridLayout;
 import android.widget.TextView;
 import java.util.function.DoubleConsumer;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 /** ADSE's local player chrome. It never owns shared playback state. */
 final class SiteWatchChrome {
     final LinearLayout page, fullscreenPanel, fullscreenTop, fullscreenTransport;
     final FrameLayout fullscreenExit;
     private final Activity activity;
-    private final TextView caption, title, subtitle, retry, play, clock, durationClock, viewer, backTen, forwardTen, tv, cinemaTitle, speed, quiet, volumeButton, sync;
+    private final TextView caption, title, subtitle, retry, siteAction, play, clock, durationClock, viewer, backTen, forwardTen, tv, cinemaTitle, speed, quiet, volumeButton, sync;
     private final SeekBar seek;
     private SeekBar volume;
     private TextView menuTitle;
@@ -54,13 +56,13 @@ final class SiteWatchChrome {
     private double duration, position, level, currentRate=1;
     private boolean canControl, trackingSeek, trackingVolume;
     private boolean ready, failed, choosingMenu;
-    private AlertDialog playerMenu;
+    private AlertDialog playerMenu, embedMenu;
     private GridLayout menuChoices;
     private String menuKind;
     private int ink, soft, rose;
     private int safeLeft,safeTop,safeRight,safeBottom,layoutWidth,layoutHeight;
 
-    SiteWatchChrome(Activity activity, Runnable close, Runnable retryPage, Runnable leaveFullscreen, Runnable toggle, DoubleConsumer seekTo, DoubleConsumer changeVolume, DoubleConsumer changeRate, Runnable displaySettings, Runnable toggleQuiet, Runnable syncPlayback) {
+    SiteWatchChrome(Activity activity, Runnable close, Runnable retryPage, Runnable leaveFullscreen, Runnable toggle, DoubleConsumer seekTo, DoubleConsumer changeVolume, DoubleConsumer changeRate, Runnable castVideo, Runnable toggleQuiet, Runnable syncPlayback) {
         this.activity=activity; this.toggle=toggle; this.seekTo=seekTo; this.changeVolume=changeVolume; this.changeRate=changeRate;
         Typeface local;
         try { local=Typeface.createFromAsset(activity.getAssets(), "Manrope_600SemiBold.ttf"); }
@@ -76,6 +78,7 @@ final class SiteWatchChrome {
         LinearLayout names=new LinearLayout(activity); names.setOrientation(LinearLayout.VERTICAL); names.setPadding(dp(10),0,dp(6),0);
         title=text("ADSE",18); subtitle=text("Birlikte izleyelim",10); names.addView(title); names.addView(subtitle);
         row.addView(names,new LinearLayout.LayoutParams(0,-2,1));
+        siteAction=button("Oynatıcı seç",()->{}); siteAction.setVisibility(View.GONE); row.addView(siteAction,new LinearLayout.LayoutParams(-2,dp(44)));
         retry=button("Yeniden dene",retryPage); retry.setVisibility(View.GONE); row.addView(retry,new LinearLayout.LayoutParams(-2,dp(44)));
         pageClose=closeButton(close); row.addView(pageClose,new LinearLayout.LayoutParams(dp(44),dp(44)));
         page.addView(row,new LinearLayout.LayoutParams(-1,dp(44)));
@@ -84,10 +87,10 @@ final class SiteWatchChrome {
         fullscreenExit=closeButton(leaveFullscreen); fullscreenExit.setContentDescription("Tam ekrandan çık");
         ((TextView)fullscreenExit.getChildAt(0)).setText("↙");
         fullscreenTop=new LinearLayout(activity); fullscreenTop.setGravity(Gravity.CENTER_VERTICAL); fullscreenTop.setPadding(dp(16),dp(8),dp(8),dp(20));
-        cinemaTitle=text("adse.",16); cinemaTitle.setLetterSpacing(0);
+        cinemaTitle=text("adse.",20); cinemaTitle.setLetterSpacing(-.02f);
         cinemaTitle.setTypeface(strongFont);
         fullscreenTop.addView(cinemaTitle,new LinearLayout.LayoutParams(0,dp(44),1)); cinemaTitle.setGravity(Gravity.CENTER_VERTICAL);
-        tv=button("Filmi TV’ye gönder",()->{ reveal(); displaySettings.run(); });
+        tv=button("Filmi TV’ye gönder",()->{ reveal(); castVideo.run(); });
         iconButton(tv,"cast",0xFFF8F1F5); iconButton((TextView)fullscreenExit.getChildAt(0),"collapse",0xFFF8F1F5);
         fullscreenTop.addView(tv,new LinearLayout.LayoutParams(dp(44),dp(44))); fullscreenTop.addView(fullscreenExit,new LinearLayout.LayoutParams(dp(44),dp(44)));
         fullscreenTransport=new LinearLayout(activity); fullscreenTransport.setGravity(Gravity.CENTER);
@@ -136,6 +139,7 @@ final class SiteWatchChrome {
         fullscreenPanel.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00100D16,0xEB100D16}));
         for(TextView item:new TextView[]{caption,title,subtitle}) item.setTextColor(ink);
         retry.setTextColor(ink); retry.setBackground(new SoftDrawable(soft,dp(12))); paintClose(pageClose);
+        siteAction.setTextColor(ink); siteAction.setBackground(new SoftDrawable(soft,dp(12)));
         for(TextView item:new TextView[]{clock,durationClock,viewer,cinemaTitle,backTen,forwardTen,tv}) item.setTextColor(0xFFF8F1F5);
         android.text.SpannableString brand=new android.text.SpannableString("adse.");
         brand.setSpan(new android.text.style.ForegroundColorSpan(dark?0xFFF198B1:0xFFB83F60),4,5,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); cinemaTitle.setText(brand);
@@ -145,13 +149,53 @@ final class SiteWatchChrome {
         tintSeek(seek);
     }
     void status(String message) { caption.setText(message); }
-    void retry(boolean visible) { retry.setVisibility(visible?View.VISIBLE:View.GONE); }
+    void retry(boolean visible) {
+        retry.setVisibility(visible?View.VISIBLE:View.GONE);
+        if (visible) siteAction.setVisibility(View.GONE);
+    }
+    void siteHost(String host) {
+        subtitle.setSingleLine(true); subtitle.setEllipsize(TextUtils.TruncateAt.MIDDLE);
+        subtitle.setText(host);
+    }
+    void siteAction(String label, Runnable action) {
+        siteAction.setText(label); siteAction.setContentDescription(label);
+        siteAction.setOnClickListener(action == null ? null : view -> action.run());
+        siteAction.setVisibility(action != null && retry.getVisibility()!=View.VISIBLE ? View.VISIBLE : View.GONE);
+    }
+    void embedChoices(String[] origins, Consumer<String> select) {
+        if (embedMenu!=null) embedMenu.dismiss();
+        siteAction("Oynatıcı seç", origins.length==0 ? null : () -> {
+            LinearLayout panel=new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL);
+            panel.setPadding(dp(16),dp(16),dp(16),dp(16));
+            TextView heading=text("Oynatıcı seç",16); heading.setTextColor(0xFFFFF5F8); panel.addView(heading);
+            TextView hint=text("Sayfa yeniden açılır. Seçtiğin oynatıcıda videoyu başlat.",12);
+            hint.setTextColor(0xFFE6D9E6); hint.setPadding(0,dp(6),0,dp(8)); panel.addView(hint);
+            for (String origin : origins) {
+                TextView option=button(origin.substring("https://".length()),()->{
+                    if (embedMenu!=null) embedMenu.dismiss();
+                    select.accept(origin);
+                });
+                option.setMinHeight(dp(48)); option.setTextColor(0xFFFFF5F8);
+                option.setBackground(new SoftDrawable(0xFF382E40,dp(12)));
+                LinearLayout.LayoutParams row=new LinearLayout.LayoutParams(-1,-2); row.topMargin=dp(6); panel.addView(option,row);
+            }
+            TextView cancel=button("Vazgeç",()->{ if (embedMenu!=null) embedMenu.dismiss(); });
+            cancel.setTextColor(0xFFF6A0BC); panel.addView(cancel,new LinearLayout.LayoutParams(-1,dp(48)));
+            embedMenu = panelDialog(activity, panel, dp(16));
+            embedMenu.setOnDismissListener(dialog->{ if (dialog==embedMenu) embedMenu=null; });
+            embedMenu.show();
+            if (embedMenu.getWindow()!=null) {
+                embedMenu.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                embedMenu.getWindow().setLayout(Math.min(dp(360),activity.getResources().getDisplayMetrics().widthPixels-dp(32)),-2);
+            }
+        });
+    }
     void media(boolean playing,double position,double duration,double level,double rate,boolean canControl,boolean quietEnabled) {
         this.duration=duration; this.position=position; this.canControl=canControl; this.level=level; this.currentRate=rate;
         iconButton(play,playing?"pause":"play",0xFF301620); play.setContentDescription(playing?"Duraklat":"Oynat"); viewer.setVisibility(canControl?View.GONE:View.VISIBLE);
         fullscreenTransport.setVisibility(controls.active()&&controls.visible()&&canControl?View.VISIBLE:View.GONE);
         seek.setEnabled(canControl&&duration>0); backTen.setEnabled(canControl&&duration>0); forwardTen.setEnabled(canControl&&duration>0);
-        speed.setText(PlayerChromeMetrics.rate(rate)+"\n"+(canControl?"Hız":"Hız · yönetici")); speed.setEnabled(canControl); speed.setContentDescription(canControl?"Video hızını seç":"Video hızı: "+PlayerChromeMetrics.rate(rate)+", yöneticiyi takip ediyor");
+        speed.setText(PlayerChromeMetrics.rate(rate)+"\nHız"); speed.setEnabled(canControl); speed.setContentDescription(canControl?"Video hızını seç":"Video hızı: "+PlayerChromeMetrics.rate(rate)+", yöneticiyi takip ediyor");
         if(!canControl&&"speed".equals(menuKind)) dismissMenu();
         quiet.setText(quietEnabled?"Gizli":"Bildirim"); secondary(quiet,"bell",quietEnabled?0xFFF6A0BC:0xFFC5B9C8); quiet.setContentDescription(quietEnabled?"ADSE bildirimlerini göster":"İzlerken ADSE bildirimlerini gizle");
         if(!trackingSeek) { seek.setProgress(duration>0?(int)Math.round(Math.min(1,position/duration)*1000):0); clock.setText(time(position)); durationClock.setText(time(duration)); }
@@ -183,10 +227,20 @@ final class SiteWatchChrome {
         }
         long remaining=controls.remaining(now); if(remaining>=0) handler.postDelayed(hideControls,Math.max(1,remaining));
     }
+    /** Keep the continuous corners fixed when a long list scrolls inside the dialog. */
+    static AlertDialog panelDialog(Activity context, LinearLayout panel, int radius) {
+        ScrollView scroll = new ScrollView(context);
+        scroll.setBackground(new SoftDrawable(0xFF27202E, radius));
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setPadding(0, panel.getPaddingTop(), 0, panel.getPaddingBottom());
+        panel.setPadding(panel.getPaddingLeft(), 0, panel.getPaddingRight(), 0);
+        scroll.addView(panel);
+        return new AlertDialog.Builder(context).setView(scroll).create();
+    }
     private void showMenu(String kind) {
         if(!controls.active()||choosingMenu||"speed".equals(kind)&&!canControl) return;
         reveal(); choosingMenu=true; menuKind=kind; refreshControls();
-        LinearLayout panel=new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(dp(12),dp(10),dp(12),dp(14)); panel.setBackground(new SoftDrawable(0xFF27202E,dp(12)));
+        LinearLayout panel=new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(dp(12),dp(10),dp(12),dp(14));
         LinearLayout heading=new LinearLayout(activity); heading.setGravity(Gravity.CENTER_VERTICAL);
         menuTitle=text("speed".equals(kind)?"Oynatma hızı":"Video sesi · "+Math.round(level*100)+"%",12); menuTitle.setTextColor(0xFFFFF5F8); heading.addView(menuTitle,new LinearLayout.LayoutParams(0,-2,1));
         FrameLayout close=closeButton(this::dismissMenu); close.setContentDescription("Oynatıcı menüsünü kapat"); TextView face=(TextView)close.getChildAt(0); iconButton(face,"close",0xFFFFF5F8); face.setBackground(new SoftDrawable(0xFF382E40,dp(12)));
@@ -209,7 +263,7 @@ final class SiteWatchChrome {
             });
             panel.addView(volume,new LinearLayout.LayoutParams(-1,dp(44)));
         }
-        playerMenu=new AlertDialog.Builder(activity).setView(panel).create();
+        playerMenu=panelDialog(activity, panel, dp(12));
         playerMenu.setOnDismissListener(dialog->{ choosingMenu=false; playerMenu=null; menuKind=null; menuChoices=null; volume=null; menuTitle=null; trackingVolume=false; reveal(); });
         playerMenu.show();
         if(playerMenu.getWindow()!=null) {
@@ -249,7 +303,7 @@ final class SiteWatchChrome {
     private void tintSeek(SeekBar item) { item.setProgressTintList(ColorStateList.valueOf(0xFFF6A0BC)); item.setThumbTintList(ColorStateList.valueOf(0xFFF6A0BC)); item.setProgressBackgroundTintList(ColorStateList.valueOf(0x665B4B61)); }
     private void iconButton(TextView item,String glyph,int color) { ((CenteredGlyphTextView)item).icon(glyph,color,dp(22)); }
     private void secondary(TextView item,String glyph,int color) { item.setTextColor(color); ((CenteredGlyphTextView)item).stackIcon(glyph,color,dp(22)); }
-    void dispose() { handler.removeCallbacks(hideControls); controls.deactivate(); dismissMenu(); }
+    void dispose() { handler.removeCallbacks(hideControls); controls.deactivate(); dismissMenu(); if (embedMenu!=null) embedMenu.dismiss(); }
     private TextView text(String value,int size) { TextView item=new CenteredGlyphTextView(activity); item.setText(value); item.setTextSize(size); item.setTypeface(font); return item; }
     private TextView button(String label,Runnable action) { TextView item=text(label,12); item.setGravity(Gravity.CENTER); item.setPadding(dp(12),0,dp(12),0); item.setContentDescription(label); item.setClickable(true); item.setFocusable(true); item.setOnClickListener(v->action.run()); return item; }
     private FrameLayout closeButton(Runnable action) {

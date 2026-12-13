@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -22,7 +23,7 @@ public final class SiteWatchPolicy {
     private static boolean secure(URI uri) {
         return "https".equals(uri.getScheme()) && uri.getHost() != null && uri.getRawUserInfo() == null && uri.getPort() == -1;
     }
-    public static String canonicalFilm(String value) {
+    private static String legacyFilm(String value) {
         if (value == null || value.length() > 512) return null;
         try {
             URI uri = new URI(value);
@@ -32,6 +33,85 @@ public final class SiteWatchPolicy {
             String path = uri.getRawPath() + (uri.getRawPath().endsWith("/") ? "" : "/");
             return path.length() <= 200 ? "https://www.hdfilmcehennemi.nl" + path : null;
         } catch (URISyntaxException ignored) { return null; }
+    }
+    private static boolean domain(String host,String suffix) {
+        return host.equals(suffix) || host.endsWith("." + suffix);
+    }
+    private static boolean publicHost(String host) {
+        if (host == null || host.length() > 253 || !host.contains(".") || host.endsWith(".") || host.contains(":")) return false;
+        String last = host.substring(host.lastIndexOf('.') + 1);
+        if (last.matches("[0-9]+|0x[0-9a-f]+")) return false;
+        for (String suffix : new String[]{"localhost","local","internal","lan","home.arpa","invalid","makel196.github.io"}) {
+            if (domain(host,suffix)) return false;
+        }
+        return true;
+    }
+    static boolean playerHost(String host) {
+        if (host == null) return false;
+        host = host.toLowerCase(Locale.ROOT);
+        if (!publicHost(host)) return false;
+        for (String suffix : new String[]{"youtube.com","youtube-nocookie.com","youtu.be","googlevideo.com","ytimg.com","challenges.cloudflare.com","recaptcha.net","hcaptcha.com"}) {
+            if (domain(host,suffix)) return false;
+        }
+        return true;
+    }
+    public static String canonicalFilm(String value) {
+        if (value == null || value.length() > 2048) return null;
+        try {
+            URI uri = new URI(value);
+            if (!secure(uri) || uri.getRawFragment() != null || !playerHost(uri.getHost())) return null;
+            String host = uri.getHost().toLowerCase(Locale.ROOT);
+            if (domain(host,"hdfilmcehennemi.nl") || domain(host,"hdfilmcehennemi.mobi")) return legacyFilm(value);
+            if (!host.equals(uri.getRawAuthority())) return null;
+            if (uri.getRawPath().isEmpty() && value.length()==2048) return null;
+            if (host.matches("(?:.*\\.)?(?:youtube(?:-nocookie)?\\.com|youtu\\.be|hdfilmcehennemi\\.nl)\\..+")) return null;
+            return uri.getRawPath().isEmpty() ? "https://" + host + "/" + (uri.getRawQuery()==null ? "" : "?" + uri.getRawQuery()) : value;
+        } catch (URISyntaxException ignored) { return null; }
+    }
+    static boolean embedOrigin(String origin) {
+        if (origin == null || origin.length() > 261) return false;
+        try {
+            URI uri = new URI(origin);
+            return secure(uri) && origin.equals("https://" + uri.getHost()) && playerHost(uri.getHost());
+        } catch (URISyntaxException ignored) { return false; }
+    }
+    /** Only the site the user opened and an explicitly chosen embed can receive the video adapter. */
+    static final class Target {
+        static final String MEDIA_ORIGIN = "https://adse-player.invalid";
+        final String url, pageUrl, pageOrigin, embed;
+        final boolean legacy, direct;
+        Target(String url, String embed) {
+            if (url == null || !url.equals(canonicalFilm(url))) throw new IllegalArgumentException("Video address");
+            this.url = url;
+            URI uri = URI.create(url);
+            legacy = legacyFilm(url) != null;
+            direct = !legacy && uri.getRawPath().toLowerCase(Locale.ROOT).matches(".*\\.(mp4|m4v|webm|ogv|ogg|m3u8)$");
+            if (embed != null && (legacy || direct || !embedOrigin(embed))) throw new IllegalArgumentException("Player origin");
+            this.embed = embed;
+            pageOrigin = direct ? MEDIA_ORIGIN : "https://" + uri.getHost();
+            pageUrl = direct ? MEDIA_ORIGIN + "/" : url;
+        }
+        Set<String> bridgeOrigins() {
+            if (legacy) return origins();
+            Set<String> result = new HashSet<>();
+            result.add(pageOrigin);
+            if (embed != null) result.add(embed);
+            return result;
+        }
+        boolean accepts(String origin, boolean main) {
+            if (legacy) return allowedOrigin(origin) && main != playerOrigin(origin);
+            return main ? pageOrigin.equals(origin) : embed != null && embed.equals(origin);
+        }
+        boolean playerInMainFrame() { return !legacy && embed == null; }
+        boolean navigation(String address, boolean main) {
+            if (legacy) return SiteWatchPolicy.navigation(address, url, main);
+            if (address == null || address.length() > 8192) return false;
+            if (main) {
+                int hash = address.indexOf('#');
+                return pageUrl.equals(hash < 0 ? address : address.substring(0,hash));
+            }
+            return !direct && resource(address);
+        }
     }
     public static boolean allowedOrigin(String value) { return origins().contains(value); }
     public static boolean playerOrigin(String value) { return "https://hdfilmcehennemi.mobi".equals(value) || "https://www.hdfilmcehennemi.mobi".equals(value); }
@@ -52,7 +132,7 @@ public final class SiteWatchPolicy {
         if (value == null || value.length() > 32768) return false;
         try {
             URI uri = new URI(value);
-            return secure(uri) && !"makel196.github.io".equalsIgnoreCase(uri.getHost());
+            return secure(uri) && publicHost(uri.getHost().toLowerCase(Locale.ROOT));
         } catch (URISyntaxException ignored) { return false; }
     }
     public static boolean playback(double position, double rate) {
@@ -128,7 +208,7 @@ public final class SiteWatchPolicy {
     }
     public static Request parse(String value, String currentUrl, boolean mainFrame, String method,
             boolean redirect, boolean foreground, boolean gesture, String expectedNonce) {
-        if (!foreground || !mainFrame || !"GET".equals(method) || redirect || !TrustedNavigation.isTrusted(currentUrl) || !nonce(expectedNonce) || value == null || value.length() > 2500) return null;
+        if (!foreground || !mainFrame || !"GET".equals(method) || redirect || !TrustedNavigation.isTrusted(currentUrl) || !nonce(expectedNonce) || value == null || value.length() > 6500) return null;
         try {
             URI uri = new URI(value);
             if (!"adse".equals(uri.getScheme()) || !"site-watch".equals(uri.getRawAuthority()) || uri.getRawFragment() != null ||

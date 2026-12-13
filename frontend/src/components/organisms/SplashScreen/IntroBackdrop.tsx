@@ -1,3 +1,4 @@
+import { SceneTile } from "@/components/atoms/SceneTile";
 import { colors } from "@/constants/theme";
 
 export function IntroBackdrop({ size = 320 }: { size?: number }) {
@@ -16,7 +17,7 @@ export function IntroBackdrop({ size = 320 }: { size?: number }) {
       {/* Position stays on the outer group while the inner group enters. */}
       <g transform="translate(12 52) rotate(-12 28 23)">
         <g className="entrance-token entrance-token-film">
-          <rect width="56" height="46" rx="17" fill={colors.cardLavender} />
+          <SceneTile width={56} height={46} fill={colors.cardLavender} />
           <rect x="10" y="10" width="36" height="26" rx="8" fill={colors.lavender} />
           <path d="M25 17L35 23L25 29Z" fill={colors.onPrimary} />
           <rect x="13" y="13" width="3" height="4" rx="1.5" fill={colors.onPrimary} />
@@ -25,7 +26,7 @@ export function IntroBackdrop({ size = 320 }: { size?: number }) {
       </g>
       <g transform="translate(251 66) rotate(10 25 23)">
         <g className="entrance-token entrance-token-savings">
-          <rect width="50" height="46" rx="17" fill={colors.cardMint} />
+          <SceneTile width={50} height={46} fill={colors.cardMint} />
           <ellipse cx="24" cy="26" rx="14" ry="10" fill={colors.mint} />
           <rect x="15" y="32" width="5" height="5" rx="2.5" fill={colors.mint} />
           <rect x="29" y="32" width="5" height="5" rx="2.5" fill={colors.mint} />
@@ -36,7 +37,7 @@ export function IntroBackdrop({ size = 320 }: { size?: number }) {
       </g>
       <g transform="translate(22 236) rotate(-9 26 23)">
         <g className="entrance-token entrance-token-poem">
-          <rect width="52" height="46" rx="17" fill={colors.cardRose} />
+          <SceneTile width={52} height={46} fill={colors.cardRose} />
           <rect x="12" y="12" width="28" height="5" rx="2.5" fill={colors.rose} />
           <rect x="12" y="21" width="22" height="4" rx="2" fill={colors.coral} />
           <rect x="12" y="29" width="26" height="4" rx="2" fill={colors.rose} />
@@ -44,7 +45,7 @@ export function IntroBackdrop({ size = 320 }: { size?: number }) {
       </g>
       <g transform="translate(250 232) rotate(12 25 24)">
         <g className="entrance-token entrance-token-place">
-          <rect width="50" height="48" rx="17" fill={colors.cardGold} />
+          <SceneTile width={50} height={48} fill={colors.cardGold} />
           <path d="M25 36S13 25 13 18.5C13 12.2 18.1 8 25 8S37 12.2 37 18.5C37 25 25 36 25 36Z" fill={colors.gold} />
           <circle cx="25" cy="19" r="4.5" fill={colors.onPrimary} />
         </g>

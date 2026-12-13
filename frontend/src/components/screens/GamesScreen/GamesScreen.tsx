@@ -73,6 +73,8 @@ export function GamesScreen() {
       : totalScores.sevgi > totalScores.adil
         ? `${partners.sevgi.name} Önde!`
         : "Tam Berabere!";
+  const scoreDigits = String(Math.max(totalScores.adil, totalScores.sevgi)).length;
+  const scoreSize = Math.max(15, Math.min(38, Math.floor(112 / scoreDigits)));
 
   function handleAddChallenge() {
     if (!title.trim()) {
@@ -121,6 +123,8 @@ export function GamesScreen() {
               display: "flex",
               alignItems: "center",
               justifyContent: "space-between",
+              gap: 8,
+              flexWrap: "wrap",
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
@@ -150,46 +154,39 @@ export function GamesScreen() {
               gap: 10,
             }}
           >
-            <Squircle
-              id={!targetReflex ? notificationTargetId("games", "adil") : undefined}
-              radius={radii.control}
-              background={colors.surface}
-              style={{ padding: 18, textAlign: "center" }}
-            >
-              <Badge partner="adil" />
-              <div style={{ fontSize: 38, fontWeight: 800, marginTop: 8 }}>
-                {totalScores.adil}
-              </div>
-              <span style={{ fontSize: 12, color: colors.textSecondary }}>
-                tatlı puan
-              </span>
-            </Squircle>
-
+            {(["adil", "sevgi"] as const).map((partner) => (
+              <Squircle
+                key={partner}
+                id={!targetReflex ? notificationTargetId("games", partner) : undefined}
+                radius={radii.control}
+                background={colors.surface}
+                style={{
+                  gridColumn: partner === "adil" ? 1 : 3,
+                  gridRow: 1,
+                  padding: "16px 8px",
+                  textAlign: "center",
+                  alignSelf: "stretch",
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                }}
+              >
+                <Badge partner={partner} />
+                <div style={{ fontSize: scoreSize, fontWeight: 800, paddingTop: 8, marginTop: "auto" }}>
+                  {totalScores[partner]}
+                </div>
+                <span style={{ fontSize: 12, color: colors.textSecondary }}>
+                  tatlı puan
+                </span>
+              </Squircle>
+            ))}
             <Icon name="heart" size={22} />
-
-            <Squircle
-              id={!targetReflex ? notificationTargetId("games", "sevgi") : undefined}
-              radius={radii.control}
-              background={colors.surface}
-              style={{ padding: 18, textAlign: "center" }}
-            >
-              <Badge partner="sevgi" />
-              <div style={{ fontSize: 38, fontWeight: 800, marginTop: 8 }}>
-                {totalScores.sevgi}
-              </div>
-              <span style={{ fontSize: 12, color: colors.textSecondary }}>
-                tatlı puan
-              </span>
-            </Squircle>
           </div>
         </div>
       </Squircle>
 
       {/* Alt Sekmeler */}
-      <div
-        style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: 2 }}
-        className="no-scrollbar"
-      >
+      <div className="screen-filters" role="group" aria-label="Oyun seç">
         <Pill
           label="Yarışmalar"
           icon="trophy"
@@ -203,13 +200,13 @@ export function GamesScreen() {
           onClick={() => setSubTab("reflex")}
         />
         <Pill
-          label="Beni tanıyor musun?"
+          label="Beni tanı"
           icon="spark"
           selected={subTab === "quiz"}
           onClick={() => setSubTab("quiz")}
         />
         <Pill
-          label="Görev Çarkı"
+          label="Görev çarkı"
           icon="dice"
           selected={subTab === "wheel"}
           onClick={() => setSubTab("wheel")}
@@ -344,13 +341,14 @@ export function GamesScreen() {
                             background={
                               isAdil ? colors.lavenderSoft : colors.roseSoft
                             }
-                            style={{ padding: 10, minWidth: 0 }}
+                            style={{ padding: 10, minWidth: 0, display: "flex", flexDirection: "column" }}
                           >
                             <div
                               style={{
                                 display: "flex",
                                 flexDirection: "column",
                                 gap: 8,
+                                flex: 1,
                               }}
                             >
                               <div
@@ -360,6 +358,7 @@ export function GamesScreen() {
                                   alignItems: "center",
                                   flexWrap: "wrap",
                                   gap: 6,
+                                  marginBottom: "auto",
                                 }}
                               >
                                 <Badge partner={partner} />
@@ -390,7 +389,7 @@ export function GamesScreen() {
                                   aria-label={`${partners[partner].name} puanını bir azalt`}
                                   disabled={score <= 0}
                                   style={{
-                                    flex: 1,
+                                    flex: "0 0 44px",
                                     minHeight: 44,
                                     padding: "8px 0",
                                     fontSize: 14,
@@ -411,7 +410,7 @@ export function GamesScreen() {
                                   }
                                   aria-label={`${partners[partner].name} puanını bir artır`}
                                   style={{
-                                    flex: 2,
+                                    flex: 1,
                                     minHeight: 44,
                                     padding: "8px 0",
                                     fontSize: 13,

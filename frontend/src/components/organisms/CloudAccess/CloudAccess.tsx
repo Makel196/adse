@@ -10,7 +10,7 @@ import { Input } from "@/components/atoms/Input";
 import { useAppStore } from "@/hooks/useAppStore";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { ThemeSettings } from "@/components/organisms/ThemeSettings";
-import { colors } from "@/constants/theme";
+import { colors, radii } from "@/constants/theme";
 import { getCloudUser } from "@/services/cloudService";
 import { getPartners, normalizePartnerName } from "@/utils/partners";
 import { updateRelationshipDate } from "@/utils/mergeState";
@@ -663,7 +663,7 @@ function CloudAccessView({
               )}
                 </>
               )}
-              <Squircle as="details" radius={22} background={colors.surfaceAlt} className="settings-details">
+              <Squircle as="details" radius={radii.card} background={colors.surfaceAlt} className="settings-details">
                 <summary>
                   {reconnecting ? "Giriş anahtarımla aç" : "Cihazımı değiştirdim"}
                 </summary>
@@ -726,7 +726,7 @@ function CloudAccessView({
                 </p>
               </Surface>
               {embedded && (
-                <Squircle as="details" radius={22} background={colors.surfaceAlt} className="settings-details">
+                <Squircle as="details" radius={radii.card} background={colors.surfaceAlt} className="settings-details">
                   <summary>Kurulum bilgileri</summary>
                   <div>
                     <Input
@@ -870,7 +870,7 @@ function CloudAccessView({
                   >
                     <Squircle
                       as="span"
-                      radius={16}
+                      radius={radii.control}
                       background={id === "adil" ? colors.lavenderSoft : colors.roseSoft}
                       className={`header-avatar ${id}`}
                       style={{ flexShrink: 0 }}
@@ -941,7 +941,7 @@ function CloudAccessView({
                     }}
                   >
                     Davet bağlantın
-                    <Squircle radius={18} background={colors.surface} borderColor={colors.border} borderWidth={1}>
+                    <Squircle radius={radii.card} background={colors.surface} borderColor={colors.border} borderWidth={1}>
                       <input
                         type="text"
                         value={inviteUrl}
@@ -987,7 +987,7 @@ function CloudAccessView({
               )}
             </>
           )}
-          <Squircle as="details" radius={22} background={colors.surfaceAlt} className="settings-details">
+          <Squircle as="details" radius={radii.card} background={colors.surfaceAlt} className="settings-details">
             <summary>Telefon değiştirirken</summary>
             <div>
               <p
@@ -1024,7 +1024,7 @@ function CloudAccessView({
                     }}
                   >
                     Saklayacağın giriş anahtarı
-                    <Squircle radius={18} background={colors.surface} borderColor={colors.border} borderWidth={1}>
+                    <Squircle radius={radii.card} background={colors.surface} borderColor={colors.border} borderWidth={1}>
                       <input
                         type="text"
                         value={recoveryKey}

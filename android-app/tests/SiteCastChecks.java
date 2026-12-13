@@ -9,6 +9,8 @@ public final class SiteCastChecks {
         for(String mime:new String[]{"video/mp4","video/webm","video/ogg","application/x-mpegURL","application/dash+xml"}) check(source("https://media.example/movie?signature=private",mime,24,7200,1.25)!=null);
         for(String address:new String[]{"", "blob:https://example.org/id","data:video/mp4,a","http://media.example/a.mp4","https://user:password@media.example/a.mp4","https://media.example/a.mp4#part","https://media.example:444/a.mp4","https://localhost/a.mp4","https://LOCALHOST/a.mp4","https://receiver.LOCAL/a.mp4","https://receiver.LOCALHOST/a.mp4","https://127.0.0.1/a.mp4","https://[::1]/a.mp4","https://media.example/"+"x".repeat(4096)}) check(source(address,"video/mp4",0,10,1)==null);
         for(String mime:new String[]{null,"","text/html","video/unknown","video/mp4; headers=private"}) check(source("https://media.example/a.mp4",mime,0,10,1)==null);
+        for(String host:new String[]{"youtube.com","m.youtube.com","youtu.be","youtube-nocookie.com","cdn.googlevideo.com","i.ytimg.com","challenges.cloudflare.com","makel196.github.io","private.lan","a.internal","media.localhost","media.invalid","router"})
+            check(source("https://"+host+"/clip.mp4","video/mp4",0,90,1)==null);
         check(source("https://media.example/a.mp4","video/mp4",11,10,1).position==10);
         check(source("https://media.example/a.mp4","video/mp4",Double.NaN,10,1)==null);
         check(source("https://media.example/a.mp4","video/mp4",0,0,1)==null);
@@ -39,6 +41,8 @@ public final class SiteCastChecks {
         CastLease late=new CastLease(FIRST); check(!late.rearmCleanup(true,false)); late.retire(); check(!late.rearmCleanup(true,false)); late.cleanupExpired();
         check(!late.rearmCleanup(false,false)); check(!late.rearmCleanup(true,true)); check(late.rearmCleanup(true,false)); check(!late.rearmCleanup(true,false));
         check(!late.handoff(true,FIRST)); check(!late.pauseAcknowledged(true,true)); check(late.canStop(FIRST,true,false)); check(!late.canStop(SECOND,true,false));
+        check(!CastPlaybackFilter.canHandoff(CastPlaybackFilter.BUFFERING) && !CastPlaybackFilter.canHandoff(CastPlaybackFilter.IDLE));
+        check(CastPlaybackFilter.canHandoff(CastPlaybackFilter.PLAYING) && CastPlaybackFilter.canHandoff(CastPlaybackFilter.PAUSED));
         CastPlaybackFilter filter=new CastPlaybackFilter(); filter.apply(0,true,60,1.25);
         check(filter.sample(100,CastPlaybackFilter.BUFFERING,0,1,false)==null);
         check(filter.sample(100,0,60,1.25,false)==null); check(filter.sample(100,99,60,1.25,false)==null);
@@ -46,6 +50,7 @@ public final class SiteCastChecks {
         CastPlaybackFilter.Sample echo=filter.sample(300,CastPlaybackFilter.PLAYING,60.375,1.25,false); check(echo!=null&&!echo.publish&&echo.playing);
         CastPlaybackFilter.Sample progress=filter.sample(1300,CastPlaybackFilter.PLAYING,61.625,1.25,false); check(progress!=null&&!progress.publish);
         CastPlaybackFilter.Sample remotePause=filter.sample(1400,CastPlaybackFilter.PAUSED,61.7,1.25,false); check(remotePause!=null&&remotePause.publish&&!remotePause.playing);
+        CastPlaybackFilter.Sample paused=filter.sample(1500,CastPlaybackFilter.PAUSED,61.7,0,false); check(paused!=null&&!paused.publish&&!paused.playing&&paused.rate==1.25);
         filter.apply(2000,true,100,1); check(filter.sample(2100,CastPlaybackFilter.BUFFERING,61,1,false)==null);
         CastPlaybackFilter.Sample timeout=filter.sample(5100,CastPlaybackFilter.PAUSED,61,1,false); check(timeout!=null&&timeout.publish&&!timeout.playing);
         filter.apply(6000,true,7100,1); CastPlaybackFilter.Sample ended=filter.sample(6100,CastPlaybackFilter.IDLE,7200,1,true); check(ended!=null&&ended.publish&&!ended.playing);

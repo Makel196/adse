@@ -14,9 +14,10 @@ import { PresenceBadge } from "@/components/molecules/PresenceBadge";
 import { PoetryCorner } from "@/components/organisms/PoetryCorner";
 import { isPoemText } from "@/utils/poetry";
 import { isMusicText } from "@/utils/music";
+import { activityIdeas, hasActivity, type ActivityIdea } from "@/utils/activityIdeas";
 import type { TabId } from "@/constants/navigation";
 import { useAppStore } from "@/hooks/useAppStore";
-import { colors } from "@/constants/theme";
+import { colors, radii } from "@/constants/theme";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
 import {
   daysBetween,
@@ -40,6 +41,7 @@ export function HomeScreen() {
     updateMood,
     sendMissYouPing,
     addLoveNote,
+    addActivity,
     setSyncSheetOpen,
   } = useAppStore();
   const me = activePartner ?? "adil";
@@ -50,7 +52,8 @@ export function HomeScreen() {
   const [moodDraft, setMoodDraft] = useState<MoodType>(myStatus.mood);
   const [messageDraft, setMessageDraft] = useState(myStatus.message);
   const [noteInput, setNoteInput] = useState("");
-  const [surprise, setSurprise] = useState<string | null>(null);
+  const [surprise, setSurprise] = useState<string | ActivityIdea | null>(null);
+  const suggestedIdea = typeof surprise === "object" ? surprise : null;
   useEffect(() => {
     setMoodDraft(myStatus.mood);
     setMessageDraft(myStatus.message);
@@ -150,11 +153,11 @@ export function HomeScreen() {
         .filter((f) => !f.deleted && !f.tried)
         .map((f) => `${f.name} deneyelim.`),
     ];
-    setSurprise(
-      pool.length
-        ? pool[Math.floor(Math.random() * pool.length)]
-        : "Aynı şarkıyı açıp birbirimize günümüzü anlatalım.",
-    );
+    const previousTitle = suggestedIdea?.title ?? surprise;
+    const alternatives = pool.filter((text) => text !== previousTitle);
+    const choices = alternatives.length ? alternatives
+      : activityIdeas.remote.filter((idea) => idea.title !== previousTitle);
+    setSurprise(choices[Math.floor(Math.random() * choices.length)]);
   }
   return (
     <div className="home-page" style={{ overflowWrap: "anywhere" }}>
@@ -213,7 +216,7 @@ export function HomeScreen() {
             <br />
             senin yanın.
           </h2>
-          <button className="text-link" onClick={() => setStoryOpen(true)}>
+          <button className="text-link" onClick={() => hasStartDate ? setStoryOpen(true) : setSyncSheetOpen(true)}>
             {hasStartDate ? "Bizim hikâyemiz" : "İlk günümüzü ekle"}{" "}
             <Icon name="chevron-right" size={13} />
           </button>
@@ -226,7 +229,7 @@ export function HomeScreen() {
         <span>
           <Icon name="heart" size={19} /> Mesafeler var, biz varız.
         </span>
-        <Squircle as="button" radius={16} background={colors.primarySoft} onClick={sendMissYouPing}>
+        <Squircle as="button" radius={radii.control} background={colors.primarySoft} onClick={sendMissYouPing}>
           Seni özledim <span aria-hidden="true">♡</span>
         </Squircle>
       </div>
@@ -250,19 +253,12 @@ export function HomeScreen() {
                   gap: 10,
                 }}
               >
-                <span
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 9,
-                    width: "100%",
-                  }}
-                >
+                <span className="mood-heading">
                   <Squircle as="span" radius={15} background={moodBackgrounds[mood.id]} className="mood-face">
                     <Icon name={mood.icon} size={26} />
                   </Squircle>
                   <span className="mood-copy">
-                    <strong style={{ overflowWrap: "anywhere" }}>
+                    <strong>
                       {partners[id].name}
                       {id === me ? (
                         <span className="you-label"> · sen</span>
@@ -322,9 +318,16 @@ export function HomeScreen() {
           </div>
         </div>
         <p className="suggestion-text" aria-live="polite">
-          {surprise ??
-            "Biraz sohbet, biraz eğlence, bolca biz. Bugünün küçük planını şansa bırakalım."}
+          {suggestedIdea ? (
+            <><strong>{suggestedIdea.title} · {suggestedIdea.minutes} dk</strong><br />{suggestedIdea.description}</>
+          ) : typeof surprise === "string" ? surprise
+            : "Biraz sohbet, biraz eğlence, bolca biz. Bugünün küçük planını şansa bırakalım."}
         </p>
+        {suggestedIdea && !hasActivity(state.activities, suggestedIdea) && (
+          <Button fullWidth icon="plus" style={{ marginBottom: 8 }} onClick={() => addActivity(suggestedIdea)}>
+            Planlarımıza ekle
+          </Button>
+        )}
         <Button variant="ghost" fullWidth icon="shuffle" onClick={pickSurprise}>
           {surprise ? "Bir fikir daha" : "Bizim için bir şey seç"}
         </Button>
@@ -333,7 +336,7 @@ export function HomeScreen() {
         <Surface
           padding={17}
           background={colors.cardGold}
-          onClick={() => setActiveTab("explore")}
+          onClick={() => setActiveTab("explore", { category: "dates", entityId: nearestEvent.id })}
         >
           <div className="event-row">
             <span className="event-icon">
@@ -360,7 +363,7 @@ export function HomeScreen() {
         <SectionTitle
           title="Kalbimden sana"
           actionLabel="Tüm notlar"
-          onAction={() => setActiveTab("explore")}
+          onAction={() => setActiveTab("explore", { category: "notes" })}
         />
         <Surface background={colors.cardPoetry} padding={20}>
           {latestNote && (
@@ -435,7 +438,7 @@ export function HomeScreen() {
             <div className="story-event" key={date.id}>
               <Squircle
                 as="span"
-                radius={19}
+                radius={radii.control}
                 background={[
                   colors.lavenderSoft,
                   colors.cardMint,
@@ -460,9 +463,11 @@ export function HomeScreen() {
                 <span className="eyebrow">
                   {date.omitYear
                     ? "HER YIL İYİ Kİ"
-                    : index === 2
+                    : date.id === "milestone-relationship"
                       ? "VE BİZ OLDUK"
-                      : "HİKÂYEMİZİN İLKLERİ"}
+                      : date.id === "milestone-first-seen" || date.id === "milestone-first-talk"
+                        ? "HİKÂYEMİZİN İLKLERİ"
+                        : "ÖZEL GÜNÜMÜZ"}
                 </span>
                 <strong>{date.title}</strong>
                 <small>
@@ -499,13 +504,12 @@ export function HomeScreen() {
             <Squircle
               as="button"
               key={m.id}
-              radius={21}
+              radius={radii.control}
               aria-pressed={moodDraft === m.id}
-              className={`mood-option ${moodDraft === m.id ? "selected" : ""}`}
+              className="mood-option"
               background={moodBackgrounds[m.id]}
               borderColor={moodDraft === m.id ? colors.primary : "transparent"}
               borderWidth={2}
-              style={{ outline: "none" }}
               onClick={() => setMoodDraft(m.id)}
             >
               <Icon name={m.icon} size={28} />

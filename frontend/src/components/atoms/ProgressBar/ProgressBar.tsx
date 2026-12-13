@@ -30,7 +30,8 @@ export function ProgressBar({
         radius={height / 2}
         background={color}
         style={{
-          width: `${Math.round(ratio * 100)}%`,
+          width: `${ratio * 100}%`,
+          minWidth: ratio > 0 ? 2 : 0,
           height: "100%",
           transition: "width 320ms cubic-bezier(0.22, 1, 0.36, 1)",
         }}

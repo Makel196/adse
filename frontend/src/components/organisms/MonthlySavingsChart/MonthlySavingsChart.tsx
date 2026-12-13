@@ -1,5 +1,5 @@
 import { Surface } from "@/components/atoms/Surface";
-import { Squircle } from "@/components/atoms/Squircle";
+import { ProgressBar } from "@/components/atoms/ProgressBar";
 import { colors, radii } from "@/constants/theme";
 import { formatCurrencyTRY } from "@/utils/format";
 import type { MonthlySavingsChartProps } from "./MonthlySavingsChart.types";
@@ -9,12 +9,12 @@ import type { MonthlySavingsChartProps } from "./MonthlySavingsChart.types";
  * Path: src/components/organisms/MonthlySavingsChart/MonthlySavingsChart.tsx
  */
 export function MonthlySavingsChart({ points }: MonthlySavingsChartProps) {
-  const maxVal = Math.max(1, ...points.map((p) => p.total));
+  const maxVal = Math.max(0, ...points.map((p) => p.total));
 
   return (
     <Surface radius={radii.card} padding={18}>
       <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
           <span style={{ fontSize: 15, fontWeight: 800, color: colors.ink }}>
             6 Aylık Birikim Akışı
           </span>
@@ -23,69 +23,37 @@ export function MonthlySavingsChart({ points }: MonthlySavingsChartProps) {
           </span>
         </div>
 
-        {points.every((point) => point.total === 0) ? (
+        {maxVal === 0 ? (
           <p style={{ margin: 0, padding: "22px 6px", textAlign: "center", color: colors.textSecondary, fontSize: 13, lineHeight: 1.8 }}>
             Henüz birikim kaydı yok. İlk katkınızdan sonra aylık birikimleriniz burada görünecek.
           </p>
         ) : <div
           style={{
             display: "grid",
-            gridTemplateColumns: `repeat(${points.length}, 1fr)`,
-            gap: 8,
-            alignItems: "end",
-            height: 132,
-            paddingTop: 18,
+            gridTemplateColumns: "auto minmax(0, 1fr) fit-content(50%)",
+            gap: "10px 12px",
+            alignItems: "center",
           }}
         >
-          {points.map((point) => {
-            const pct = point.total > 0 ? Math.max(2, Math.round((point.total / maxVal) * 100)) : 0;
-            return (
-              <div
-                key={point.monthKey}
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  justifyContent: "flex-end",
-                  height: "100%",
-                  gap: 6,
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: 10,
-                    fontWeight: 700,
-                    color: point.isCurrent ? colors.ink : colors.muted,
-                    whiteSpace: "nowrap",
-                  }}
-                >
-                  {point.total > 0 ? formatCurrencyTRY(point.total).replace(" ₺", "₺") : "0₺"}
-                </span>
-                <Squircle
-                  radius={12}
-                  background={point.isCurrent
-                    ? `linear-gradient(180deg, ${colors.blue} 0%, ${colors.lavender} 100%)`
-                    : colors.mint}
-                  style={{
-                    width: "100%",
-                    maxWidth: 34,
-                    height: `${pct}%`,
-                    minHeight: 0,
-                    transition: "height 320ms ease",
-                  }}
-                />
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: point.isCurrent ? 800 : 600,
-                    color: point.isCurrent ? colors.primary : colors.textSecondary,
-                  }}
-                >
-                  {point.label}
-                </span>
-              </div>
-            );
-          })}
+          {points.map((point) => (
+            <div key={point.monthKey} style={{ display: "contents" }}>
+              <time dateTime={point.monthKey} style={{
+                fontSize: 12, fontWeight: point.isCurrent ? 800 : 600,
+                color: point.isCurrent ? colors.primary : colors.textSecondary,
+              }}>{point.label}</time>
+              <ProgressBar
+                value={point.total}
+                max={maxVal}
+                color={point.isCurrent ? colors.primary : colors.mint}
+                height={10}
+              />
+              <span style={{
+                fontSize: 12, textAlign: "right", fontVariantNumeric: "tabular-nums",
+                color: point.isCurrent ? colors.primary : colors.ink,
+                fontWeight: point.isCurrent ? 800 : 600,
+              }}>{formatCurrencyTRY(point.total)}</span>
+            </div>
+          ))}
         </div>}
       </div>
     </Surface>

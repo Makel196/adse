@@ -152,6 +152,28 @@ describe("host-led two-peer watch sessions", () => {
     assert.equal(viewer.value.snapshot.playing, false); assert.equal(viewer.value.snapshot.position, 58);
   });
 
+  it("accepts only the opener’s playback for public pages and direct streams, with either partner as opener", async () => {
+    for (const source of [{ kind: "site", url: "https://player.example.org/watch?id=123" }, { kind: "video", url: "https://video.example.org/film.m3u8" }]) {
+      for (const reverse of [false, true]) {
+        const h = harness();
+        const peers = [h.peer(first, "adil"), h.peer(second, "sevgi")];
+        const [opener, follower] = reverse ? peers.reverse() : peers;
+        h.deliver(); h.advance(1200);
+        await opener.value.shareSource(source); h.deliver();
+        assert.deepEqual(JSON.parse(JSON.stringify(follower.value.snapshot.source)), source);
+        for (const [playing, cursor, rate] of [[true, 3, 1], [true, 45, 1.5], [false, 47, 1.5], [true, 15, 1]]) {
+          await Promise.all([opener.value.updatePlayback(playing, cursor, rate),
+            assert.rejects(follower.value.updatePlayback(!playing, 88, 2), /yöneticisinde/)]);
+          h.deliver();
+          const state = follower.value.snapshot;
+          assert.deepEqual([state.playing, state.position, state.rate], [playing, cursor, rate]);
+        }
+        assert.equal(h.sent.filter(p => p.source === follower && p.message.type === "watch-state").length, 0);
+        assert.equal(follower.value.canShare, false);
+      }
+    }
+  });
+
   it("converges simultaneous initial shares and ignores delayed old sessions after a host replacement", async () => {
     const h = harness(); const a = h.peer(first, "adil"); const b = h.peer(second, "sevgi");
     h.deliver(); h.advance(1200);

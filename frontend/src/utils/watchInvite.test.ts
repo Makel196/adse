@@ -41,6 +41,17 @@ describe("private watch invitation client", () => {
     assert.ok(!("actor" in calls[0].args) && !("recipient" in calls[0].args));
   });
 
+  it("invites to the room without persisting a third-party page or a signed video URL", async () => {
+    const calls: Record<string, unknown>[] = [];
+    const client = createWatchInviteClient({ project: () => scope().project, rpc: async (_, args) => {
+      calls.push(args); return { id: uuid(50), expiresAt: 1800000000000 };
+    } });
+    for (const source of [{kind: "site", url: "https://player.example.org/movie?id=123"}, {kind: "video", url: "https://media.example.org/film.mp4?expires=10"}] as const) {
+      await client.inviteWatch(scope(), {requestId: uuid(70), sessionId: uuid(60), source});
+      assert.deepEqual(calls.at(-1), { p_request: uuid(70), p_source: null, p_session: null });
+    }
+  });
+
   it("rejects unsafe source data and project changes before or after a private request", async () => {
     let project = scope().project;
     let calls = 0;

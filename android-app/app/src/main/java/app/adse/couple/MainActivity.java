@@ -78,7 +78,6 @@ public final class MainActivity extends Activity {
     private NativeUpdateManager updater;
     private VideoFullscreen fullscreen;
     private SiteWatchController siteWatch;
-    private NativeDisplay display;
     private NativeSiteCast siteCast;
     private final SharedPreferences.OnSharedPreferenceChangeListener pushPreferenceListener = (preferences, key) -> {
         if (PushNotifications.TOKEN_KEY.equals(key)) publishPushToken(pageGeneration);
@@ -115,7 +114,6 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(root);
-        display = new NativeDisplay(this, () -> canContinueSiteWatch(pageGeneration,introSession.currentToken(pageGeneration)));
         siteCast = new NativeSiteCast(this);
         fullscreen = new VideoFullscreen(this, root, () -> { applyNativeTheme(); if(siteWatch!=null) siteWatch.onFullscreenRestored(); root.requestApplyInsets(); });
         webView = new WebView(this);
@@ -127,7 +125,7 @@ public final class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.12.2" +
+        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.13.0" +
             (!BuildConfig.SELF_UPDATE_ENABLED || NativeUpdateManager.isStoreDistribution(this) ? " ADSEDistribution/Play" : ""));
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -149,7 +147,6 @@ public final class MainActivity extends Activity {
         siteWatch = new SiteWatchController(this, root, webView, fullscreen, siteCast, new SiteWatchController.Listener() {
             @Override public boolean current(int generation, String nonce) { return canContinueSiteWatch(generation, nonce); }
             @Override public void event(String type, JSONObject detail, int generation) { publishPushEvent(type, detail.toString(), generation, null); }
-            @Override public void display() { display.choose(); }
             @Override public boolean quiet() { return PlayerQuietState.LIVE.suppress(); }
             @Override public void toggleQuiet() { togglePlayerQuiet(); }
         });
@@ -182,12 +179,6 @@ public final class MainActivity extends Activity {
                     Boolean enabled = PlayerQuietPolicy.parse(url, view.getUrl(), request.isForMainFrame(), request.getMethod(), request.isRedirect(),
                         foreground && !failedNavigation && !rendererGone && !isFinishing() && !isDestroyed(), introSession.currentToken(pageGeneration));
                     if(enabled != null && PlayerQuietState.LIVE.set(enabled) && siteWatch != null) siteWatch.quietChanged();
-                    return true;
-                }
-                if ("adse".equalsIgnoreCase(request.getUrl().getScheme()) && "display".equalsIgnoreCase(request.getUrl().getHost())) {
-                    String action = DisplayPolicy.action(url, view.getUrl(), request.isForMainFrame(), request.getMethod(), request.isRedirect(),
-                        foreground && !failedNavigation && !rendererGone && !isFinishing() && !isDestroyed(), request.hasGesture(), introSession.currentToken(pageGeneration));
-                    if(action != null) display.launch(action);
                     return true;
                 }
                 if ("adse".equalsIgnoreCase(request.getUrl().getScheme()) && "site-watch".equalsIgnoreCase(request.getUrl().getHost())) {
@@ -238,7 +229,6 @@ public final class MainActivity extends Activity {
                 return true;
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
-                display.close();
                 PlayerQuietState.LIVE.reset();
                 pageGeneration++;
                 fullscreen.hide(view); siteWatch.close(false);
@@ -615,7 +605,6 @@ public final class MainActivity extends Activity {
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { handleBack(); }
     @Override protected void onPause() {
         PlayerQuietState.LIVE.foreground(false);
-        if (display != null) display.close();
         if (fullscreen != null) fullscreen.exit();
         if (siteWatch != null) siteWatch.onPause();
         foreground = false;
@@ -651,7 +640,6 @@ public final class MainActivity extends Activity {
     @Override public void onConfigurationChanged(Configuration configuration) { super.onConfigurationChanged(configuration); refreshSystemTheme(); }
     @Override protected void onDestroy() {
         PlayerQuietState.LIVE.foreground(false);
-        if (display != null) display.close();
         if (fullscreen != null) fullscreen.exit();
         if (siteWatch != null) siteWatch.close(false);
         if (siteCast != null) siteCast.destroy();

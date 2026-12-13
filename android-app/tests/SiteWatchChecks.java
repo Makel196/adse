@@ -50,6 +50,41 @@ public final class SiteWatchChecks {
         check(SiteWatchPolicy.resource("https://cdn.example/video-resource"));
         check(SiteWatchPolicy.origins().size() == 4 && !SiteWatchPolicy.origins().contains("*"));
         check(SiteWatchPolicy.playerOrigin("https://www.hdfilmcehennemi.mobi")); check(!SiteWatchPolicy.playerOrigin("https://www.hdfilmcehennemi.nl"));
+        String site = "https://cinema.example/watch?id=123&mode=play";
+        String embed = "https://player.vimeo.com";
+        SiteWatchPolicy.Target generic = new SiteWatchPolicy.Target(site,null);
+        check(site.equals(parse(base("open")+"&url="+URLEncoder.encode(site,StandardCharsets.UTF_8)).url));
+        check(generic.playerInMainFrame() && !generic.legacy && !generic.direct);
+        check(generic.navigation(site,true) && generic.navigation(site+"#player",true));
+        check(!generic.navigation(site+"&other=1",true) && !generic.navigation(embed,true));
+        check(generic.navigation(embed+"/video/123",false) && !generic.accepts(embed,false));
+        check(generic.accepts("https://cinema.example",true) && !generic.accepts("https://cinema.example",false));
+        check(generic.bridgeOrigins().size()==1 && generic.bridgeOrigins().contains("https://cinema.example"));
+        SiteWatchPolicy.Target selected = new SiteWatchPolicy.Target(site,embed);
+        check(selected.accepts(embed,false) && !selected.accepts(embed,true) && !selected.playerInMainFrame());
+        check(selected.bridgeOrigins().size()==2 && !selected.bridgeOrigins().contains("*"));
+        check(!selected.accepts("https://ads.example",false) && !selected.accepts("https://cinema.example",false));
+        check(!SiteWatchPolicy.embedOrigin(embed+"/video/123") && !SiteWatchPolicy.embedOrigin(embed+"?id=123"));
+        for(String host:new String[]{"localhost","private.local","api.internal","media.lan","192.168.1.1","[::1]","0x7f.0.0.1",
+                "www.youtube.com","music.youtube.com","www.youtube-nocookie.com","youtu.be","cache.googlevideo.com","ytimg.com","makel196.github.io",
+                "challenges.cloudflare.com","hcaptcha.com","adse-player.invalid","private.example:8443","staff@public.example","shortname"}) {
+            check(SiteWatchPolicy.canonicalFilm("https://"+host+"/clip.mp4")==null);
+            check(!SiteWatchPolicy.embedOrigin("https://"+host));
+        }
+        for(String ext:new String[]{"MP4","m4v","webm","ogv","ogg","m3u8"}) {
+            String media="https://cdn.example/clip."+ext+"?v=1";
+            SiteWatchPolicy.Target direct=new SiteWatchPolicy.Target(media,null);
+            check(direct.direct && direct.playerInMainFrame() && direct.navigation(direct.pageUrl,true));
+            check(!direct.navigation(media,true) && !direct.navigation(site,false));
+            check(direct.accepts(direct.pageOrigin,true) && !direct.accepts(direct.pageOrigin,false) && !direct.accepts("https://cdn.example",true));
+        }
+        check(!new SiteWatchPolicy.Target("https://cinema.example/watch?video=clip.mp4",null).direct);
+        check(SiteWatchPolicy.canonicalFilm(site+"#part")==null);
+        check(SiteWatchPolicy.canonicalFilm(site+"x".repeat(2048))==null);
+        check("https://cinema.example/".equals(SiteWatchPolicy.canonicalFilm("https://cinema.example")));
+        SiteWatchPolicy.Target old = new SiteWatchPolicy.Target(FILM,null);
+        check(old.legacy && !old.playerInMainFrame() && old.accepts("https://www.hdfilmcehennemi.mobi",false));
+        check(!old.accepts("https://www.hdfilmcehennemi.mobi",true) && !old.accepts("https://www.hdfilmcehennemi.nl",false));
         check(SiteWatchPolicy.playback(86400, 2)); check(!SiteWatchPolicy.playback(Double.NaN, 1)); check(!SiteWatchPolicy.playback(0, Double.POSITIVE_INFINITY));
         String volume=base("volume")+"&value=0.375";
         check(parse(volume)!=null&&parse(volume).value==.375&&!parse(volume).unmute);

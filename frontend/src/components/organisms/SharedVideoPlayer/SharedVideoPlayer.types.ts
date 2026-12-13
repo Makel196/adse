@@ -17,7 +17,7 @@ export interface SharedPlayerChrome {
   onVolumeChange(volume: number): void;
   onSync(): void;
   onEnableLocalPlayback(): void;
-  onCast(): void;
+  onCast?(): void;
   onRateChange(rate: number): void;
   onQuietChange(quiet: boolean): void;
 }

@@ -21,11 +21,11 @@ export function Pill({ label, selected = false, icon, onClick }: PillProps) {
         alignItems: "center",
         gap: 8,
         minHeight: 44,
-        padding: "0 15px",
+        maxWidth: "100%",
+        padding: "8px 15px",
         color: selected ? colors.primary : colors.textSecondary,
         fontSize: 13,
         fontWeight: 700,
-        whiteSpace: "nowrap",
         flexShrink: 0,
       }}
     >
@@ -36,7 +36,7 @@ export function Pill({ label, selected = false, icon, onClick }: PillProps) {
           color={selected ? colors.primary : undefined}
         />
       )}
-      <span>{label}</span>
+      <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{label}</span>
     </Squircle>
   );
 }

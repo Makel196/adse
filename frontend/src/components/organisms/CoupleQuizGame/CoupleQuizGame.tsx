@@ -42,7 +42,9 @@ export function CoupleQuizGame() {
         <Surface id={notificationTargetId("games", pendingForMe[0].id)} background={colors.mintSoft} radius={radii.card} padding={18}>
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <Badge label={`${partnerName} sana sordu! (+5 Puan)`} background={colors.surfaceRaised} color={colors.green} />
+              <div style={{ minWidth: 0 }}>
+                <Badge label={`${partnerName} sana sordu! (+5 Puan)`} background={colors.surfaceRaised} color={colors.green} />
+              </div>
               <Icon name="spark" size={20} />
             </div>
             <span style={{ fontSize: 16, fontWeight: 800, color: colors.ink }}>
@@ -59,6 +61,7 @@ export function CoupleQuizGame() {
                   borderColor={colors.border}
                   borderWidth={1}
                   style={{
+                    minHeight: 44,
                     padding: "12px 10px",
                     fontSize: 12,
                     fontWeight: 700,
@@ -77,23 +80,24 @@ export function CoupleQuizGame() {
       <Surface radius={radii.card} padding={18}>
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
               <span style={{ fontSize: 16, fontWeight: 800, color: colors.ink }}>
-                {partnerName}&apos;ye Soru Gönder
-              </span>
-              <span style={{ fontSize: 12, color: colors.textSecondary }}>
-                Kendi doğru cevabına dokun, {partnerName} tahmin etsin!
+                Bir soru gönder
               </span>
             </div>
             <Button
-              variant="ghost"
+              variant="secondary"
               size="sm"
               icon="shuffle"
+              style={{ flexShrink: 0 }}
               onClick={() => setTemplateIndex((i) => (i + 1) % QUIZ_TEMPLATES.length)}
             >
               Değiştir
             </Button>
           </div>
+          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: colors.textSecondary }}>
+            Kendi cevabını seç, {partnerName} tahmin etsin!
+          </p>
 
           <Squircle radius={radii.md} background={colors.surfaceAlt} style={{ padding: 14 }}>
             <span style={{ fontSize: 14, fontWeight: 800, color: colors.ink }}>
@@ -117,6 +121,7 @@ export function CoupleQuizGame() {
                 radius={radii.md}
                 background={colors.primarySoft}
                 style={{
+                  minHeight: 44,
                   padding: "12px 10px",
                   fontSize: 12,
                   fontWeight: 700,

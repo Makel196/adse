@@ -32,6 +32,19 @@ export function formatCurrencyTRY(amount: number): string {
   return `${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(amount)} ₺`;
 }
 
+/** Turkish grouping and either decimal key used by mobile keyboards. */
+export function parseSavingAmount(input: string): number | null {
+  const text = input.trim();
+  const grouped = /^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d{1,2})?$/.test(text);
+  if (!grouped && !/^\d+(?:[.,]\d{1,2})?$/.test(text)) return null;
+  const normalized = grouped ? text.replaceAll(".", "") : text;
+  const [lira, fraction = ""] = normalized.split(/[.,]/);
+  const cents = Number(lira + fraction.padEnd(2, "0"));
+  const amount = cents / 100;
+  return Number.isSafeInteger(cents) && cents > 0 && Math.round(amount * 100) === cents
+    ? amount : null;
+}
+
 export function getCurrentMonthKey(date = new Date()): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");

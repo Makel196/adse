@@ -221,11 +221,14 @@ export function DatePicker({
             role="gridcell" data-calendar-date={day.iso} tabIndex={day.iso === focusedDay ? 0 : -1}
             aria-label={formatCalendarLabel(day.iso)} aria-selected={day.iso === value} aria-current={day.iso === today ? "date" : undefined}
             onFocus={() => setFocusedDay(day.iso)} onKeyDown={(event) => moveDay(event, day.iso)} onClick={() => select(day.iso)}
-            radius={day.iso === value ? radii.sm : radii.xs} background={day.iso === value ? colors.primary : day.iso === today ? colors.roseSoft : "transparent"}
+            radius={radii.xs} background={day.iso === value ? colors.primary : day.iso === today ? colors.roseSoft : "transparent"}
             style={{ minWidth: 0, minHeight: 40, padding: "5px 0", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3,
               fontSize: 13, fontWeight: day.iso === value || day.iso === today ? 800 : 600, color: day.iso === value ? colors.onPrimary : day.inMonth ? colors.ink : colors.muted }}>
             <span>{day.day}</span>
-            <span aria-hidden="true" style={{ width: 4, height: 3, borderRadius: 1, background: day.iso === today ? day.iso === value ? colors.onPrimary : colors.primary : "transparent" }} />
+            {day.iso === today ? (
+              <Squircle as="span" aria-hidden="true" radius={1}
+                background={day.iso === value ? colors.onPrimary : colors.primary} style={{ width: 4, height: 3 }} />
+            ) : <span aria-hidden="true" style={{ height: 3 }} />}
           </Squircle> : <span key={`blank-${column}`} role="gridcell" aria-disabled="true" style={{ minHeight: 40 }} />)}
         </div>)}
       </div> : <div aria-label={mode === "months" ? "Aylar" : "Yıllar"} style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 6 }}>

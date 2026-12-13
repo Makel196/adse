@@ -9,6 +9,7 @@ import { mergeAppState } from "./mergeState";
 import { parseMusic, serializeMusic, type MusicContent } from "./music";
 import { MAX_POEM_LENGTH, parsePoem, serializePoem, type PoemContent } from "./poetry";
 import type { AppNotification } from "./notifications";
+import { activityIdeas, type ActivityDraft } from "./activityIdeas";
 
 const source = buildSync({
   entryPoints: [fileURLToPath(new URL("../store/AppContext.tsx", import.meta.url))],
@@ -31,7 +32,14 @@ const source = buildSync({
   ],
 }).outputFiles[0].text;
 
-interface MusicActions {
+interface StoreActions {
+  addActivity(input: ActivityDraft): boolean;
+  toggleActivityCompleted(id: string): void;
+  deleteActivity(id: string): void;
+  addMovie(input: { title: string; mediaType: "film"; genre: string; note: string }): void;
+  setMovieStatus(id: string, status: "watched"): void;
+  addSavingEntry(input: { amount: number; monthKey: string; note: string }): void;
+  addLoveNote(text: string): void;
   addMusic(input: MusicContent): boolean;
   updateMusic(id: string, input: MusicContent): boolean;
   deleteMusic(id: string): void;
@@ -120,7 +128,7 @@ function setup(initial = createInitialAppState(), initialTime = 1_000, options: 
   });
   vm.runInContext(source, scope);
   const { AppProvider } = module.exports as {
-    AppProvider(props: { children: null }): { value: MusicActions };
+    AppProvider(props: { children: null }): { value: StoreActions };
   };
   const actions = AppProvider({ children: null }).value;
   return {
@@ -133,6 +141,67 @@ function setup(initial = createInitialAppState(), initialTime = 1_000, options: 
     setTime: (time: number) => { now = time; },
   };
 }
+
+describe("shared plan and record dates", () => {
+  it("records the phone's calendar day for all entries after local midnight in Türkiye", () => {
+    const previous = process.env.TZ;
+    try {
+      process.env.TZ = "Europe/Istanbul";
+      const { actions, state } = setup(createInitialAppState(), Date.parse("2026-12-31T21:01:00Z"));
+      actions.addMovie({ title: "Film", mediaType: "film", genre: "", note: "" });
+      actions.setMovieStatus(state().movies[0].id, "watched");
+      actions.addSavingEntry({ amount: 100, monthKey: "2027-01", note: "" });
+      actions.addActivity(activityIdeas.remote[0]);
+      actions.toggleActivityCompleted(state().activities[0].id);
+      actions.addLoveNote("İlk not");
+      actions.addMusic(draft);
+      const world = state();
+      assert.equal(world.movies[0].watchedAt, "2027-01-01");
+      assert.equal(world.savingEntries[0].createdAt, "2027-01-01");
+      assert.equal(world.activities[0].completedAt, "2027-01-01");
+      assert.deepEqual(world.loveNotes.map((note) => note.createdAt), ["2027-01-01", "2027-01-01"]);
+    } finally {
+      if (previous === undefined) delete process.env.TZ;
+      else process.env.TZ = previous;
+    }
+  });
+
+  it("ignores repeated taps and keeps a completion, removal and re-add newer than stale snapshots", () => {
+    const { actions, saves, state, setTime } = setup();
+    const idea = activityIdeas.remote[0];
+    assert.equal(actions.addActivity(idea), true);
+    assert.equal(actions.addActivity(idea), false);
+    assert.equal(saves.length, 1);
+    const added = state();
+    setTime(50);
+    actions.toggleActivityCompleted(added.activities[0].id);
+    const completed = state();
+    assert.ok(mergeAppState(added, completed).activities[0].completed);
+    actions.deleteActivity(added.activities[0].id);
+    const removed = state();
+    assert.ok(mergeAppState(completed, removed).activities[0].deleted);
+    assert.equal(actions.addActivity(idea), true);
+    const restored = mergeAppState(removed, state()).activities;
+    assert.equal(restored.length, 1);
+    assert.ok(!restored[0].deleted && !restored[0].completed);
+  });
+
+  it("shares completion and undo with the other phone for a suggested card and a custom plan", () => {
+    const first = setup();
+    first.actions.addActivity(activityIdeas.together[0]);
+    first.actions.addActivity({ title: "Kamp", description: "İki günlük kaçamak", category: "disarida" });
+    const planned = first.state();
+    for (const item of planned.activities) first.actions.toggleActivityCompleted(item.id);
+    const done = mergeAppState(planned, first.state());
+    assert.equal(done.activities.length, 2);
+    assert.ok(done.activities.every((item) => item.completed && item.completedAt));
+    const second = setup(done);
+    for (const item of done.activities) second.actions.toggleActivityCompleted(item.id);
+    const undone = mergeAppState(first.state(), second.state());
+    assert.equal(undone.activities.length, 2);
+    assert.ok(undone.activities.every((item) => !item.completed && !item.completedAt));
+  });
+});
 
 describe("music store actions", () => {
   it("persists add, edit and delete through the actual provider while preserving notes and authorship", () => {

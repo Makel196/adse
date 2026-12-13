@@ -2,7 +2,7 @@ import { useId, useSyncExternalStore } from "react";
 import { Icon, type IconName } from "@/components/atoms/Icon";
 import { Surface } from "@/components/atoms/Surface";
 import { Squircle } from "@/components/atoms/Squircle";
-import { colors } from "@/constants/theme";
+import { colors, radii } from "@/constants/theme";
 import {
   getSoundSettings,
   playSound,
@@ -224,7 +224,7 @@ export function SoundSettings() {
           {THEMES.map((theme) => (
             <Squircle
               as="button"
-              radius={21}
+              radius={radii.control}
               background={settings.theme === theme.id ? colors.surface : colors.surfaceAlt}
               borderColor={settings.theme === theme.id ? colors.lavender : "transparent"}
               borderWidth={2}
@@ -293,7 +293,7 @@ export function SoundSettings() {
           {PREVIEWS.map((item) => (
             <Squircle
               as="button"
-              radius={16}
+              radius={radii.control}
               background={colors.surfaceAlt}
               key={item.cue}
               type="button"

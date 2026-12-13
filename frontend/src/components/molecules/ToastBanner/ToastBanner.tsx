@@ -26,11 +26,12 @@ export function ToastBanner({ toast }: ToastBannerProps) {
   return (
     <div
       className="anim-pop"
+      role={toast.tone === "danger" ? "alert" : "status"}
       style={{
         position: "absolute",
         top: "calc(12px + var(--safe-top))",
-        left: 16,
-        right: 16,
+        left: "calc(16px + var(--safe-left))",
+        right: "calc(16px + var(--safe-right))",
         zIndex: 80,
         pointerEvents: "none",
         display: "flex",
@@ -59,7 +60,7 @@ export function ToastBanner({ toast }: ToastBannerProps) {
           size={18}
           color={toast.tone === "danger" ? fg : undefined}
         />
-        <span>{toast.text}</span>
+        <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{toast.text}</span>
       </Squircle>
     </div>
   );

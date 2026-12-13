@@ -8,7 +8,6 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.View;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.mediarouter.media.MediaRouter;
 import androidx.mediarouter.media.MediaRouteSelector;
@@ -109,16 +108,16 @@ final class NativeSiteCast {
         if(!current(a)||a.picker!=null||router==null||selector==null) return;
         LinearLayout panel=panel();
         TextView heading=label("Filmi TV’ye gönder"); heading.setTextSize(16); panel.addView(heading);
-        TextView caption=label("Aynı Wi-Fi’deki Chromecast ve Google Cast destekli TV’lerden birini seç."); panel.addView(caption);
+        TextView caption=label("Yalnızca video TV’de oynar. Aynı Wi-Fi’deki Google Cast cihazını seç."); panel.addView(caption);
         a.choices=new LinearLayout(activity); a.choices.setOrientation(LinearLayout.VERTICAL);
-        ScrollView scroll=new ScrollView(activity); scroll.addView(a.choices); panel.addView(scroll,new LinearLayout.LayoutParams(-1,dp(240)));
+        panel.addView(a.choices,new LinearLayout.LayoutParams(-1,-2));
         TextView cancel=label("Vazgeç"); cancel.setGravity(android.view.Gravity.CENTER); cancel.setMinHeight(dp(44)); cancel.setBackground(new SiteWatchChrome.SoftDrawable(0xFF382E40,dp(12))); cancel.setOnClickListener(v->{ if(a.picker!=null) a.picker.dismiss(); }); cancel.setClickable(true); cancel.setFocusable(true); panel.addView(cancel,new LinearLayout.LayoutParams(-1,dp(44)));
-        a.picker=new AlertDialog.Builder(activity).setView(panel).create();
+        a.picker=SiteWatchChrome.panelDialog(activity, panel, dp(18));
         a.picker.setOnDismissListener(dialog->{ a.picker=null; if(router!=null) router.removeCallback(a.discovery); if(!a.selected&&current(a)) finish(a,"disconnected","TV seçimi iptal edildi; telefonda devam edebilirsin.",false); });
         router.addCallback(selector,a.discovery,MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN);
         refreshRoutes(a); a.picker.show(); style(a.picker);
     }
-    private LinearLayout panel() { LinearLayout panel=new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(dp(18),dp(12),dp(18),dp(14)); panel.setBackground(new SiteWatchChrome.SoftDrawable(0xFF27202E,dp(18))); return panel; }
+    private LinearLayout panel() { LinearLayout panel=new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(dp(18),dp(12),dp(18),dp(14)); return panel; }
     private void style(AlertDialog dialog) { if(dialog.getWindow()!=null) { dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)); dialog.getWindow().setLayout(Math.min(dp(360),activity.getResources().getDisplayMetrics().widthPixels-dp(32)),-2); } }
     private TextView label(String value) { TextView text=new TextView(activity); text.setText(value); text.setTextColor(0xFFFFF5F8); text.setTextSize(12); text.setPadding(dp(8),dp(8),dp(8),dp(8)); try { text.setTypeface(android.graphics.Typeface.createFromAsset(activity.getAssets(),"Manrope_600SemiBold.ttf")); } catch(RuntimeException ignored) { text.setTypeface(android.graphics.Typeface.DEFAULT); } return text; }
     private void refreshRoutes(Attempt a) {
@@ -130,12 +129,16 @@ final class NativeSiteCast {
             if(++count>32) break;
             String name=String.valueOf(route.getName()).replaceAll("[\\p{Cc}\\p{Cf}]",""); if(name.length()>80) name=name.substring(0,80);
             TextView row=label(name.isEmpty()?"Google Cast TV":name); row.setTextSize(14); row.setMinHeight(dp(48)); row.setClickable(true); row.setFocusable(true);
+            row.setBackground(new SiteWatchChrome.SoftDrawable(0xFF382E40,dp(12)));
+            row.setGravity(android.view.Gravity.CENTER_VERTICAL);
+            LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(-1,-2);
+            item.bottomMargin=dp(8);
             row.setOnClickListener(view->{ if(!current(a)||a.selected||!route.isEnabled()||!router.getRoutes().contains(route)) return;
                 a.selected=true; a.route=route.getId(); a.deviceId=device.getDeviceId(); if(a.picker!=null) a.picker.dismiss();
                 a.listener.status("opening","Seçtiğin TV’ye bağlanılıyor…");
                 try { router.selectRoute(route); CastSession existing=sessions.getCurrentCastSession(); if(existing!=null&&existing.isConnected()) connected(a,existing); }
                 catch(RuntimeException ignored) { fail(a,"TV bağlantısı açılamadı. Telefonda oynatma devam ediyor."); }
-            }); a.choices.addView(row,new LinearLayout.LayoutParams(-1,-2));
+            }); a.choices.addView(row,item);
         }
         if(count==0) a.choices.addView(label("Henüz TV bulunamadı. Telefon ve TV aynı Wi-Fi’de olmalı; TV’de Google Cast açık olmalı."));
     }
@@ -181,7 +184,12 @@ final class NativeSiteCast {
         MediaStatus media=a.media.getMediaStatus(); if(media==null) return;
         if(media.getPlayerState()==MediaStatus.PLAYER_STATE_IDLE&&media.getIdleReason()==MediaStatus.IDLE_REASON_ERROR) { fail(a,"TV oynatımı kesildi. Bağlantıyı yeniden deneyebilirsin."); return; }
         if(media.getPlayerState()==MediaStatus.PLAYER_STATE_IDLE&&(media.getIdleReason()==MediaStatus.IDLE_REASON_CANCELED||media.getIdleReason()==MediaStatus.IDLE_REASON_INTERRUPTED)) { if(a.returning) returned(a); else finish(a,"disconnected","TV’de oynatma durduruldu.",a.handedOff); return; }
-        if(!a.handedOff) { if(media.getPlayerState()==MediaStatus.PLAYER_STATE_PLAYING||media.getPlayerState()==MediaStatus.PLAYER_STATE_PAUSED||media.getPlayerState()==MediaStatus.PLAYER_STATE_BUFFERING) if(a.lease.handoff(a.listener.current(),tag(a))) a.listener.loaded(); return; }
+        if(!a.handedOff) {
+            // load(autoplay=false) may report BUFFERING first. Wait for a controllable
+            // receiver before pausing the phone or the initial Play can be lost.
+            if (CastPlaybackFilter.canHandoff(media.getPlayerState()) && a.lease.handoff(a.listener.current(),tag(a))) a.listener.loaded();
+            return;
+        }
         boolean terminal=media.getPlayerState()==MediaStatus.PLAYER_STATE_IDLE&&media.getIdleReason()==MediaStatus.IDLE_REASON_FINISHED;
         CastPlaybackFilter.Sample sample=a.filter.sample(SystemClock.elapsedRealtime(),media.getPlayerState(),a.media.getApproximateStreamPosition()/1000.0,media.getPlaybackRate(),terminal);
         MediaInfo info=a.media.getMediaInfo(); double duration=info==null?a.source.duration:info.getStreamDuration()/1000.0,volume=media.getStreamVolume();
@@ -219,7 +227,7 @@ final class NativeSiteCast {
         LinearLayout panel=panel(); TextView heading=label("Film TV’de"); heading.setTextSize(16); panel.addView(heading); panel.addView(label("Oynatma odanın ortak zamanını izliyor. Telefona dönmek diğer kişinin filmini durdurmaz."));
         TextView back=label("Telefonda devam et"); back.setMinHeight(dp(44)); back.setGravity(android.view.Gravity.CENTER); back.setTextColor(0xFF301620); back.setBackground(new SiteWatchChrome.SoftDrawable(0xFFF6A0BC,dp(12))); back.setOnClickListener(v->{ if(!current(a)||!owned(a)) return; if(a.picker!=null) a.picker.dismiss(); disconnect(); }); back.setClickable(true); back.setFocusable(true); panel.addView(back);
         TextView cancel=label("Vazgeç"); cancel.setGravity(android.view.Gravity.CENTER); cancel.setMinHeight(dp(44)); cancel.setOnClickListener(v->{ if(a.picker!=null) a.picker.dismiss(); }); cancel.setClickable(true); cancel.setFocusable(true); panel.addView(cancel);
-        a.picker=new AlertDialog.Builder(activity).setView(panel).create(); a.picker.setOnDismissListener(d->a.picker=null); a.picker.show(); style(a.picker);
+        a.picker=SiteWatchChrome.panelDialog(activity, panel, dp(18)); a.picker.setOnDismissListener(d->a.picker=null); a.picker.show(); style(a.picker);
     }
     void disconnect() {
         Attempt a=attempt; if(a==null||!active()||!owned(a)||!a.lease.beginReturn(a.listener.current())) return;

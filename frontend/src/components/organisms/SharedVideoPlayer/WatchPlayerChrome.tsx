@@ -17,12 +17,21 @@ export interface WatchPlayerChromeProps {
 }
 
 const bounded = (value: number, max: number) => Number.isFinite(value) ? Math.max(0, Math.min(max, value)) : 0;
+function playerRange(label: string, valueText: string, value: number, max: number, onChange: (next: number) => void, disabled = false) {
+  return <div className="squircle-range-control" style={{ margin: 0, opacity: disabled ? 0.65 : 1, "--primary": PLAYER_ROSE } as React.CSSProperties}>
+    <Squircle radius={3} className="squircle-range-track" background="rgba(255,255,255,.22)" aria-hidden="true" />
+    <Squircle radius={3} className="squircle-range-track" background={PLAYER_ROSE} aria-hidden="true" style={{ width: `${max ? 100 * value / max : 0}%` }} />
+    <input className="squircle-range" type="range" min={0} max={Math.max(1, max)} step={1} value={value} aria-label={label} aria-valuetext={valueText}
+      disabled={disabled} onChange={event => onChange(bounded(Number(event.currentTarget.value), max))} style={styles.range} />
+  </div>;
+}
+
 function clock(value: number) {
   const seconds = Math.floor(bounded(value, 7 * 86400));
   const hours = Math.floor(seconds / 3600);
   return `${hours ? `${hours}:` : ""}${String(Math.floor(seconds / 60) % 60).padStart(hours ? 2 : 1, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
-export function WatchPlayerChrome({ chrome, canControl = true, connected = true, fullscreen = false, onFullscreen, visible = true, overlay = false, onMenuOpenChange, castLabel = "TV’ye ekranı yansıt" }: WatchPlayerChromeProps) {
+export function WatchPlayerChrome({ chrome, canControl = true, connected = true, fullscreen = false, onFullscreen, visible = true, overlay = false, onMenuOpenChange, castLabel = "Filmi TV’ye gönder" }: WatchPlayerChromeProps) {
   const [menu, setMenu] = useState<"speed" | "volume" | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
   const menuRoot = useRef<HTMLDivElement | null>(null);
@@ -80,8 +89,8 @@ export function WatchPlayerChrome({ chrome, canControl = true, connected = true,
     aria-pressed={pressed} disabled={disabled || !visible} onClick={onClick} style={{ ...styles.button, ...(primary ? styles.primary : {}), ...(pressed ? { color: PLAYER_ROSE } : {}), opacity: disabled ? 0.4 : 1 }}>
     <Glyph name={glyph} />
   </Squircle>;
-  const brand = <span style={{ fontFamily: "Manrope, sans-serif", fontSize: 16, fontWeight: 800, letterSpacing: 0, color: PLAYER_TEXT }}>adse<span className="brand-dot">.</span></span>;
-  const localActions = <div style={styles.row}>{button(castLabel, "cast", chrome.onCast)}
+  const brand = <span style={{ fontFamily: "Manrope, sans-serif", fontSize: fullscreen ? 20 : 17, fontWeight: 800, letterSpacing: "-.4px", color: PLAYER_TEXT }}>adse<span className="brand-dot">.</span></span>;
+  const localActions = <div style={styles.row}>{chrome.onCast && button(castLabel, "cast", chrome.onCast, !controlReady)}
     {onFullscreen && button(fullscreen ? "Tam ekrandan çık" : "Bu telefonda tam ekran", fullscreen ? "collapse" : "expand", onFullscreen)}</div>;
   const transport = chrome.localPlaybackRequired ? <Squircle as="button" radius={12} background={PLAYER_ROSE} aria-label="Bu telefonda izlemeyi etkinleştir" disabled={!visible || !connected} onClick={chrome.onEnableLocalPlayback}
       style={{ minHeight: 44, padding: "10px 12px", color: "#301620", fontSize: 12, fontWeight: 800 }}>Bu telefonda izlemeyi etkinleştir</Squircle>
@@ -89,7 +98,7 @@ export function WatchPlayerChrome({ chrome, canControl = true, connected = true,
         {button("10 saniye geri", "back", () => chrome.onSeek(bounded(cursor - 10, total)), !transportReady || !total)}
         {button(chrome.playing ? "Duraklat" : "Birlikte başlat", chrome.playing ? "pause" : "play", chrome.onTogglePlayback, !transportReady, true)}
         {button("10 saniye ileri", "forward", () => chrome.onSeek(bounded(cursor + 10, total)), !transportReady || !total)}
-      </div> : <p style={{ ...styles.caption, ...styles.transport, textAlign: "center" }}>Oynatmayı odanın yöneticisi kontrol ediyor.</p>;
+      </div> : overlay ? null : <p style={{ ...styles.caption, textAlign: "center" }}>Oynatmayı odanın yöneticisi kontrol ediyor.</p>;
   const menuButton = (kind: "speed" | "volume", label: string, content: ReactNode, caption: string, disabled = false) => <Squircle as="button" radius={12}
     background={activeMenu === kind ? "#352637" : "rgba(255,255,255,0.05)"} aria-label={label} aria-haspopup={kind === "speed" ? "menu" : "dialog"}
     aria-expanded={activeMenu === kind} aria-controls={activeMenu === kind ? menuId : undefined} disabled={!visible || disabled}
@@ -106,13 +115,12 @@ export function WatchPlayerChrome({ chrome, canControl = true, connected = true,
     {transport}
     <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
       <div style={styles.clock}><span>{clock(cursor)}</span><span>{clock(total)}</span></div>
-      <input type="range" min={0} max={Math.max(1, total)} step={1} value={cursor} aria-label="Video zamanı" aria-valuetext={`${clock(cursor)} / ${clock(total)}`}
-        disabled={!transportReady || !total} onChange={event => chrome.onSeek(bounded(Number(event.currentTarget.value), total))} style={styles.range} />
+      {playerRange("Video zamanı", `${clock(cursor)} / ${clock(total)}`, cursor, total, chrome.onSeek, !transportReady || !total)}
     </div>
     <div data-player-zone="secondary" style={styles.secondary}>
       {menuButton("volume", "Video sesi", <Glyph name="volume" />, "Ses")}
       {canControl ? menuButton("speed", "Video hızı", <span style={{ fontSize: 16, lineHeight: "22px", fontWeight: 800 }}>{rate}×</span>, "Hız", !transportReady)
-        : <span aria-label="Video hızı" style={styles.secondaryButton}><span style={{ fontSize: 16, lineHeight: "22px", fontWeight: 800 }}>{rate}×</span><span>Hız · yönetici</span></span>}
+        : <span aria-label="Video hızı" title="Hızı yönetici değiştirir" style={styles.secondaryButton}><span style={{ fontSize: 16, lineHeight: "22px", fontWeight: 800 }}>{rate}×</span><span>Hız</span></span>}
       {secondaryButton("Aynı ana gel", "sync", "Eşitle", chrome.onSync, !connected || !chrome.canSync)}
       {secondaryButton("İzlerken ADSE bildirimlerini gizle", "bell", chrome.quiet ? "Gizli" : "Bildirim", () => chrome.onQuietChange(!chrome.quiet), false, chrome.quiet)}
     </div>
@@ -121,13 +129,12 @@ export function WatchPlayerChrome({ chrome, canControl = true, connected = true,
         <div style={{ ...styles.row, justifyContent: "space-between", marginBottom: 6 }}><strong style={{ fontSize: 12 }}>{activeMenu === "speed" ? "Oynatma hızı" : `Video sesi · ${Math.round(volume)}%`}</strong>
           {button("Oynatıcı menüsünü kapat", "close", () => closeMenu())}</div>
         {activeMenu === "speed" ? <div role="menu" aria-label="Oynatma hızı" style={styles.menuChoices}>
-          {rates.map(value => <Squircle key={value} as="button" radius={12} role="menuitemradio" aria-label={`${value}×`} aria-checked={rate === value} tabIndex={rate === value ? 0 : -1}
+          {rates.map((value, index) => <Squircle key={value} as="button" radius={12} role="menuitemradio" aria-label={`${value}×`} aria-checked={rate === value} tabIndex={rate === value ? 0 : -1}
             background={rate === value ? "#f6a0bc" : "#382e40"} onClick={() => { if (transportReady) { chrome.onRateChange(value); closeMenu(); } }}
-            style={{ minHeight: 44, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 5, color: rate === value ? "#301620" : "#fff5f8", fontSize: 13, fontWeight: 800 }}>
+            style={{ gridColumn: index < 3 ? "span 2" : "span 3", minHeight: 44, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", gap: 5, color: rate === value ? "#301620" : "#fff5f8", fontSize: 13, fontWeight: 800 }}>
             <span>{value}×</span>
           </Squircle>)}
-        </div> : <input type="range" min={0} max={100} step={1} value={volume} aria-label="Video ses seviyesi" aria-valuetext={`${Math.round(volume)}%`}
-          onChange={event => chrome.onVolumeChange(bounded(Number(event.currentTarget.value), 100))} style={styles.range} />}
+        </div> : playerRange("Video ses seviyesi", `${Math.round(volume)}%`, volume, 100, chrome.onVolumeChange)}
       </Squircle>
     </div>}
   </div>;

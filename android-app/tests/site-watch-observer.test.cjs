@@ -162,6 +162,12 @@ function element(tag, attrs = {}, value) {
   return node;
 }
 function adopt(parent, child) { parent.children.push(child); child.parentElement = parent; }
+function shadow(host, children = [], mode = 'open') {
+  const root = element('synthetic-root');
+  root.mode = mode; root.host = host; host.shadowRoot = root;
+  for (const child of children) { root.children.push(child); child.parentElement = null; child.parentNode = root; }
+  return root;
+}
 function page(nodes = []) {
   const html = element('html'); const body = element('body'); const player = element('div'); adopt(html, body); adopt(body, player);
   for (const child of nodes) adopt(player, child);
@@ -173,14 +179,17 @@ function page(nodes = []) {
   for (const node of [html, body, player, ...nodes]) node.ownerDocument = doc;
   return { doc, html, body, player };
 }
-function presentationSetup({ shell = false, nodes, origin } = {}) {
+function presentationSetup({ shell = false, nodes, origin, pageOrigin, embedOrigin, parent, userActivation } = {}) {
   const video = element('video', {}, new Video());
   const layout = page(nodes ?? [video]);
   const messages = [], timers = [], windowEvents = new Map(), mutations = [], resize = [];
   let random = 0, commandSerial = 0;
   const bridge = { postMessage: text => messages.push(JSON.parse(text)) };
-  const window = { adseSitePlayer: bridge, addEventListener: (name, fn) => windowEvents.set(name, fn) }; window.top = window;
-  vm.runInNewContext(source, {
+  const window = { adseSitePlayer: bridge, addEventListener: (name, fn) => windowEvents.set(name, fn) }; window.top = parent ?? window; window.parent = window.top;
+  window.navigator = {userActivation};
+  if (pageOrigin) layout.doc.getElementById = () => null;
+  const script = source.replace('__ADSE_PAGE_ORIGIN__',pageOrigin ?? '').replace('__ADSE_EMBED_ORIGIN__',embedOrigin ?? '');
+  vm.runInNewContext(script, {
     window, document: layout.doc, location: { origin: origin ?? (shell ? 'https://www.hdfilmcehennemi.nl' : 'https://www.hdfilmcehennemi.mobi') },
     HTMLVideoElement: Video, URL,
     MutationObserver: class { constructor(fn) { this.fn = fn; mutations.push(this); } observe(target) { this.target = target; } disconnect() { this.target = null; } },
@@ -192,6 +201,7 @@ function presentationSetup({ shell = false, nodes, origin } = {}) {
   const flush = () => { let count = 0; while (timers.length) { assert.ok(++count < 10, 'presentation style mutation must not loop'); timers.shift()(); } };
   return {
     ...layout, video, messages, nodes: nodes ?? [video],
+    receive(event) { windowEvents.get('message')?.(event); flush(); },
     mutate(doc = layout.doc) { for (const observer of mutations) if (observer.target === doc) observer.fn(); flush(); },
     resize() { for (const fn of resize) fn(); flush(); },
     load(frame) { frame.emit('load'); flush(); },
@@ -203,6 +213,150 @@ function presentationSetup({ shell = false, nodes, origin } = {}) {
     },
   };
 }
+
+test('a public top-level HTML5 player works without a site-specific container and Cast sends only selected video', () => {
+  const origin = 'https://cinema.example';
+  const h = presentationSetup({ origin, pageOrigin:origin });
+  assert.deepEqual(h.messages.map(m=>m.type), ['ready']);
+  h.start(); h.video.emit('playing');
+  h.command('present', 'player'); assert.equal(h.messages.at(-1).focused, true);
+  assert.equal(h.video.sourceReads ?? 0, 0);
+  h.video.castUrl = 'https://cdn.example/title.mp4?v=2';
+  h.command('cast-source'); assert.equal(h.messages.at(-1).url,h.video.castUrl);
+  assert.equal(h.messages.at(-1).mime,'video/mp4');
+  h.command('cast-pause'); assert.equal(h.messages.at(-1).paused,true);
+  h.command('present', 'page'); assert.equal(h.video.controls,true);
+});
+
+test('nested open web players restore controls, host styles and every presentation level', () => {
+  const origin='https://cinema.example', outer=element('site-player'), inner=element('media-player');
+  const video=element('video',{},new Video()), controls=element('nav'), footer=element('footer');
+  const inside=shadow(inner,[video,controls]); shadow(outer,[inner,footer]);
+  inner.style.setProperty('transform','translateY(10px)','important');
+  controls.style.setProperty('display','flex');
+  const before=[outer,inner,video,controls,footer].map(item=>item.style.cssText);
+  const h=presentationSetup({origin,pageOrigin:origin,nodes:[outer]});
+  assert.equal(h.messages[0].type,'ready');
+  video.paused=false; video.emit('play'); video.emit('playing');
+  h.command('present','player'); assert.equal(h.messages.at(-1).focused,true);
+  assert.equal(controls.style.getPropertyValue('display'),'none'); assert.equal(footer.style.getPropertyValue('display'),'none');
+  assert.equal(inner.style.getPropertyValue('transform'),'none'); assert.equal(video.controls,false);
+  assert.equal(video.parentNode,inside);
+  video.style.setProperty('height','99px'); h.mutate(inside);
+  assert.equal(video.style.getPropertyValue('height'),'100vh');
+  video.castUrl='https://media.example/clip.mp4'; h.command('cast-source'); assert.equal(h.messages.at(-1).url,video.castUrl);
+  h.command('present','page'); assert.equal(video.controls,true);
+  assert.deepEqual([outer,inner,video,controls,footer].map(item=>item.style.cssText),before);
+  h.pagehide(); assert.equal(inside.listeners.size,0);
+});
+
+test('closed roots, hidden players and over-budget page trees are never partial selections', () => {
+  const origin='https://cinema.example';
+  const locked=element('locked-player'); shadow(locked,[element('video',{},new Video())],'closed');
+  const hidden=element('hidden-player'); hidden.style.setProperty('opacity','0');
+  shadow(hidden,[element('video',{},new Video())]);
+  const h=presentationSetup({origin,pageOrigin:origin,nodes:[locked,hidden]});
+  assert.equal(h.messages.length,0);
+  hidden.style.setProperty('opacity','1'); h.mutate();
+  assert.equal(h.messages.at(-1).type,'ready');
+  for(let i=0;i<48;i++){ const other=element('other-player'); shadow(other); adopt(h.player,other); }
+  h.mutate(); assert.equal(h.messages.at(-1).type,'gone');
+});
+
+test('a verification frame inside another open component blocks Cast and restores hidden branches', () => {
+  const origin='https://cinema.example';
+  const video=element('video',{},new Video()), host=element('site-player'), sidebar=element('external-widget');
+  shadow(host,[video]); const root=shadow(sidebar);
+  const h=presentationSetup({origin,pageOrigin:origin,nodes:[host,sidebar]});
+  video.paused=false; video.emit('play'); video.emit('playing'); h.command('present','player');
+  assert.equal(sidebar.style.getPropertyValue('display'),'none');
+  const challenge=element('iframe',{src:'https://challenges.cloudflare.com/widget'});
+  challenge.parentNode=root; root.children.push(challenge);
+  h.command('cast-source'); assert.equal(h.messages.at(-1).url,null); assert.equal(video.sourceReads??0,0);
+  h.mutate(root); assert.equal(h.messages.at(-1).type,'gone');
+  assert.equal(sidebar.getAttribute('style'),null); assert.equal(challenge.getAttribute('style'),null); assert.equal(video.controls,true);
+});
+
+test('an autoplaying preview cannot take over before the local viewer interacts', () => {
+  const origin='https://cinema.example';
+  const userActivation={hasBeenActive:false};
+  const node=element('video',{},new Video()); node.paused=false; node.muted=true;
+  const h=presentationSetup({origin,pageOrigin:origin,nodes:[node],userActivation});
+  node.emit('playing'); node.emit('progress'); assert.equal(h.messages.length,0);
+  userActivation.hasBeenActive=true;
+  node.emit('play');
+  assert.deepEqual(h.messages.map(item=>item.type),['ready','state']);
+  assert.equal(h.messages[1].playing,true);
+});
+
+test('direct video errors contain no addresses and ordinary external player errors stay local', () => {
+  const origin='https://adse-player.invalid';
+  const h=presentationSetup({origin,pageOrigin:origin});
+  h.video.emit('error'); assert.equal(h.messages.at(-1).type,'media-error');
+  assert.deepEqual(Object.keys(h.messages.at(-1)).sort(), ['document','generation','type']);
+  const external=presentationSetup({origin:'https://cinema.example',pageOrigin:'https://cinema.example'});
+  external.video.emit('error'); assert.equal(external.messages.at(-1).type,'ready');
+});
+
+test('only visible, unique HTTPS embed origins are offered, without paths or YouTube', () => {
+  const origin = 'https://cinema.example';
+  const nodes = [
+    'https://player.vimeo.com/video/123?private=ignored', 'https://www.youtube-nocookie.com/embed/id',
+    'https://youtube.com/embed/id', 'https://challenges.cloudflare.com/widget', 'https://user@private.example/video',
+    'http://invalid.example/video', 'https://repeated.example/one', 'https://repeated.example/two', 'https://tiny.example/embed',
+  ].map(src=>element('iframe',{src}));
+  nodes.at(-1).width=100;
+  const h=presentationSetup({origin,pageOrigin:origin,nodes});
+  assert.equal(h.messages.length,1);
+  assert.deepEqual(h.messages[0].origins,['https://player.vimeo.com']);
+  nodes[0].style.setProperty('display','none'); h.mutate();
+  assert.deepEqual(h.messages.at(-1).origins,[]);
+  h.mutate(); assert.equal(h.messages.length,2);
+});
+
+test('a selected visible iframe connects only to the exact chosen origin and retires on removal', () => {
+  const pageOrigin='https://cinema.example',embedOrigin='https://player.vimeo.com';
+  const frame=element('iframe',{src:embedOrigin+'/video/123'}),handshake=[];
+  frame.contentWindow={postMessage:(message,target)=>handshake.push([message,target])};
+  const h=presentationSetup({origin:pageOrigin,pageOrigin,embedOrigin,shell:true,nodes:[frame]});
+  assert.equal(h.messages[0].type,'shell-ready');
+  assert.deepEqual(handshake,[['adse-player:start',embedOrigin]]);
+  h.command('present','player'); assert.equal(h.messages.at(-1).focused,true);
+  h.receive({data:'adse-player:ready',origin:embedOrigin,source:{}});
+  assert.equal(handshake.length,1);
+  frame.isConnected=false; h.mutate();
+  assert.equal(h.messages.at(-1).type,'shell-gone');
+  assert.deepEqual(handshake.at(-1),['adse-player:stop',embedOrigin]);
+});
+
+test('a selected embedded video must receive its direct parent activation before publishing or accepting control', () => {
+  const pageOrigin='https://cinema.example',embedOrigin='https://player.vimeo.com';
+  const parent={postMessage() {}};
+  const h=presentationSetup({origin:embedOrigin,pageOrigin,embedOrigin,parent});
+  h.receive({data:'adse-player:start',origin:'https://other.example',source:parent});
+  h.receive({data:'adse-player:start',origin:pageOrigin,source:{}});
+  assert.equal(h.messages.length,0);
+  h.receive({data:'adse-player:start',origin:pageOrigin,source:parent});
+  assert.equal(h.messages[0].type,'ready');
+  h.start(); h.command('present','player'); assert.equal(h.messages.at(-1).focused,true);
+  h.receive({data:'adse-player:stop',origin:pageOrigin,source:parent});
+  assert.equal(h.messages.at(-1).type,'gone'); assert.equal(h.video.controls,true);
+  h.command('seek',120); assert.equal(h.video.currentTime,0);
+  const unknown=presentationSetup({origin:'https://www.youtube.com',pageOrigin,embedOrigin,parent});
+  assert.equal(unknown.messages.length,0);
+});
+
+test('the only playing video on a multi-video page wins, while competing players stay ambiguous', () => {
+  const origin='https://cinema.example';
+  const nodes=[element('video',{},new Video()),element('video',{},new Video())];
+  const h=presentationSetup({origin,pageOrigin:origin,nodes});
+  assert.equal(h.messages[0].type,'ambiguous');
+  nodes[1].paused=false; h.mutate(); assert.equal(h.messages.at(-2).type,'ready');
+  assert.equal(h.messages.at(-1).type,'state'); assert.equal(h.messages.at(-1).playing,true);
+  h.command('present','player'); assert.equal(h.messages.at(-1).focused,true);
+  nodes[1].paused=true; h.mutate(); assert.equal(h.messages.at(-1).focused,true);
+  nodes[0].paused=nodes[1].paused=false; h.mutate(); assert.equal(h.messages.at(-1).type,'ambiguous');
+});
 
 test('video presentation waits for real playing and restores touched styles and controls exactly', () => {
   const h = presentationSetup(); const video = h.video;

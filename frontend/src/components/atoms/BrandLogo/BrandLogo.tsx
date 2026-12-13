@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Squircle } from "@/components/atoms/Squircle";
+import { cornerSmoothing, radii } from "@/constants/theme";
 import { getSquircleGeometry } from "@/utils/squircleGeometry";
 import "@/styles/entrance-motion.css";
 import "@/styles/brand-reactions.css";
 import type { BrandLogoProps } from "./BrandLogo.types";
 
-const BRAND_TILE_PATH = getSquircleGeometry(512, 512, 150, 0.6)!.path;
+const BRAND_TILE_PATH = getSquircleGeometry(512, 512, 150, cornerSmoothing)!.path;
 
 export function BrandLogo({
   size = 40,
@@ -94,7 +95,7 @@ export function BrandLogo({
     <Squircle
       as="button"
       type="button"
-      radius={15}
+      radius={radii.md}
       className="brand-reaction-button"
       aria-label="ADSE simgesini canlandır"
       title="ADSE simgesini canlandır"

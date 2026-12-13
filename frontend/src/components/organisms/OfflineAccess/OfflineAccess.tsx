@@ -8,7 +8,11 @@ export function OfflineAccess({ knownWorld, loading, onRetry }: {
   onRetry: () => Promise<void>;
 }) {
   return (
-    <main className="app-scroll-area no-scrollbar" style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 18, padding: 28, textAlign: "center" }}>
+    <main className="app-scroll-area no-scrollbar" style={{
+      display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "safe center",
+      gap: 18, textAlign: "center",
+      padding: "calc(28px + var(--safe-top)) calc(28px + var(--safe-right)) calc(28px + var(--safe-bottom)) calc(28px + var(--safe-left))",
+    }}>
       <BrandLogo size={112} mode="pulse" />
       <h1 style={{ margin: 0, fontSize: 27, lineHeight: 1.3, letterSpacing: "-.8px" }}>İnternet bağlantısı yok</h1>
       <p role="status" style={{ margin: 0, fontSize: 14, lineHeight: 1.8, color: colors.textSecondary }}>

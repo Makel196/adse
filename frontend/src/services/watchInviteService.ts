@@ -69,7 +69,12 @@ export function createWatchInviteClient(dependencies: InviteClientDependencies) 
     async inviteWatch(scope: WatchInviteScope, request: WatchInviteRequest): Promise<WatchInviteReceipt> {
       if (!UUID.test(request.requestId) || request.sessionId && !UUID.test(request.sessionId)) throw invalid();
       const selected = source(request.source);
-      return receipt(await rpc(scope, "adse_invite_watch", { p_request: request.requestId, p_session: request.sessionId ?? null, p_source: selected ?? null }));
+      // The shared room already sends the current source on join. Keep arbitrary
+      // site links and expiring media URLs out of the persisted invitation.
+      const includeVideo = selected?.kind === "youtube" && !!request.sessionId;
+      return receipt(await rpc(scope, "adse_invite_watch", {
+        p_request: request.requestId, p_session: includeVideo ? request.sessionId : null, p_source: includeVideo ? selected : null,
+      }));
     },
     async getWatchInvite(scope: WatchInviteScope, id: string): Promise<WatchInvitation> {
       if (!UUID.test(id)) throw invalid();

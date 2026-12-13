@@ -4,9 +4,10 @@ import { Icon } from "@/components/atoms/Icon";
 import { Surface } from "@/components/atoms/Surface";
 import { Squircle } from "@/components/atoms/Squircle";
 import { colors, radii } from "@/constants/theme";
-import { createNativeSiteWatchController, observeNativeSiteSlot, supportsInlineNativeSiteWatch, supportsNativeSiteWatch, supportsNativeSiteCast, type NativeSiteCastStatus, type NativeSitePresentation, type NativeSiteWatchController, type NativeSiteWatchStatus } from "@/services/nativeSiteWatchService";
+import { supportsPublicVideoPages, createNativeSiteWatchController, observeNativeSiteSlot, supportsInlineNativeSiteWatch, supportsNativeSiteWatch, supportsNativeSiteCast, type NativeSiteCastStatus, type NativeSitePresentation, type NativeSiteWatchController, type NativeSiteWatchStatus } from "@/services/nativeSiteWatchService";
 import type { SharedPlayerHandle, SharedVideoPlayerProps } from "./SharedVideoPlayer.types";
 import { WatchPlayerChrome } from "./WatchPlayerChrome";
+import { isLegacyFilmUrl } from "@/utils/watchTogether";
 
 export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayerProps>(function NativeSitePlayer(props, ref) {
   const callbacks = useRef(props); callbacks.current = props;
@@ -25,7 +26,8 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
   const [bridgeReady, setBridgeReady] = useState(false);
   const [cast, setCast] = useState<{ status: NativeSiteCastStatus; message: string } | null>(null);
   const supported = typeof navigator !== "undefined" && supportsNativeSiteWatch(navigator.userAgent);
-  const inline = typeof navigator !== "undefined" && supportsInlineNativeSiteWatch(navigator.userAgent);
+  const compatible = isLegacyFilmUrl(props.source.url) || typeof navigator !== "undefined" && supportsPublicVideoPages(navigator.userAgent);
+  const inline = compatible && typeof navigator !== "undefined" && supportsInlineNativeSiteWatch(navigator.userAgent);
   const castSupported = typeof navigator !== "undefined" && supportsNativeSiteCast(navigator.userAgent);
   useEffect(() => {
     const update = () => { setBridgeReady(/^[a-f0-9]{32}$/.test(document.documentElement.dataset.introToken ?? "")); slotObserver.current?.refresh(); };
@@ -131,7 +133,7 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
       setCast({ status: "error", message: "TV’ye göndermek için önce bu telefonda filmi açıp Oynat’a dokun. Ardından TV düğmesini yeniden dene." });
     }
   }
-  const chrome = props.chrome && castSupported ? { ...props.chrome, onCast: castCurrentVideo } : props.chrome;
+  const chrome = props.chrome && { ...props.chrome, onCast: castSupported ? castCurrentVideo : undefined };
   const castReadout = cast && <p data-native-site-cast-status={cast.status} role={cast.status === "error" ? "alert" : "status"}
     style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: cast.status === "error" ? colors.danger : colors.textSecondary }}>{cast.message || (cast.status === "opening" ? "TV seçimi açılıyor…" : cast.status === "connected" ? "Film TV’de oynatılıyor." : cast.status === "disconnected" ? "TV bağlantısı sona erdi." : "TV bağlantısı kurulamadı.")}</p>;
   const docked = presentation === "player" || presentation === "fullscreen";
@@ -146,11 +148,10 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
     {docked && presentation !== "fullscreen" && chrome && <WatchPlayerChrome chrome={chrome} canControl={props.canControl} connected={props.connected} onFullscreen={toggleFullscreen} castLabel={castSupported ? "Filmi TV’ye gönder" : undefined} />}
     </Squircle>
     {!docked && <Surface background={colors.mintSoft} padding={14}>
-      <strong style={{ fontSize: 14 }}>Filmi ADSE’de izleyelim</strong>
-      <p style={{ margin: "8px 0 12px", fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>İlk açılışta sitenin Oynat düğmesine bir kez dokun. Desteklenen oynatıcı hazır olunca film bu alana gelir; sohbetiniz ve kontrolleriniz ADSE’de kalır.</p>
+      <strong style={{ display: "block", fontSize: 14, overflowWrap: "anywhere" }}>{props.source.url.split("/")[2]}</strong>
+      <p style={{ margin: "8px 0 12px", fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>{props.source.kind === "video" ? "Videoyu açıp Oynat’a dokun. TV simgesinden yalnızca videoyu gönderebilirsin." : "Sayfada videoyu başlat. Başka bir oynatıcı açılıyorsa üstten “Oynatıcı seç”e dokun. ADSE tanıdığı videoyu buraya getirir."}</p>
       <Button fullWidth icon="play-video" disabled={!bridgeReady || props.connected === false || opening} onClick={open}>{opening ? "Oynatıcı hazırlanıyor…" : "Filmi bu telefonda aç"}</Button>
-      {props.chrome && !castSupported && <Button fullWidth variant="secondary" icon="share" style={{ marginTop: 8 }} onClick={props.chrome.onCast}>Önce TV’ye yansıt</Button>}
-      <p style={{ margin: "10px 0 0", fontSize: 11, lineHeight: 1.6, color: colors.textSecondary }}>Her film ve alternatif oynatıcı desteklenmeyebilir.</p>
+      <p style={{ margin: "10px 0 0", fontSize: 11, lineHeight: 1.6, color: colors.textSecondary }}>{castSupported ? "TV için telefonun ve televizyonun aynı Wi-Fi ağına bağlı olsun." : "Filmi TV’ye göndermek için ADSE’yi güncelle."}</p>
     </Surface>}
     {docked && !props.chrome && <Button fullWidth variant="secondary" disabled={status !== "ready" || props.connected === false} onClick={toggleFullscreen}>{presentation === "fullscreen" ? "Tam ekrandan çık" : "Bu telefonda tam ekran"}</Button>}
     {message && !(docked && status === "ready") && <p role={status === "error" ? "alert" : "status"} style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: status === "error" ? colors.danger : colors.textSecondary }}>{message}</p>}
@@ -159,10 +160,10 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
   return <><Surface background={colors.mintSoft} padding={16}>
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}><Icon name="film" size={30} /><strong style={{ fontSize: 14 }}>Film penceresi · Deneysel</strong></div>
     <p style={{ margin: "10px 0", fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>İkiniz de film penceresini açıp sitenin Oynat düğmesine bir kez dokunun. Videoyu odaya getiren kişi oynatma, duraklatma, zaman ve hızı yönetir; diğer telefon onu takip eder. Sesli görüşmeyi ADSE’den başlatıp film penceresini açabilirsin. Tam ekran ve ses seviyesi bu telefona özeldir.</p>
-    {!supported ? <p role="status" style={{ margin: 0, fontSize: 12, lineHeight: 1.7 }}>Bu özellik ADSE’nin güncel Android uygulamasında kullanılabilir. Tarayıcıda ve eski kurulumlarda film sitesi eşitlenmez.</p> : <>
+    {!supported || !compatible ? <p role="status" style={{ margin: 0, fontSize: 12, lineHeight: 1.7 }}>Bu özellik ADSE’nin güncel Android uygulamasında kullanılabilir. Tarayıcıda ve eski kurulumlarda film sitesi eşitlenmez.</p> : <>
       <Button fullWidth icon="play-video" disabled={!bridgeReady || props.connected === false || opening} onClick={open}>{opening ? "Oynatıcı hazırlanıyor…" : "Bu telefonda film penceresini aç"}</Button>
       {message && <p role={status === "error" ? "alert" : "status"} style={{ margin: "10px 0 0", fontSize: 12, lineHeight: 1.7, color: status === "error" ? colors.danger : colors.textSecondary }}>{message}</p>}
     </>}
     <p style={{ margin: "10px 0 0", fontSize: 11, lineHeight: 1.7, color: colors.textSecondary }}>Her film ve alternatif oynatıcı desteklenmeyebilir. Oynatıcı hazır olmadan ortak kontrol başlamaz. {props.canControl === false ? "Film penceresini kapatman diğer kişinin filmini durdurmaz." : "Film penceresini kapatırsan ortak film duraklar."}</p>
-  </Surface>{props.chrome && status === "ready" && <WatchPlayerChrome chrome={props.chrome} canControl={props.canControl} connected={props.connected} />}</>;
+  </Surface>{props.chrome && status === "ready" && chrome && <WatchPlayerChrome chrome={chrome} canControl={props.canControl} connected={props.connected} />}</>;
 });

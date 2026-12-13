@@ -6,6 +6,8 @@ import { loadYouTubeApi, youtubeEmbedUrl, youtubePlayerErrorMessage, type YouTub
 import type { SharedPlayerHandle, SharedVideoPlayerProps } from "./SharedVideoPlayer.types";
 import { observePlayerCommand, playerCommand, type PlayerCommand } from "@/utils/playerCommandGate";
 import { NativeSitePlayer } from "./NativeSitePlayer";
+import { supportsPublicVideoPages } from "@/services/nativeSiteWatchService";
+import { parseSiteWatchUrl } from "@/utils/watchTogether";
 import { WatchPlayerChrome } from "./WatchPlayerChrome";
 import { createWatchChromeVisibility } from "./WatchPlayerChrome.visibility";
 
@@ -29,6 +31,7 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
   const [error, setError] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState<string | null>(null);
+  const [tvMessage, setTvMessage] = useState("");
   const [chromeVisible, setChromeVisible] = useState(true);
   const chromeVisibility = useRef<ReturnType<typeof createWatchChromeVisibility> | null>(null);
   const blankGesture = useRef<{ id: number; x: number; y: number; at: number; moved: boolean } | null>(null);
@@ -39,6 +42,33 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
   const activeSource = useRef({ key: sourceKey, alive: true });
   if (activeSource.current.key !== sourceKey) activeSource.current = { key: sourceKey, alive: true };
   const active = () => activeSource.current.alive && activeSource.current.key === sourceKey;
+
+  useEffect(() => {
+    setTvMessage("");
+    const remote = video.current?.remote;
+    if (!remote || typeof remote.prompt !== "function") return;
+    const status = () => {
+      if (!active()) return;
+      setTvMessage(remote.state === "connected" ? "Video TV’de oynatılıyor." : remote.state === "connecting" ? "TV’ye bağlanılıyor…" : "");
+      if (remote.state === "connected") callbacks.current.chrome?.onSync();
+    };
+    for (const event of ["connecting", "connect", "disconnect"]) remote.addEventListener(event, status);
+    return () => {
+      for (const event of ["connecting", "connect", "disconnect"]) remote.removeEventListener(event, status);
+    };
+  }, [sourceKey]);
+
+  async function sendVideoToTv() {
+    const media = video.current;
+    if (!media || !ready.current || !active() || props.connected === false) return;
+    setTvMessage("");
+    try {
+      await media.remote.prompt();
+    } catch (reason) {
+      if (media !== video.current || !active() || reason instanceof DOMException && reason.name === "NotAllowedError") return;
+      setTvMessage("Bu video için TV bulunamadı. Aynı Wi-Fi ağına bağlanıp yeniden dene.");
+    }
+  }
 
   const position = () => {
     try { return finite(youtube.current?.getCurrentTime() ?? video.current?.currentTime ?? 0); }
@@ -306,9 +336,10 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
     };
   }, [sourceKey]);
   useEffect(() => {
-    const interactiveFullscreen = Boolean(source.kind === "video" && props.chrome && fullscreen && props.chrome.ready &&
+    const interactive = Boolean(source.kind === "video" && props.chrome?.ready &&
       !props.chrome.localPlaybackRequired && !loading && !error);
-    chromeVisibility.current?.update(interactiveFullscreen && Boolean(props.chrome?.playing), interactiveFullscreen);
+    const autoHide = interactive && Boolean(props.chrome?.playing);
+    chromeVisibility.current?.update(autoHide, interactive && (fullscreen || autoHide));
   }, [sourceKey, source.kind, fullscreen, props.chrome?.playing, props.chrome?.ready, props.chrome?.localPlaybackRequired, loading, error]);
 
   function toggleFullscreen() {
@@ -328,7 +359,8 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
     try { embed = youtubeEmbedUrl(source.videoId ?? "", window.location.origin, canControl); }
     catch { /* The shared source parser normally rejects this before rendering. */ }
   }
-  const chrome = props.chrome;
+  const canCastMedia = source.kind === "video" && typeof video.current?.remote?.prompt === "function";
+  const chrome = props.chrome && { ...props.chrome, onCast: canCastMedia ? sendVideoToTv : undefined };
   const modern = Boolean(chrome) && source.kind === "video";
   const directChrome = modern;
   const fillPlayer = fullscreen && (modern || source.kind === "youtube");
@@ -348,7 +380,7 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
       consumeBlankClick.current = false;
       const visibility = chromeVisibility.current;
       if (event.isPrimary === false || event.button !== 0) { if (blankGesture.current) blankGesture.current.moved = true; return; }
-      if (modern && fullscreen && blankTarget(event.target) && visibility?.canToggle()) {
+      if (modern && blankTarget(event.target) && visibility?.canToggle()) {
         blankGesture.current = { id: event.pointerId, x: event.clientX, y: event.clientY, at: now(), moved: false };
         visibility.hold("blank", false);
         if (!visibility.isVisible()) { event.preventDefault(); event.stopPropagation(); }
@@ -373,7 +405,7 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
     onFocusCapture={event => { if ((event.target as Element).matches(":focus-visible")) chromeVisibility.current?.hold("focus"); }}
     onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) chromeVisibility.current?.release("focus"); }}
     onKeyDown={() => chromeVisibility.current?.reveal()}
-    style={{ width: "100%", minWidth: 0, display: "flex", flexDirection: "column", justifyContent: fullscreen ? "center" : undefined, gap: modern ? 0 : 8, flexShrink: 0, height: fullscreen ? "100%" : undefined, background: fullscreen || modern ? "#101014" : undefined, overflowY: fullscreen ? "auto" : undefined }}>
+    style={{ width: "100%", minWidth: 0, display: "flex", flexDirection: "column", justifyContent: fullscreen ? "center" : undefined, gap: 8, flexShrink: 0, height: fullscreen ? "100%" : undefined, background: fullscreen ? "#101014" : undefined, overflowY: fullscreen ? "auto" : undefined }}>
     <Squircle radius={fullscreen ? 0 : radii.media} background="#101014" clip style={{ width: "100%", minWidth: 200, minHeight: fillPlayer ? source.kind === "youtube" ? 200 : 0 : directChrome ? 280 : 200, maxHeight: fullscreen && !fillPlayer ? "calc(100dvh - 110px)" : undefined, aspectRatio: fillPlayer ? undefined : "16 / 9", position: "relative", flexShrink: fillPlayer ? 1 : 0, flexGrow: fillPlayer ? 1 : undefined, overflow: "hidden" }}>
       {source.kind === "youtube" ? embed ? <iframe
         key={sourceKey}
@@ -389,8 +421,6 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
         ref={video}
         src={source.url}
         controls={canControl && !modern}
-        controlsList="noremoteplayback"
-        disableRemotePlayback
         disablePictureInPicture
         playsInline
         preload="metadata"
@@ -416,17 +446,20 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
       />}
       {directChrome && chrome && <WatchPlayerChrome key={sourceKey} chrome={chrome} canControl={canControl} connected={props.connected} fullscreen={fullscreen} onFullscreen={toggleFullscreen} visible={chromeVisible} onMenuOpenChange={open => open ? chromeVisibility.current?.hold("menu") : chromeVisibility.current?.release("menu")} overlay />}
     </Squircle>
+    {tvMessage && <p role="status" style={{ margin: 0, color: fullscreen ? "#fff" : colors.textSecondary, fontSize: 12 }}>{tvMessage}</p>}
     {source.kind === "youtube" && chrome?.localPlaybackRequired && <Button fullWidth disabled={props.connected === false} onClick={chrome.onEnableLocalPlayback}>Bu telefonda izlemeyi etkinleştir</Button>}
     {!modern && !canControl && <>
       <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: fullscreen ? "#fff" : colors.textSecondary }}>Oynatmayı odanın yöneticisi kontrol ediyor. Ses seviyesi ve tam ekran sana özel.</p>
       <Button fullWidth variant="secondary" onClick={toggleFullscreen}>{fullscreen ? "Tam ekrandan çık" : "Bu telefonda tam ekran"}</Button>
     </>}
     {fullscreenError && <p role="status" style={{ margin: 0, fontSize: 12, color: colors.textSecondary }}>{fullscreenError}</p>}
-    {loading && !error && <p role="status" style={{ margin: 0, fontSize: 12, color: colors.textSecondary }}>Video hazırlanıyor…</p>}
-    {error && <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: colors.danger }}>{error}</p>}
+    {loading && !error && <p role="status" style={{ margin: 0, fontSize: 12, color: fullscreen ? "#fff" : colors.textSecondary }}>Video hazırlanıyor…</p>}
+    {error && <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: fullscreen ? "#ffb4c6" : colors.danger }}>{error}</p>}
   </div>;
 });
 
 export const SharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayerProps>(function SharedVideoPlayer(props, ref) {
-  return props.source.kind === "site" ? <NativeSitePlayer {...props} ref={ref} /> : <StandardSharedVideoPlayer {...props} ref={ref} />;
+  const nativeMedia = props.source.kind === "video" && typeof navigator !== "undefined" &&
+    supportsPublicVideoPages(navigator.userAgent) && parseSiteWatchUrl(props.source.url) !== null;
+  return props.source.kind === "site" || nativeMedia ? <NativeSitePlayer {...props} ref={ref} /> : <StandardSharedVideoPlayer {...props} ref={ref} />;
 });

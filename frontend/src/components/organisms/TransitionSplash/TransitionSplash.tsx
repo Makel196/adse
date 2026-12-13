@@ -1,3 +1,4 @@
+import { SceneTile } from "@/components/atoms/SceneTile";
 import { useEffect, useState } from "react";
 import { BrandLogo } from "@/components/atoms/BrandLogo";
 import "@/styles/transition-scenes.css";
@@ -22,20 +23,20 @@ function UpdatingScene() {
   return <>
     <circle cx="160" cy="160" r="128" fill="var(--lavender-soft)" />
     <g transform="translate(43 49)"><g className="transition-build-piece transition-build-piece--one">
-      <rect width="48" height="48" rx="17" fill="var(--card-rose)" />
+      <SceneTile width={48} height={48} fill="var(--card-rose)" />
       <g transform="translate(24 12) scale(.65)"><path d={HEART} fill="var(--rose)" /></g>
     </g></g>
     <g transform="translate(231 55)"><g className="transition-build-piece transition-build-piece--two">
-      <rect width="46" height="46" rx="16" fill="var(--card-gold)" />
+      <SceneTile width={46} height={46} fill="var(--card-gold)" />
       <path d="M23 9C25 18 28 21 37 23C28 25 25 28 23 37C21 28 18 25 9 23C18 21 21 18 23 9Z" fill="var(--gold)" />
     </g></g>
     <g transform="translate(40 228)"><g className="transition-build-piece transition-build-piece--three">
-      <rect width="48" height="45" rx="16" fill="var(--card-mint)" />
+      <SceneTile width={48} height={45} fill="var(--card-mint)" />
       <rect x="10" y="12" width="28" height="5" rx="2.5" fill="var(--green)" />
       <rect x="10" y="23" width="20" height="5" rx="2.5" fill="var(--green)" />
     </g></g>
     <g transform="translate(236 226)"><g className="transition-build-piece transition-build-piece--four">
-      <rect width="46" height="46" rx="16" fill="var(--card-peach)" />
+      <SceneTile width={46} height={46} fill="var(--card-peach)" />
       <circle cx="23" cy="23" r="11" fill="var(--coral)" />
       <circle cx="23" cy="23" r="4" fill="var(--card-peach)" />
     </g></g>

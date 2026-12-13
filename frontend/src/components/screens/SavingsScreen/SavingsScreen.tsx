@@ -25,6 +25,7 @@ import {
   formatMonthLabel,
   formatShortDate,
   getCurrentMonthKey,
+  parseSavingAmount,
   shiftMonthKey,
 } from "@/utils/format";
 
@@ -126,9 +127,9 @@ export function SavingsScreen() {
   );
 
   function handleSaveEntry() {
-    const val = Number(amountInput.replace(",", "."));
-    if (!Number.isFinite(val) || val < 0.01) {
-      notify("Geçerli bir tutar girin.", "danger");
+    const val = parseSavingAmount(amountInput);
+    if (val === null) {
+      notify("Geçerli bir tutar girin. Örnek: 125,50", "danger");
       return;
     }
     addSavingEntry({
@@ -144,8 +145,8 @@ export function SavingsScreen() {
   }
 
   function handleSaveTarget() {
-    const val = Number(targetInput.replace(",", "."));
-    if (!Number.isFinite(val) || val < 0.01) {
+    const val = parseSavingAmount(targetInput);
+    if (val === null) {
       notify("Geçerli bir hedef tutar girin.", "danger");
       return;
     }
@@ -154,8 +155,8 @@ export function SavingsScreen() {
   }
 
   function handleCreateGoal() {
-    const val = Number(goalTarget.replace(",", "."));
-    if (!goalTitle.trim() || !Number.isFinite(val) || val < 0.01) {
+    const val = parseSavingAmount(goalTarget);
+    if (!goalTitle.trim() || val === null) {
       notify("Hedef adı ve tutarını doldurun.", "danger");
       return;
     }
@@ -189,6 +190,7 @@ export function SavingsScreen() {
             display: "flex",
             alignItems: "center",
             justifyContent: "space-between",
+            gap: 6,
           }}
         >
           <Squircle
@@ -200,6 +202,7 @@ export function SavingsScreen() {
             style={{
               width: 44,
               height: 44,
+              flexShrink: 0,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -213,6 +216,8 @@ export function SavingsScreen() {
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
+              textAlign: "center",
+              minWidth: 0,
             }}
           >
             <span style={{ fontSize: 16, fontWeight: 800, color: colors.ink }}>
@@ -238,6 +243,7 @@ export function SavingsScreen() {
             style={{
               width: 44,
               height: 44,
+              flexShrink: 0,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -276,7 +282,7 @@ export function SavingsScreen() {
               radius={16}
               background={colors.surface}
               onClick={() => {
-                setTargetInput(monthlyTarget > 0 ? String(monthlyTarget) : "");
+                setTargetInput(monthlyTarget > 0 ? String(monthlyTarget).replace(".", ",") : "");
                 setTargetSheetOpen(true);
               }}
               style={{
@@ -380,8 +386,8 @@ export function SavingsScreen() {
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "repeat(4, 1fr)",
-              gap: 8,
+              gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+              gap: 6,
             }}
           >
             {QUICK_SAVING_AMOUNTS.map((amt) => (
@@ -398,7 +404,7 @@ export function SavingsScreen() {
                 radius={radii.md}
                 background={colors.mintSoft}
                 style={{
-                  padding: "11px 6px",
+                  padding: "11px 2px",
                   minHeight: 48,
                   fontSize: 13,
                   fontWeight: 800,
@@ -544,7 +550,10 @@ export function SavingsScreen() {
           title="Bu ay henüz birikim girilmemiş"
           description="Her küçük katkı bizi hayallerimize biraz daha yaklaştırır."
           actionLabel="Birikim Ekle"
-          onAction={() => setEntrySheetOpen(true)}
+          onAction={() => {
+            setGoalIdInput("");
+            setEntrySheetOpen(true);
+          }}
         />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -556,10 +565,11 @@ export function SavingsScreen() {
                   alignItems: "center",
                   justifyContent: "space-between",
                   gap: 10,
+                  flexWrap: "wrap",
                 }}
               >
                 <div
-                  style={{ display: "flex", flexDirection: "column", gap: 4, flex: 1, minWidth: 0, overflowWrap: "anywhere" }}
+                  style={{ display: "flex", flexDirection: "column", gap: 4, flex: "1 1 130px", minWidth: 0, overflowWrap: "anywhere" }}
                 >
                   <div
                     style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}
@@ -582,7 +592,7 @@ export function SavingsScreen() {
                   </span>
                 </div>
 
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, maxWidth: "100%", marginLeft: "auto" }}>
                   <span
                     style={{
                       fontSize: 15,
@@ -617,15 +627,15 @@ export function SavingsScreen() {
         onClose={() => setEntrySheetOpen(false)}
       >
         <Input
-          variant="number"
+          variant="currency"
           label="Tutar (TL)"
-          placeholder="Örn: 750"
+          placeholder="Örn: 750,50"
           value={amountInput}
           onChange={setAmountInput}
         />
         <Input
           label="Açıklama"
-          placeholder="Örn: Dışarıda yemek yerine evde yaptık"
+          placeholder="Örn: Evde film gecesi"
           value={noteInput}
           onChange={setNoteInput}
         />
@@ -668,7 +678,7 @@ export function SavingsScreen() {
         onClose={() => setTargetSheetOpen(false)}
       >
         <Input
-          variant="number"
+          variant="currency"
           label="Aylık Hedef Tutar (TL)"
           placeholder="Hedef tutarınızı yazın"
           value={targetInput}
@@ -697,7 +707,7 @@ export function SavingsScreen() {
           onChange={setGoalTitle}
         />
         <Input
-          variant="number"
+          variant="currency"
           label="Hedef Tutar (TL)"
           placeholder="30000"
           value={goalTarget}

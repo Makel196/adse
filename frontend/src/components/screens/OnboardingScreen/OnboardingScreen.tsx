@@ -7,7 +7,7 @@ import { Icon } from "@/components/atoms/Icon";
 import { Input } from "@/components/atoms/Input";
 import { Surface } from "@/components/atoms/Surface";
 import { Squircle } from "@/components/atoms/Squircle";
-import { colors } from "@/constants/theme";
+import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 
 export function OnboardingScreen() {
@@ -64,7 +64,7 @@ export function OnboardingScreen() {
           >
             <Squircle
               as="span"
-              radius={22}
+              radius={radii.control}
               background={id === "adil" ? colors.lavenderSoft : colors.roseSoft}
               className={`profile-avatar ${id}`}
             >

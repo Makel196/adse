@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Küçük ve tam ekran oynatıcı ikonları aynı çizimlerle eşlendi; Ses, Hız, Eşitle ve Gizli düğmeleri hizalandı. YouTube videoları yalnız resmi YouTube oynatıcısında açılır. Android 2.12.2 güncellemesini kurun.",
+          "TV’ye yalnızca video gönderilir. Desteklenen siteler ADSE’de, YouTube videoları kendi oynatıcısında açılır. Keşfet’te 24 fikirden dilediğinizi seçin, kendi planınızı ekleyin ve yaptıklarınızı işaretleyin. Android 2.13.0 güncellemesini kurun.",
       },
       null,
       2,

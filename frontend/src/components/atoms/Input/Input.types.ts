@@ -1,6 +1,6 @@
 import type React from "react";
 
-export type InputVariant = "text" | "password" | "email" | "number" | "search" | "date";
+export type InputVariant = "text" | "password" | "email" | "number" | "search" | "date" | "currency";
 
 export interface InputProps {
   variant?: InputVariant;

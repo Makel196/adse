@@ -1,6 +1,6 @@
 import { Icon } from "@/components/atoms/Icon";
 import { Squircle } from "@/components/atoms/Squircle";
-import { colors } from "@/constants/theme";
+import { colors, radii } from "@/constants/theme";
 import type { BottomTabBarProps } from "./BottomTabBar.types";
 import { useLayoutEffect, useRef } from "react";
 
@@ -26,7 +26,7 @@ export function BottomTabBar({ tabs, activeTab, onSelect }: BottomTabBarProps) {
 
   return (
     <nav ref={navigationRef} className="bottom-navigation" aria-label="Ana menü">
-      <Squircle radius={28} background={colors.surface} className="bottom-navigation-track" role="tablist" style={{ boxShadow: "var(--shadow-card)" }}>
+      <Squircle radius={radii.card} background={colors.surface} className="bottom-navigation-track" role="tablist" style={{ boxShadow: "var(--shadow-card)" }}>
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -39,7 +39,7 @@ export function BottomTabBar({ tabs, activeTab, onSelect }: BottomTabBarProps) {
           >
             <Squircle
               as="span"
-              radius={14}
+              radius={radii.navigation}
               background={tab.id === activeTab ? {
                 home: colors.primarySoft,
                 movies: colors.lavenderSoft,

@@ -6,7 +6,7 @@ import { UpdateDialog } from "@/components/organisms/UpdateDialog";
 import { NotificationsSheet } from "@/components/organisms/NotificationsSheet";
 import { OfflineAccess } from "@/components/organisms/OfflineAccess";
 import { Squircle } from "@/components/atoms/Squircle";
-import { colors } from "@/constants/theme";
+import { colors, radii } from "@/constants/theme";
 import { getCoupleName } from "@/utils/partners";
 import { ExploreScreen } from "@/components/screens/ExploreScreen";
 import { GamesScreen } from "@/components/screens/GamesScreen";
@@ -32,7 +32,7 @@ const desktopFrameQuery = "(min-width: 768px) and (hover: hover) and (pointer: f
 function frameRadius() {
   return typeof window !== "undefined" &&
     document.documentElement.dataset.systemInsets !== "native" &&
-    window.matchMedia(desktopFrameQuery).matches ? 38 : 0;
+    window.matchMedia(desktopFrameQuery).matches ? radii.xl : 0;
 }
 
 export function AppShell() {

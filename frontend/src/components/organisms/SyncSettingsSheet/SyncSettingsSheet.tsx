@@ -238,7 +238,7 @@ export function SyncSettingsSheet() {
             <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
               <Icon name="gift" size={25} />
               <span style={{ flex: 1, fontSize: 14, fontWeight: 700 }}>
-                Telefonuma ekle
+                {updates.nativeSupported ? "Güncellemeler" : "Kurulum ve güncellemeler"}
               </span>
               <Icon name="chevron-right" size={18} />
             </div>

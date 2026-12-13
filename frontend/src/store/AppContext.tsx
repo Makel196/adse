@@ -8,7 +8,6 @@ import React, {
   useState,
 } from "react";
 import type {
-  ActivityCategory,
   CoupleAppState,
   FoodCategory,
   MoodType,
@@ -21,6 +20,8 @@ import type {
 import { APP_STATE_VERSION, createInitialAppState } from "@shared/constants";
 import type { TabId } from "@/constants/navigation";
 import { createId } from "@/utils/id";
+import { planActivity, type ActivityDraft } from "@/utils/activityIdeas";
+import { getTodayCalendarDate } from "@/utils/calendar";
 import { parseAppStateBackup } from "@/utils/validateBackup";
 import {
   mergeAppState,
@@ -68,6 +69,7 @@ export interface ToastMessage {
   tone: "info" | "success" | "danger";
 }
 export interface NotificationDestination { id: string; category: string; entityId?: string; watchUrl?: string }
+type ExploreShortcut = { category: "dates" | "notes"; entityId?: string };
 
 interface AppContextValue {
   state: CoupleAppState;
@@ -85,7 +87,7 @@ interface AppContextValue {
   watchInvites: ReturnType<typeof useWatchInvitations>;
   openNotification: (notification: AppNotification) => void;
   setActivePartner: (partner: PartnerId) => void;
-  setActiveTab: (tab: TabId) => void;
+  setActiveTab: (tab: TabId, shortcut?: ExploreShortcut) => void;
   setSyncSheetOpen: (open: boolean) => void;
   notify: (text: string, tone?: ToastMessage["tone"], sound?: SoundCue) => void;
   updateRelationshipStartDate: (isoDate: string) => void;
@@ -153,11 +155,7 @@ interface AppContextValue {
   toggleFoodTried: (id: string) => void;
   rateFood: (id: string, rating: number) => void;
   deleteFood: (id: string) => void;
-  addActivity: (input: {
-    title: string;
-    description: string;
-    category: ActivityCategory;
-  }) => void;
+  addActivity: (input: ActivityDraft) => boolean;
   toggleActivityCompleted: (id: string) => void;
   deleteActivity: (id: string) => void;
   addSpecialDate: (input: {
@@ -354,8 +352,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, [updates.hasUpdate, updates.remoteInfo?.buildId, notificationScopeKey, notifications.addRelease]);
   useEffect(() => { void notifications.refresh(); }, [cloud.remoteChange, notificationScopeKey, notifications.refresh]);
   useEffect(() => { setNotificationDestination(null); }, [notificationScopeKey]);
-  const navigateToTab = useCallback((tab: TabId) => {
-    setNotificationDestination(null);
+  const navigateToTab = useCallback((tab: TabId, shortcut?: ExploreShortcut) => {
+    setNotificationDestination(tab === "explore" && shortcut
+      ? { id: createId("shortcut"), ...shortcut }
+      : null);
     setActiveTab(tab);
   }, []);
   const openNotification = useCallback((notification: AppNotification) => {
@@ -690,7 +690,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const setMovieStatus = useCallback(
     (id: string, status: MovieStatus) => {
       const now = Date.now();
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayIso = getTodayCalendarDate(new Date(now));
       mutateState((prev) => ({
         ...prev,
         movies: prev.movies.map((m) =>
@@ -760,7 +760,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             addedBy: currentPartner,
             note: input.note.trim() || "Ortak birikim",
             goalId: input.goalId || undefined,
-            createdAt: new Date().toISOString().slice(0, 10),
+            createdAt: getTodayCalendarDate(new Date(now)),
             updatedAt: now,
           },
           ...prev.savingEntries,
@@ -812,6 +812,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       icon: string;
       accent: string;
     }) => {
+      if (!Number.isFinite(input.targetAmount) || input.targetAmount < 0.01) return;
       const now = Date.now();
       mutateState((prev) => ({
         ...prev,
@@ -820,10 +821,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
           {
             id: createId("goal"),
             title: input.title.trim(),
-            targetAmount: Math.max(
-              100,
-              Math.round(input.targetAmount * 100) / 100,
-            ),
+            targetAmount: Math.round(input.targetAmount * 100) / 100,
             icon: input.icon,
             accent: input.accent,
             updatedAt: now,
@@ -1146,28 +1144,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addActivity = useCallback(
-    (input: {
-      title: string;
-      description: string;
-      category: ActivityCategory;
-    }) => {
-      const now = Date.now();
-      mutateState((prev) => ({
-        ...prev,
-        activities: [
-          {
-            id: createId("act"),
-            title: input.title.trim(),
-            description: input.description.trim(),
-            category: input.category,
-            completed: false,
-            addedBy: currentPartner,
-            updatedAt: now,
-          },
-          ...prev.activities,
-        ],
-      }));
-      notify("Yeni aktivite fikri eklendi!", "success");
+    (input: ActivityDraft) => {
+      const current = stateRef.current.activities;
+      const activities = planActivity(current, input, currentPartner, Date.now());
+      if (current === activities) {
+        notify(input.title.trim() ? "Bu fikir zaten listemizde." : "Fikrine bir isim ver.");
+        return false;
+      }
+      mutateState((prev) => ({ ...prev, activities }));
+      notify("Fikir ortak listemize eklendi.", "success");
+      return true;
     },
     [currentPartner, mutateState, notify],
   );
@@ -1175,7 +1161,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toggleActivityCompleted = useCallback(
     (id: string) => {
       const now = Date.now();
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayIso = getTodayCalendarDate(new Date(now));
       mutateState((prev) => ({
         ...prev,
         activities: prev.activities.map((a) =>
@@ -1184,7 +1170,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
                 ...a,
                 completed: !a.completed,
                 completedAt: !a.completed ? todayIso : undefined,
-                updatedAt: now,
+                updatedAt: Math.max(now, a.updatedAt + 1),
               }
             : a,
         ),
@@ -1199,7 +1185,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       mutateState((prev) => ({
         ...prev,
         activities: prev.activities.map((a) =>
-          a.id === id ? { ...a, deleted: true, updatedAt: now } : a,
+          a.id === id ? { ...a, deleted: true, updatedAt: Math.max(now, a.updatedAt + 1) } : a,
         ),
       }));
     },
@@ -1258,7 +1244,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             id: createId("not"),
             author: currentPartner,
             text: clean,
-            createdAt: new Date().toISOString().slice(0, 10),
+            createdAt: getTodayCalendarDate(new Date(now)),
             updatedAt: now,
           },
           ...prev.loveNotes,
@@ -1313,14 +1299,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       notify(error instanceof Error ? error.message : "Şarkı kaydedilemedi.", "danger");
       return false;
     }
-    const addedAt = new Date();
-    const createdAt = [addedAt.getFullYear(), String(addedAt.getMonth() + 1).padStart(2, "0"), String(addedAt.getDate()).padStart(2, "0")].join("-");
+    const now = Date.now();
     mutateState((prev) => ({
       ...prev,
       loveNotes: [{
         id: createId("music"), author: currentPartner, text,
-        createdAt,
-        updatedAt: Math.max(Date.now(), prev.lastModifiedAt + 1),
+        createdAt: getTodayCalendarDate(new Date(now)),
+        updatedAt: Math.max(now, prev.lastModifiedAt + 1),
       }, ...prev.loveNotes],
     }));
     notify("Şarkı müziklerimize eklendi.", "success", "note");

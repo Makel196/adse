@@ -1,9 +1,15 @@
 (() => {
   "use strict";
   const generation = "__ADSE_GENERATION__";
+  // Native substitutes only validated, exact HTTPS origins for this one WebView.
+  const pageOrigin = "__ADSE_PAGE_ORIGIN__", embedOrigin = "__ADSE_EMBED_ORIGIN__";
+  const generic = pageOrigin.startsWith("https://"), embedded = embedOrigin.startsWith("https://");
+  const main = window.top === window;
   const playerOrigins = ["https://hdfilmcehennemi.mobi", "https://www.hdfilmcehennemi.mobi"];
-  const shell = ["https://hdfilmcehennemi.nl", "https://www.hdfilmcehennemi.nl"].includes(location.origin);
-  if (!playerOrigins.includes(location.origin) && !(shell && window.top === window)) return;
+  const shell = generic ? embedded && main : ["https://hdfilmcehennemi.nl", "https://www.hdfilmcehennemi.nl"].includes(location.origin);
+  if (generic) {
+    if (main ? location.origin !== pageOrigin : !embedded || window.parent !== window.top || location.origin !== embedOrigin) return;
+  } else if (!playerOrigins.includes(location.origin) && !(shell && main)) return;
   const bridge = window.adseSitePlayer;
   if (!bridge || typeof bridge.postMessage !== "function" || !crypto?.getRandomValues) return;
   const post = (type, fields = {}) => bridge.postMessage(JSON.stringify({ generation, document: documentId, type, ...fields }));
@@ -15,9 +21,12 @@
   let castResource = {}, castCapture = null;
   let capturedResource = false;
   let observedSizes = [], nestedFrame = null, nestedDocument = null, observedWrapper = null;
+  let connected = !generic || main, offeredFrames = "";
   const observedLoads = new Set();
+  const observedRoots = new Map();
+  const mutationOptions = { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden", "src", "controls", "slot"] };
   const scheduleScan = () => { if (!dead && scanTimer === null) scanTimer = setTimeout(scan, 200); };
-  const wrapperChanges = shell ? new MutationObserver(scheduleScan) : null;
+  const wrapperChanges = shell && !generic ? new MutationObserver(scheduleScan) : null;
   const sizes = typeof ResizeObserver === "function" ? new ResizeObserver(scheduleScan) : null;
   const valid = (position, rate) => Number.isFinite(position) && position >= 0 && position <= 86400 && Number.isFinite(rate) && rate >= 0.25 && rate <= 2;
   const duration = () => Number.isFinite(video?.duration) && video.duration >= 0 && video.duration <= 86400 ? video.duration : 0;
@@ -26,7 +35,87 @@
     const rect = element.getBoundingClientRect(), style = getComputedStyle(element);
     return element.isConnected && rect.width >= 120 && rect.height >= 60 && style.display !== "none" && style.visibility !== "hidden" && style.opacity !== "0";
   };
+  function parentOf(node) {
+    if (!generic) return node.parentElement;
+    if (node.assignedSlot) return node.assignedSlot;
+    const root = node.parentNode;
+    return node.parentElement ?? (root?.mode === "open" && root.host?.shadowRoot === root ? root.host : null);
+  }
+  function observeRoots(roots) {
+    const events = ["playing", "pause", "slotchange"];
+    for (const [root, observer] of observedRoots) if (!roots.has(root)) {
+      observer.disconnect(); observedRoots.delete(root);
+      for (const event of events) root.removeEventListener(event, scheduleScan, true);
+    }
+    for (const root of roots) if (!observedRoots.has(root)) {
+      const observer = new MutationObserver(scheduleScan);
+      observer.observe(root, mutationOptions); observedRoots.set(root, observer);
+      for (const event of events) root.addEventListener(event, scheduleScan, true);
+    }
+  }
+  // Only public DOM in this document. Never open a closed component or enter a frame.
+  // Refuse partial selections when a page exceeds our inspection budget.
+  function inspectPage(watch = false) {
+    if (!generic) return null;
+    const roots = new Set(), guarded = new Set(), videos = [], frames = [];
+    const queue = document.documentElement ? [document.documentElement] : [];
+    let complete = true;
+    for (let i = 0; i < queue.length && complete; i++) {
+      const node = queue[i];
+      if (node instanceof HTMLVideoElement) videos.push(node);
+      else if (node.tagName === "IFRAME") frames.push(node);
+      if (videos.length > 64 || frames.length > 128) { complete = false; break; }
+      const root = node.shadowRoot;
+      if (root?.mode === "open" && root.host === node) {
+        if (roots.size >= 48) { complete = false; break; }
+        roots.add(root);
+      }
+      for (const tree of [node, roots.has(root) ? root : null]) {
+        if (!tree) continue;
+        const children = tree.children;
+        if (queue.length + children.length > 8192) { complete = false; break; }
+        for (let j = 0; j < children.length; j++) queue.push(children[j]);
+      }
+    }
+    if (watch) observeRoots(roots);
+    // Mark every ancestor of a frame or another video, including shadow hosts.
+    // A hidden verification frame must not be concealed by our own sibling styles.
+    for (let node of [...frames, ...videos]) {
+      let depth = 0;
+      while (node && depth++ < 64) { guarded.add(node); node = parentOf(node); }
+      if (node) complete = false;
+    }
+    return { complete, guarded, videos: complete ? videos : [], frames: complete ? frames : [] };
+  }
+  function frameOrigin(value) {
+    if (typeof value !== "string" || !value || value.length > 8192) return null;
+    try {
+      const address = new URL(value, document.baseURI || location.origin);
+      if (address.protocol !== "https:" || address.username || address.password || address.port || address.pathname.startsWith("/recaptcha/")) return null;
+      if (/(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be|googlevideo\.com|ytimg\.com|challenges\.cloudflare\.com|recaptcha\.net|hcaptcha\.com|makel196\.github\.io)$/i.test(address.hostname)) return null;
+      return address.origin;
+    } catch { return null; }
+  }
+  function offerEmbeds(frames) {
+    const eligible = frames.filter(item => {
+      const rect = item.getBoundingClientRect();
+      return visible(item) && verificationVisible(item) && rect.width >= 200 && rect.height >= 110;
+    });
+    const origins = eligible.map(item => frameOrigin(item.getAttribute("src"))).filter(Boolean);
+    // A choice is by origin, never by an opaque stream URL or an arbitrary frame index.
+    const unique = origins.filter(origin => origins.indexOf(origin) === origins.lastIndexOf(origin)).slice(0, 8);
+    if (offeredFrames !== unique.join(" ")) {
+      offeredFrames = unique.join(" ");
+      post("embeds", { origins: unique });
+    }
+    return frames;
+  }
+  function notifyFrame(target, state) {
+    if (!generic || !target) return;
+    try { target.contentWindow?.postMessage("adse-player:" + state, embedOrigin); } catch { /* Frame navigated. */ }
+  }
   function directEmbed(value) {
+    if (generic) return embedded && frameOrigin(value) === embedOrigin;
     if (typeof value !== "string" || value.length > 2048 || !/^https:\/\/(?:www\.)?hdfilmcehennemi\.mobi\//.test(value)) return false;
     try {
       const address = new URL(value);
@@ -34,6 +123,7 @@
     } catch { return false; }
   }
   function knownWrapper(value) {
+    if (generic) return false;
     if (typeof value !== "string" || !/^(?:https:\/\/(?:www\.)?hdfilmcehennemi\.nl)?\/__hdc\/c\/[a-f0-9]{64}\/$/.test(value)) return false;
     try { return new URL(value, location.origin).origin === location.origin; } catch { return false; }
   }
@@ -76,11 +166,11 @@
       else if (!previous.controls) previous.video.removeAttribute("controls");
     } catch { /* Renderer is leaving. */ } }
   }
-  function verificationFrames(element) {
-    const frames = [...(element.tagName?.toLowerCase() === "iframe" ? [element] : []), ...Array.from(element.querySelectorAll?.("iframe") ?? [])];
+  function verificationFrames(element, scope) {
+    const frames = scope?.frames ?? [...(element.tagName?.toLowerCase() === "iframe" ? [element] : []), ...Array.from(element.querySelectorAll?.("iframe") ?? [])];
     if (frames.length > 128) throw new Error("Too many frames");
     return frames.filter(item => {
-      try { const address = new URL(item.getAttribute("src"), location.origin); return address.protocol === "https:" && address.hostname === "challenges.cloudflare.com"; }
+      try { const address = new URL(item.getAttribute("src"), location.origin); return address.protocol === "https:" && (address.hostname === "challenges.cloudflare.com" || /(^|\.)(recaptcha\.net|hcaptcha\.com)$/.test(address.hostname) || address.pathname.startsWith("/recaptcha/")); }
       catch { return false; }
     });
   }
@@ -91,7 +181,7 @@
     while (node && depth++ < 32) {
       const style = getComputedStyle(node);
       if (style.display === "none" || style.visibility === "hidden" || style.opacity === "0" || node.getAttribute("hidden") !== null) return false;
-      node = node.parentElement;
+      node = parentOf(node);
     }
     return true;
   }
@@ -100,7 +190,9 @@
     for (const item of items) {
       let selected = item.target;
       for (const parent of item.parents) {
-        const children = Array.from(parent.children ?? []);
+        const root = selected.parentNode;
+        const children = root?.mode === "open" && root.host === parent ? root.children
+          : selected.assignedSlot === parent ? parent.assignedElements() : parent.children ?? [];
         if (children.length > 128) throw new Error("Too many player siblings");
         for (const child of children) if (child !== selected && !["HEAD", "SCRIPT", "STYLE", "LINK", "META", "TEMPLATE", "NOSCRIPT"].includes(child.tagName?.toUpperCase())) branches.add(child);
         selected = parent;
@@ -114,23 +206,27 @@
     const frames = [...(element.tagName?.toLowerCase() === "iframe" ? [element] : []), ...Array.from(element.querySelectorAll?.("iframe") ?? [])];
     return frames.some(item => directEmbed(item.getAttribute("src")) || knownWrapper(item.getAttribute("src")));
   }
-  function verifyPresentation(record) {
+  function protectedBranch(branch, scope) {
+    return scope ? scope.guarded.has(branch) : verificationFrames(branch).length || containsOtherPlayer(branch);
+  }
+  function verifyPresentation(record, scope) {
+    if (scope && !scope.complete) return false;
     for (const item of record.items) {
-      if (!item.target.isConnected || verificationFrames(item.doc.documentElement).some(verificationVisible)) return false;
+      if (!item.target.isConnected || verificationFrames(item.doc.documentElement, scope).some(verificationVisible)) return false;
       let child = item.target;
-      for (const parent of item.parents) { if (child.parentElement !== parent) return false; child = parent; }
+      for (const parent of item.parents) { if (parentOf(child) !== parent) return false; child = parent; }
     }
     // Never let an inserted verification widget stay hidden under our own sibling presentation.
-    if (record.styles.some(entry => entry.values.display === "none" && (verificationFrames(entry.element).length || containsOtherPlayer(entry.element)))) return false;
+    if (record.styles.some(entry => entry.values.display === "none" && protectedBranch(entry.element, scope))) return false;
     return true;
   }
-  function maintainFocus() {
+  function maintainFocus(scope) {
     const record = focused;
     if (!record) return true;
     try {
-      if (!verifyPresentation(record)) return false;
+      if (!verifyPresentation(record, scope)) return false;
       for (const branch of siblings(record.items)) {
-        if (verificationFrames(branch).length || containsOtherPlayer(branch) || record.styles.some(entry => entry.element === branch && entry.values.display === "none")) continue;
+        if (protectedBranch(branch, scope) || record.styles.some(entry => entry.element === branch && entry.values.display === "none")) continue;
         record.style(branch, { display: "none" });
       }
       // Responsive site code can overwrite a focused layout during the native inline resize.
@@ -155,7 +251,7 @@
     }
     for (const item of targets) {
       item.parents = [];
-      for (let node = item.target.parentElement; node && item.parents.length < 32; node = node.parentElement) {
+      for (let node = parentOf(item.target); node && item.parents.length < 32; node = parentOf(node)) {
         item.parents.push(node);
         if (node === item.doc.documentElement) break;
       }
@@ -171,8 +267,9 @@
     }
     record.style = style;
     try {
-      if (!verifyPresentation(record)) return false;
-      const branches = siblings(targets).filter(branch => !verificationFrames(branch).length && !containsOtherPlayer(branch));
+      const scope = inspectPage();
+      if (!verifyPresentation(record, scope)) return false;
+      const branches = siblings(targets).filter(branch => !protectedBranch(branch, scope));
       focused = record;
       // Isolate only the selected player's ancestor path, preserving each original style.
       // No site node is moved or removed and verification branches are never concealed.
@@ -203,12 +300,20 @@
   }
   function changed(event) {
     if (!video || dead) return;
+    if (generic && main && pageOrigin === "https://adse-player.invalid" && (event?.type === "error" || video.error)) {
+      post("media-error"); return;
+    }
     if (["encrypted", "waitingforkey"].includes(event?.type)) { encryptedSeen = true; castCapture = null; invalidateCastResource(); return; }
     if (["loadstart", "emptied"].includes(event?.type)) { invalidateCastResource(); resetCastResource(); return; }
+    // A silent autoplay preview must not take over the room before the person starts the player.
+    if (generic && !started && !video.paused && window.navigator?.userActivation?.hasBeenActive === false) return;
     if (event?.type === "playing" && !video.paused && !video.ended) castStarted = true;
     if (!video.paused && !video.ended) started = true;
     if (!announced && video.readyState >= 1 && duration() > 0 && video.seekable?.length > 0 && valid(video.currentTime, video.playbackRate)) {
-      announced = true; send("ready"); return;
+      announced = true; send("ready");
+      // Players that create <video> on the first tap can already be playing when we attach.
+      if (generic && started && !video.paused && !video.ended) send("state");
+      return;
     }
     if (!announced) return;
     if (event?.type === "ended") { send("state", true); return; }
@@ -224,7 +329,7 @@
     }
     send("state");
   }
-  const events = ["loadedmetadata", "canplay", "durationchange", "volumechange", "progress", "play", "playing", "pause", "seeked", "ratechange", "ended", "encrypted", "waitingforkey", "loadstart", "emptied"];
+  const events = ["loadedmetadata", "canplay", "durationchange", "volumechange", "progress", "play", "playing", "pause", "seeked", "ratechange", "ended", "encrypted", "waitingforkey", "loadstart", "emptied", "error"];
   function invalidateCastResource() {
     if (!capturedResource) return;
     capturedResource = false;
@@ -235,12 +340,10 @@
     try {
       if (shell || !video?.isConnected || !announced || !started || !castStarted || encryptedSeen || video.mediaKeys ||
         video.readyState < 1 || !(video.seekable?.length > 0) || !valid(video.currentTime, video.playbackRate)) return false;
-      if (focused && !verifyPresentation(focused)) return false;
-      if (document.documentElement && verificationFrames(document.documentElement).some(verificationVisible)) return false;
-      const container = document.getElementById("videoplayer");
-      const elements = container instanceof HTMLVideoElement ? [container] : Array.from(container?.querySelectorAll("video") ?? []);
-      const candidates = elements.filter(item => item instanceof HTMLVideoElement && visible(item));
-      return candidates.length === 1 && candidates[0] === video;
+      const scope = inspectPage();
+      if (focused && !verifyPresentation(focused, scope)) return false;
+      if (document.documentElement && verificationFrames(document.documentElement, scope).some(verificationVisible)) return false;
+      return selectedVideo(videoElements(scope)).selected === video;
     } catch { return false; }
   }
   function castSource() {
@@ -281,11 +384,26 @@
       return { url: address.href, position: video.currentTime, duration: duration(), rate: video.playbackRate, playing: !video.paused && !video.ended, mime };
     } catch { return { url: null }; }
   }
+  function videoElements(scope) {
+    if (scope) return scope.videos;
+    const container = document.getElementById("videoplayer");
+    return container instanceof HTMLVideoElement ? [container] : Array.from(container?.querySelectorAll("video") ?? []).slice(0, 64);
+  }
+  function selectedVideo(elements) {
+    const candidates = elements.filter(item => item instanceof HTMLVideoElement && visible(item) && (!generic || verificationVisible(item)));
+    if (generic && candidates.length > 1) {
+      const playing = candidates.filter(item => !item.paused && !item.ended);
+      if (playing.length === 1) return { selected: playing[0], ambiguous: false };
+      if (playing.length === 0 && focused && candidates.includes(video)) return { selected: video, ambiguous: false };
+    }
+    return { selected: candidates.length === 1 ? candidates[0] : null, ambiguous: candidates.length > 1 };
+  }
   function scan() {
     scanTimer = null;
-    if (dead) return;
+    if (dead || !connected) return;
+    const scope = inspectPage(true);
     if (shell) {
-      const possible = Array.from(document.querySelectorAll?.("iframe") ?? []).filter(item => directEmbed(item.getAttribute("src")) || knownWrapper(item.getAttribute("src")));
+      const possible = (scope?.frames ?? Array.from(document.querySelectorAll?.("iframe") ?? [])).filter(item => directEmbed(item.getAttribute("src")) || knownWrapper(item.getAttribute("src")));
       const candidates = possible.filter(visible);
       const outer = candidates.length === 1 ? candidates[0] : null;
       const inner = wrapperContents(outer);
@@ -297,33 +415,37 @@
       observeLoads([...possible, ...inner.possible]);
       const selected = inner.invalid ? null : outer;
       if (frame === selected && frame?.isConnected && nestedFrame === inner.frame && nestedDocument === inner.doc) {
-        if (focused && !maintainFocus()) { restore(); post("shell-gone"); frame = null; nestedFrame = null; nestedDocument = null; documentId = randomId(); }
+        if (focused && !maintainFocus(scope)) { restore(); notifyFrame(frame, "stop"); post("shell-gone"); frame = null; nestedFrame = null; nestedDocument = null; documentId = randomId(); }
         return;
       }
-      if (frame) { restore(); post("shell-gone"); }
+      if (frame) { restore(); notifyFrame(frame, "stop"); post("shell-gone"); }
       frame = selected; nestedFrame = inner.frame; nestedDocument = inner.doc; documentId = randomId();
-      if (frame) post("shell-ready");
+      if (frame) { post("shell-ready"); notifyFrame(frame, "start"); }
       return;
     }
-    const container = document.getElementById("videoplayer");
-    const elements = container instanceof HTMLVideoElement ? [container] : Array.from(container?.querySelectorAll("video") ?? []);
-    observeSizes(container ? container instanceof HTMLVideoElement ? elements : [container, ...elements] : []);
-    const candidates = elements.filter(item => item instanceof HTMLVideoElement && visible(item));
-    const selected = candidates.length === 1 ? candidates[0] : null;
+    const elements = videoElements(scope);
+    const container = generic ? null : document.getElementById("videoplayer");
+    const possibleFrames = generic && main && !focused ? offerEmbeds(scope.frames) : [];
+    observeSizes([...(container && !(container instanceof HTMLVideoElement) ? [container] : []), ...elements, ...possibleFrames]);
+    const { selected, ambiguous: multiple } = selectedVideo(elements);
     if (video === selected && video?.isConnected) {
-      if (focused && !maintainFocus()) {
+      if (focused && !maintainFocus(scope)) {
         restore(); for (const event of events) video.removeEventListener(event, changed); post("gone"); video = null; announced = false; expected = null; started = false; resetCastResource(); documentId = randomId();
       }
       return;
     }
     if (video) { restore(); for (const event of events) video.removeEventListener(event, changed); post("gone"); }
     video = selected; announced = false; expected = null; started = false; resetCastResource(); documentId = randomId();
-    if (candidates.length > 1 && !ambiguous) post("ambiguous");
-    ambiguous = candidates.length > 1;
-    if (video) { for (const event of events) video.addEventListener(event, changed); changed(); }
+    if (multiple && !ambiguous) post("ambiguous");
+    ambiguous = multiple;
+    if (video) {
+      for (const event of events) video.addEventListener(event, changed);
+      if (generic && !video.paused && !video.ended && video.readyState >= 3) castStarted = true;
+      changed();
+    }
   }
   bridge.onmessage = (event) => {
-    if (dead || typeof event.data !== "string" || event.data.length > 512) return;
+    if (dead || !connected || typeof event.data !== "string" || event.data.length > 512) return;
     let command; try { command = JSON.parse(event.data); } catch { return; }
     if (!command || command.generation !== generation || command.document !== documentId ||
       !Number.isSafeInteger(command.serial) || command.serial < 1 || command.serial < serial || command.serial > 2147483647) return;
@@ -385,7 +507,31 @@
       }
     } catch { post("blocked"); }
   };
-  new MutationObserver(scheduleScan).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden", "src", "controls"] });
+  new MutationObserver(scheduleScan).observe(document, mutationOptions);
+  if (generic) {
+    window.addEventListener("load", scheduleScan);
+    window.addEventListener("pointerdown", scheduleScan, true);
+    document.addEventListener("playing", scheduleScan, true);
+    document.addEventListener("pause", scheduleScan, true);
+    if (embedded && main) {
+      window.addEventListener("message", event => {
+        if (!dead && event.origin === embedOrigin && event.source === frame?.contentWindow && event.data === "adse-player:ready") notifyFrame(frame, "start");
+      });
+    } else if (embedded) {
+      window.addEventListener("message", event => {
+        if (dead || event.origin !== pageOrigin || event.source !== window.parent) return;
+        if (event.data === "adse-player:start" && !connected) { connected = true; scan(); }
+        else if (event.data === "adse-player:stop" && connected) {
+          connected = false; observeRoots(new Set());
+          if (video) {
+            restore(); for (const event of events) video.removeEventListener(event, changed);
+            post("gone"); video = null; resetCastResource(); documentId = randomId();
+          }
+        }
+      });
+      window.parent.postMessage("adse-player:ready", pageOrigin);
+    }
+  }
   document.addEventListener("DOMContentLoaded", scan);
   window.addEventListener("resize", scheduleScan);
   window.addEventListener("pointerdown", () => { suppressUntil = 0; expected = null; }, true);
@@ -394,6 +540,7 @@
     if (dead) return;
     restore(); if (shell && frame) post("shell-gone"); else if (video) post("gone");
     dead = true; castCapture = null; sizes?.disconnect(); wrapperChanges?.disconnect();
+    observeRoots(new Set());
     for (const element of observedLoads) element.removeEventListener("load", scheduleScan);
     observedLoads.clear();
   });

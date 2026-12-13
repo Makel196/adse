@@ -4,6 +4,7 @@ import { BrandLogo } from "@/components/atoms/BrandLogo";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
 import { Squircle } from "@/components/atoms/Squircle";
+import { ProgressBar } from "@/components/atoms/ProgressBar";
 import { Surface } from "@/components/atoms/Surface";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { colors, radii } from "@/constants/theme";
@@ -85,9 +86,8 @@ export function UpdateDialog() {
         <span style={{ fontSize: 12, lineHeight: 1.65, color: colors.textSecondary }}>{description}</span>
         {status === "downloading" && <>
           <div role="progressbar" aria-label="ADSE güncellemesi indiriliyor" aria-valuemin={0} aria-valuemax={100}
-            aria-valuenow={nativePackage?.progress === undefined ? undefined : Math.round(nativePackage.progress)}
-            style={{ height: 8, width: "100%", overflow: "hidden", borderRadius: 3, background: colors.surfaceRaised }}>
-            <div style={{ height: "100%", width: `${nativePackage?.progress ?? 0}%`, background: colors.primary, transition: "width .2s ease" }} />
+            aria-valuenow={nativePackage?.progress === undefined ? undefined : Math.round(nativePackage.progress)}>
+            <ProgressBar value={nativePackage?.progress ?? 0} max={100} height={8} trackColor={colors.surfaceRaised} />
           </div>
           <span style={{ fontSize: 12, fontWeight: 700, color: colors.primary }}>{nativePackage?.progress === undefined ? "İndirme sürüyor…" : `%${Math.round(nativePackage.progress)}`}</span>
         </>}

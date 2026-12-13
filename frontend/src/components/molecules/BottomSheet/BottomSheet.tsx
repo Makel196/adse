@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Icon } from "@/components/atoms/Icon";
 import { Squircle } from "@/components/atoms/Squircle";
+import { useSquircle } from "@/hooks/useSquircle";
 import { colors, radii, shadows } from "@/constants/theme";
 import type { BottomSheetProps } from "./BottomSheet.types";
 
@@ -12,6 +13,7 @@ export function BottomSheet({
   children,
 }: BottomSheetProps) {
   const panel = useRef<HTMLDivElement>(null);
+  const scrollFrame = useSquircle(radii.md);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => {
@@ -78,7 +80,7 @@ export function BottomSheet({
         display: "flex",
         flexDirection: "column",
         justifyContent: "flex-end",
-        padding: "20px 10px calc(10px + var(--safe-bottom))",
+        padding: "calc(20px + var(--safe-top)) calc(10px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(10px + var(--safe-left))",
         backdropFilter: "blur(3px)",
       }}
       onClick={(e) => {
@@ -146,9 +148,16 @@ export function BottomSheet({
           </button>
         </div>
         <div
+          ref={scrollFrame.attachRef}
           className="no-scrollbar"
           style={{
             overflowY: "auto",
+            overflowAnchor: "none",
+            scrollPaddingBlock: 12,
+            clipPath: scrollFrame.geometry ? `path("${scrollFrame.geometry.path}")` : undefined,
+            paddingBlock: 8,
+            marginBlock: -8,
+            overflowWrap: "anywhere",
             minHeight: 0,
             display: "flex",
             flexDirection: "column",
