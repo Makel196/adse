@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "İzleme odasından sevgiline özel birlikte izleme daveti gönderebilirsin. Daveti kabul edince aynı odaya katılır. Geçici izleme bağlantısı hataları bağlantı düzeldiğinde temizlenir.",
+          "Ayarlara dönüş düğmesi soft renk, squircle köşeler, daha okunaklı yazı ve rahat dokunma alanıyla yenilendi.",
       },
       null,
       2,

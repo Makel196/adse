@@ -109,14 +109,17 @@ export function SyncSettingsSheet() {
       onClose={() => setSyncSheetOpen(false)}
     >
       {page !== "general" && (
-        <button
-          type="button"
-          className="text-link"
-          style={{ minHeight: 44, alignSelf: "flex-start" }}
+        <Button
+          variant="secondary"
+          size="sm"
+          style={{ minHeight: 48, alignSelf: "flex-start", fontSize: 14 }}
           onClick={() => setPage("general")}
         >
-          <Icon name="chevron-left" size={16} /> Ayarlara dön
-        </button>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+            <Icon name="chevron-left" size={18} />
+            Ayarlara dön
+          </span>
+        </Button>
       )}
       {page === "general" && (
         <>
