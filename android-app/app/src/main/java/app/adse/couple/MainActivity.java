@@ -79,6 +79,7 @@ public final class MainActivity extends Activity {
     private VideoFullscreen fullscreen;
     private SiteWatchController siteWatch;
     private NativeDisplay display;
+    private NativeSiteCast siteCast;
     private final SharedPreferences.OnSharedPreferenceChangeListener pushPreferenceListener = (preferences, key) -> {
         if (PushNotifications.TOKEN_KEY.equals(key)) publishPushToken(pageGeneration);
     };
@@ -115,6 +116,7 @@ public final class MainActivity extends Activity {
         });
         setContentView(root);
         display = new NativeDisplay(this, () -> canContinueSiteWatch(pageGeneration,introSession.currentToken(pageGeneration)));
+        siteCast = new NativeSiteCast(this);
         fullscreen = new VideoFullscreen(this, root, () -> { applyNativeTheme(); if(siteWatch!=null) siteWatch.onFullscreenRestored(); root.requestApplyInsets(); });
         webView = new WebView(this);
         webView.setBackgroundColor(CREAM);
@@ -125,7 +127,7 @@ public final class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.11" +
+        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.12" +
             (!BuildConfig.SELF_UPDATE_ENABLED || NativeUpdateManager.isStoreDistribution(this) ? " ADSEDistribution/Play" : ""));
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -144,7 +146,7 @@ public final class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, false);
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
         createMessage(root);
-        siteWatch = new SiteWatchController(this, root, webView, fullscreen, new SiteWatchController.Listener() {
+        siteWatch = new SiteWatchController(this, root, webView, fullscreen, siteCast, new SiteWatchController.Listener() {
             @Override public boolean current(int generation, String nonce) { return canContinueSiteWatch(generation, nonce); }
             @Override public void event(String type, JSONObject detail, int generation) { publishPushEvent(type, detail.toString(), generation, null); }
             @Override public void display() { display.choose(); }
@@ -652,6 +654,7 @@ public final class MainActivity extends Activity {
         if (display != null) display.close();
         if (fullscreen != null) fullscreen.exit();
         if (siteWatch != null) siteWatch.close(false);
+        if (siteCast != null) siteCast.destroy();
         if (updater != null) updater.destroy();
         introSound.stop(); introSession.invalidate(); denyPendingMicrophone();
         if (pushPreferences != null) pushPreferences.unregisterOnSharedPreferenceChangeListener(pushPreferenceListener);

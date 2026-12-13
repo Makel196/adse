@@ -16,7 +16,7 @@ APK'nın oturumu Chrome'dan ayrıdır; Chrome'da giriş yapılmış olması APK'
 
 Paket web görünümüyle birlikte pencere arka planını, yükleme/hata alanını, yeniden deneme düğmesini ve sistem çubuğu simgelerini de temaya uyarlar. Açık/koyu tercihi sonraki açılışlarda korunur. Sistem seçeneği Android’in gece modunu izler; özel tema tercihi sistem değişince değiştirilmez. Normal APK güncellemesinde eşleşme ve uygulama verisi korunur.
 
-Yeni doğrudan native sürüm ADSEAndroid/2.11 işaretini gönderir. Güvenilir ADSE sayfasının üst çerçevesinden gelen adse://theme mesajı yalnızca üç tercih ve iki renk modu kabul eder; dış intent filtresine kayıtlı değildir. Yanlış kaynak, alt çerçeve, ilave/tekrarlanan parametreler ve tutarsız tercihler reddedilir. JavaScript–Java nesne köprüsü eklenmez. Android’in gerçek sistem modu, güvenilir sayfaya yalnızca sabit bir boolean DOM olayıyla bildirilir; böylece WebView’ın Activity temasına bağlı renk modu sinyali sistem tercihini yanlış yönlendirmez. Otomatik renk ters çevirme kullanılmaz.
+Yeni doğrudan native sürüm ADSEAndroid/2.12 işaretini gönderir. Güvenilir ADSE sayfasının üst çerçevesinden gelen adse://theme mesajı yalnızca üç tercih ve iki renk modu kabul eder; dış intent filtresine kayıtlı değildir. Yanlış kaynak, alt çerçeve, ilave/tekrarlanan parametreler ve tutarsız tercihler reddedilir. JavaScript–Java nesne köprüsü eklenmez. Android’in gerçek sistem modu, güvenilir sayfaya yalnızca sabit bir boolean DOM olayıyla bildirilir; böylece WebView’ın Activity temasına bağlı renk modu sinyali sistem tercihini yanlış yönlendirmez. Otomatik renk ters çevirme kullanılmaz.
 
 ## Açılış melodisi
 
@@ -96,15 +96,23 @@ Ana WebView'daki `adseSiteLayout` yalnız tam ADSE HTTPS kökeninden, ana çerç
 
 Süre ve ses seviyesi yalnız yerel okunur bilgidir. Sonlu volume komutu sistem sesini değiştirmez; olağan başlangıç ayarı sitenin sessiz tercihini korur, açık kullanıcı ses ayarı ilk oynatma sonrasında yerel sessizi kaldırabilir. Bu bilgiler Realtime ortak duruma eklenmez. Tam ekran da yereldir. Kaynak/sertifika/CSP/SOP/DRM ve ilk kullanıcı dokunuşu koşulları korunur.
 
+## Film için Google Cast hedefi
+
+2.12.0/code13, uygun HTML5 film videosunu aynı Wi-Fi’deki Google Cast / Android TV’ye göndermek için uygulama içi cihaz listesi ekler. CAF22.3.1 ve Default Media Receiver kullanılır; ayrı domain/receiver kaydı gerekmez. İlk derlemede resmî Maven bağımlılıkları için `-Online` gerekebilir; Android36 ve mevcut AGP korunur. Kaydedilmiş Cast oturumu devamı, yeniden bağlama servisi ve SDK medya oturumu kapalıdır.
+
+TV seçimi yalnız gerçek kullanıcı işlemi, güncel ana sayfa/nonce ve bu telefondaki ilk gerçek oynatma sonrasında açılır. Seçilen normal HTML5 adresi yalnız bu aktarım isteğinde native belleğe alınır. Blob/DRM/doğrulama veya belirsiz kaynak reddedilir; çerez, başlık, proxy veya trafik yakalama kullanılmaz. Medya adresi ortak veri/ana WebView/durum olayına girmez. TV yükleme ve yerel duraklatma onayından sonra oynatma hedefi TV olur; mevcut ortak yönetici kontrolü ve izleyici düzeltmesi devam eder. Telemetri ayrı olayla gerçek TV zamanını ölçer. Oda/kaynak değişimi veya arka plan bu uygulamanın etiketlenmiş TV oturumunu sona erdirir; başka uygulamanın medya oturumu durdurulmaz.
+
+Fiziksel TV testi ayrıca gerekir. [Google Cast sender rehberi](https://developers.google.com/cast/docs/android_sender/integrate).
+
 ## Yeniden derleme
 
 Windows için JDK ve Android SDK kurulu olmalıdır. Bu bilgisayardaki Android Studio JBR 21, SDK 36 / Build Tools 35.0.0, Android Gradle Plugin 8.12.0 ve Gradle 8.13 kullanılmıştır. Resmî Gradle wrapper dosyaları projededir; dağıtımın SHA-256 özeti sabitlenmiştir. İlk kullanımda Gradle önbellekte yoksa resmî dağıtım indirilir ve özeti doğrulanır. Yeni SDK lisansları otomatik kabul edilmez.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Android.ps1 -VersionName 2.11.0 -VersionCode 12
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Android.ps1 -VersionName 2.12.0 -VersionCode 13
 ```
 
-APK'lar `android-app/artifacts/ADSE-2.11.0.apk` ve `android-app/artifacts/ADSE.apk` olarak hazırlanır. Script yerel URL/davet, açılış, bildirim ve güncelleme istek politikası, dokunuş sırası, imza eşleme ve PCM kontrollerini, release derlemesini ve lint'i çalıştırır; APK imzasını, hizalamasını ve manifest bilgisini doğrular. `build-info.json` dosyasında APK'nın SHA-256 özeti, byte uzunluğu ve değişmez sürüm indirme adresi bulunur. Native sürüm varsayılanı web sürümünden bağımsızdır. Eksik önbellek bağımlılıklarını resmî Maven depolarından almak gerekirse `-Online` kullanılabilir; SDK paketi indirme kapalıdır. Farklı kurulumlarda `-JdkPath` ve `-SdkPath` verilebilir.
+APK'lar `android-app/artifacts/ADSE-2.12.0.apk` ve `android-app/artifacts/ADSE.apk` olarak hazırlanır. Script yerel URL/davet, açılış, bildirim ve güncelleme istek politikası, dokunuş sırası, imza eşleme ve PCM kontrollerini, release derlemesini ve lint'i çalıştırır; APK imzasını, hizalamasını ve manifest bilgisini doğrular. `build-info.json` dosyasında APK'nın SHA-256 özeti, byte uzunluğu ve değişmez sürüm indirme adresi bulunur. Native sürüm varsayılanı web sürümünden bağımsızdır. Eksik önbellek bağımlılıklarını resmî Maven depolarından almak gerekirse `-Online` kullanılabilir; SDK paketi indirme kapalıdır. Farklı kurulumlarda `-JdkPath` ve `-SdkPath` verilebilir.
 
 `google-services.json` eksikken release scripti durur. Yalnız yerel Java derleme/lint kontrolü için `-AllowUnconfiguredPush` kullanılabilir; bu seçenek release imzasını okumaz, APK hazırlamaz ve `artifacts` dosyalarını değiştirmez. Google Services eklentisi yalnız istemci dosyası mevcutken uygulanır; Firebase SDK bağımlılıkları dosya olmadan da derlenebilir.
 

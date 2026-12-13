@@ -12,6 +12,7 @@ export interface WatchPlayerChromeProps {
   visible?: boolean;
   overlay?: boolean;
   onMenuOpenChange?: (open: boolean) => void;
+  castLabel?: string;
 }
 
 const bounded = (value: number, max: number) => Number.isFinite(value) ? Math.max(0, Math.min(max, value)) : 0;
@@ -39,7 +40,7 @@ function Glyph({ name }: { name: Glyph }) {
   </svg>;
 }
 
-export function WatchPlayerChrome({ chrome, canControl = true, connected = true, fullscreen = false, onFullscreen, visible = true, overlay = false, onMenuOpenChange }: WatchPlayerChromeProps) {
+export function WatchPlayerChrome({ chrome, canControl = true, connected = true, fullscreen = false, onFullscreen, visible = true, overlay = false, onMenuOpenChange, castLabel = "TV’ye ekranı yansıt" }: WatchPlayerChromeProps) {
   const [menu, setMenu] = useState<"speed" | "volume" | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
   const menuRoot = useRef<HTMLDivElement | null>(null);
@@ -97,8 +98,8 @@ export function WatchPlayerChrome({ chrome, canControl = true, connected = true,
     aria-pressed={pressed} disabled={disabled || !visible} onClick={onClick} style={{ ...styles.button, ...(primary ? styles.primary : {}), ...(pressed ? { color: PLAYER_ROSE } : {}), opacity: disabled ? 0.4 : 1 }}>
     <Glyph name={glyph} />
   </Squircle>;
-  const brand = <span style={{ fontFamily: "Manrope, sans-serif", fontSize: 16, fontWeight: 800, letterSpacing: 0, color: PLAYER_TEXT }}>adse.</span>;
-  const localActions = <div style={styles.row}>{button("TV’ye ekranı yansıt", "cast", chrome.onCast)}
+  const brand = <span style={{ fontFamily: "Manrope, sans-serif", fontSize: 16, fontWeight: 800, letterSpacing: 0, color: PLAYER_TEXT }}>adse<span className="brand-dot">.</span></span>;
+  const localActions = <div style={styles.row}>{button(castLabel, "cast", chrome.onCast)}
     {onFullscreen && button(fullscreen ? "Tam ekrandan çık" : "Bu telefonda tam ekran", fullscreen ? "collapse" : "expand", onFullscreen)}</div>;
   const transport = chrome.localPlaybackRequired ? <Squircle as="button" radius={12} background={PLAYER_ROSE} aria-label="Bu telefonda izlemeyi etkinleştir" disabled={!visible || !connected} onClick={chrome.onEnableLocalPlayback}
       style={{ minHeight: 44, padding: "10px 12px", color: "#301620", fontSize: 12, fontWeight: 800 }}>Bu telefonda izlemeyi etkinleştir</Squircle>

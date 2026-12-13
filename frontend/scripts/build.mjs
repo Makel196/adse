@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Film oynatıcısında site menülerinin görünmesi düzeltildi. Küçük ekran ve tam ekran kontrolleri aynı düzene getirildi; özel hız/ses panelleri, yuvarlak simgeler ve adse. logosu eklendi. Android 2.11.0 güncellemesini kurun.",
+          "Desteklenen film videoları için uygulama içi TV seçimi ve Google Cast aktarımı eklendi. Telefon ve TV aynı Wi-Fi’da olmalı. Android 2.12.0 güncellemesini kurun.",
       },
       null,
       2,

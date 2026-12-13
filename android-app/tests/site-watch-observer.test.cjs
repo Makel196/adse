@@ -7,6 +7,7 @@ const source = fs.readFileSync(path.join(__dirname, '../app/src/main/assets/site
 class Video {
   constructor() { this.currentTime = 0; this.playbackRate = 1; this.paused = true; this.volume = .3; this.muted = true; this.readyState = 2; this.duration = 7200; this.seekable = { length: 1 }; this.isConnected = true; this.listeners = new Map(); this.style = { display: 'block', visibility: 'visible', opacity: '1' }; }
   get src() { throw new Error('The adapter must never inspect a media URL'); }
+  get currentSrc() { this.sourceReads = (this.sourceReads ?? 0) + 1; if (this.castUrl === undefined) throw new Error('Only an explicit Cast request can read the selected address'); return this.castUrl; }
   getBoundingClientRect() { return { width: this.width ?? 640, height: this.height ?? 360 }; }
   addEventListener(type, callback) { this.listeners.set(type, callback); }
   removeEventListener(type) { this.listeners.delete(type); }
@@ -20,7 +21,7 @@ function setup({ videos = [new Video()], origin = 'https://www.hdfilmcehennemi.m
   const node = { querySelectorAll: () => videos };
   const window = { adseSitePlayer: bridge, addEventListener: (type, callback) => windowEvents.set(type, callback) };
   vm.runInNewContext(source, {
-    window, location: { origin }, HTMLVideoElement: Video,
+    window, location: { origin }, HTMLVideoElement: Video, URL,
     document: { getElementById: (id) => id === 'videoplayer' && container ? node : null, addEventListener() {} },
     MutationObserver: class { constructor(callback) { observer = callback; } observe(_target, options) { mutationOptions = options; } },
     ResizeObserver: resizeSupported ? class { constructor(callback) { sizeChanged = callback; } observe() {} disconnect() {} } : undefined,
@@ -384,4 +385,206 @@ test('actual media end stops authoritative playback even after seeking to the fi
   assert.equal(h.messages.at(-1).type, 'state'); assert.equal(h.messages.at(-1).playing, false);
   assert.equal(h.messages.at(-1).position, video.duration);
   assert.equal(Object.keys(h.messages.at(-1)).length, 8, 'terminal playback retains the exact state schema');
+});
+
+test('only a fresh explicit Cast request reads a genuinely started selected video and returns one bounded snapshot', () => {
+  const h = setup(); const video = h.videos[0];
+  video.castUrl = 'https://media.example.test/our-film.mp4?signature=temporary';
+  video.currentTime = 123; video.playbackRate = 1.25;
+  h.mutate(); video.emit('progress'); video.emit('durationchange');
+  assert.equal(video.sourceReads ?? 0, 0);
+  h.command('cast-source');
+  assert.equal(h.messages.at(-1).url, null); assert.equal(Object.keys(h.messages.at(-1)).length, 5);
+  assert.equal(video.sourceReads ?? 0, 0, 'metadata alone must not expose an address');
+  video.paused = false; video.emit('play');
+  h.command('cast-source', undefined, { serial: 2 });
+  assert.equal(h.messages.at(-1).url, null, 'a buffering play intent is not actual playback');
+  video.emit('playing');
+  const ordinary = h.messages.filter(item => item.type !== 'cast-source');
+  h.command('cast-source', undefined, { serial: 3 });
+  const captured = h.messages.at(-1);
+  assert.deepEqual(Object.keys(captured).sort(), ['document','duration','generation','mime','playing','position','rate','serial','type','url']);
+  assert.equal(captured.url, video.castUrl); assert.equal(captured.mime, 'video/mp4');
+  assert.equal(captured.position, 123); assert.equal(captured.duration, 7200); assert.equal(captured.rate, 1.25); assert.equal(captured.playing, true);
+  assert.equal(video.sourceReads, 1);
+  assert.equal(ordinary.some(item => Object.hasOwn(item, 'url')), false, 'shared playback and status messages contain no media address');
+  video.paused = true;
+  h.command('cast-source', undefined, { serial: 4 });
+  assert.equal(h.messages.at(-1).playing, false, 'previously started paused videos remain eligible');
+  assert.equal(video.sourceReads, 2);
+});
+
+test('Cast source commands reject replayed, stale and extended envelopes without inspecting media', () => {
+  const h = setup(); const video = h.videos[0]; video.castUrl = 'https://media.example.test/film.webm';
+  video.paused = false; video.emit('play'); video.emit('playing');
+  const baseline = h.messages.length;
+  for (const extra of [{ generation: 'b'.repeat(32) }, { document: 'b'.repeat(32) }, { serial: 0 }, { serial: 2147483648 }, { url: 'https://other.example.test/film.mp4' }])
+    h.command('cast-source', undefined, extra);
+  assert.equal(h.messages.length, baseline); assert.equal(video.sourceReads ?? 0, 0);
+  h.command('cast-source', undefined, { serial: 5 });
+  assert.equal(h.messages.at(-1).serial, 5); assert.equal(video.sourceReads, 1);
+  const sent = h.messages.length;
+  h.command('cast-source', undefined, { serial: 5 }); h.command('cast-source', undefined, { serial: 4 });
+  assert.equal(h.messages.length, sent); assert.equal(video.sourceReads, 1);
+});
+
+test('Cast source capture rejects unusable or opaque addresses and derives only finite media MIME types', () => {
+  for (const url of ['blob:https://media.example.test/id','data:video/mp4;base64,AAAA','http://media.example.test/film.mp4',
+    'https://user:pass@media.example.test/film.mp4','https://@media.example.test/film.mp4','https://media.example.test/film.mp4#',
+    'https://media.example.test/film.mp4#part','https://media.example.test/opaque','https://media.example.test/'+ 'x'.repeat(4096)+'.mp4']) {
+    const h = setup(); const video = h.videos[0]; video.castUrl = url; video.paused = false; video.emit('play'); video.emit('playing');
+    h.command('cast-source'); assert.equal(h.messages.at(-1).url, null, url); assert.equal(Object.keys(h.messages.at(-1)).length, 5);
+  }
+  for (const [extension,mime] of [['mp4','video/mp4'],['webm','video/webm'],['ogv','video/ogg'],['m3u8','application/x-mpegURL'],['mpd','application/dash+xml']]) {
+    const h = setup(); const video = h.videos[0]; video.castUrl = `https://media.example.test/film.${extension}`; video.paused = false; video.emit('play'); video.emit('playing');
+    h.command('cast-source'); assert.equal(h.messages.at(-1).mime, mime);
+  }
+  const h = setup(); const video = h.videos[0]; video.castUrl = 'https://media.example.test/opaque';
+  video.getAttribute = name => name === 'type' ? 'video/mp4; codecs="avc1"' : null;
+  video.paused = false; video.emit('play'); video.emit('playing'); h.command('cast-source');
+  assert.equal(h.messages.at(-1).mime, 'video/mp4');
+});
+
+test('DRM and unavailable playback fail before any selected address is read', () => {
+  for (const protect of [video => { video.mediaKeys = {}; }, video => video.emit('encrypted'), video => video.emit('waitingforkey'),
+    video => { video.readyState = 0; }, video => { video.seekable = { length: 0 }; }, video => { video.playbackRate = NaN; }]) {
+    const h = setup(); const video = h.videos[0]; video.castUrl = 'https://media.example.test/film.mp4';
+    video.paused = false; video.emit('play'); video.emit('playing'); protect(video); h.command('cast-source');
+    assert.equal(h.messages.at(-1).url, null); assert.equal(video.sourceReads ?? 0, 0);
+  }
+});
+
+test('same-element resource changes require new actual playback and ambiguous or replaced selections never leak old addresses', () => {
+  const h = setup(); const video = h.videos[0]; video.castUrl = 'https://media.example.test/first.mp4';
+  video.paused = false; video.emit('play'); video.emit('playing'); h.command('cast-source');
+  assert.equal(video.sourceReads, 1);
+  video.castUrl = 'https://media.example.test/second.mp4'; video.emit('loadstart');
+  h.command('cast-source', undefined, { serial: 2 }); assert.equal(h.messages.at(-1).url, null); assert.equal(video.sourceReads, 1);
+  video.emit('play'); video.emit('playing'); h.command('cast-source', undefined, { serial: 3 });
+  assert.equal(h.messages.at(-1).url, video.castUrl); assert.equal(video.sourceReads, 2);
+  const oldDocument = h.messages.at(-1).document;
+  const replacement = new Video(); replacement.castUrl = 'https://media.example.test/replacement.mp4';
+  h.videos.push(replacement); h.command('cast-source', undefined, { serial: 4 });
+  assert.equal(h.messages.at(-1).url, null); assert.equal(video.sourceReads, 2, 'uniqueness is checked immediately, before the debounce scan');
+  video.isConnected = false; h.videos.shift(); h.mutate();
+  const count = h.messages.length; h.command('cast-source', undefined, { serial: 5, document: oldDocument });
+  assert.equal(h.messages.length, count); assert.equal(replacement.sourceReads ?? 0, 0);
+  h.command('cast-source', undefined, { serial: 6 }); assert.equal(h.messages.at(-1).url, null);
+  replacement.paused = false; replacement.emit('play'); replacement.emit('playing'); h.command('cast-source', undefined, { serial: 7 });
+  assert.equal(h.messages.at(-1).url, replacement.castUrl); assert.equal(replacement.sourceReads, 1);
+});
+
+test('presentation, ordinary playback and page departure never inspect or later reveal a Cast source', () => {
+  const h = presentationSetup(); h.video.castUrl = 'https://media.example.test/private-film.mp4';
+  h.start(); h.video.emit('playing'); h.command('present', 'player'); h.mutate(); h.resize();
+  h.command('pause'); h.command('rate', 1.25); h.command('volume', .7); h.command('present', 'page');
+  assert.equal(h.video.sourceReads ?? 0, 0);
+  assert.equal(h.messages.some(item => Object.hasOwn(item, 'url')), false);
+  h.pagehide(); const count = h.messages.length; h.command('cast-source');
+  assert.equal(h.messages.length, count); assert.equal(h.video.sourceReads ?? 0, 0);
+});
+
+test('Cast handoff confirms one source-scoped local pause without reading the address again or echoing playback', () => {
+  const h = setup(); const video = h.videos[0]; video.castUrl = 'https://media.example.test/film.mp4';
+  video.paused = false; video.emit('play'); video.emit('playing');
+  h.command('cast-pause');
+  assert.equal(h.messages.at(-1).paused, false); assert.equal(video.paused, false); assert.equal(video.sourceReads ?? 0, 0);
+  h.command('cast-source', undefined, { serial: 2 });
+  const states = h.messages.filter(item => item.type === 'state').length;
+  h.command('cast-pause', undefined, { serial: 3 });
+  const reply = h.messages.at(-1);
+  assert.deepEqual(Object.keys(reply).sort(), ['document','generation','paused','serial','type']);
+  assert.equal(reply.type, 'cast-paused'); assert.equal(reply.serial, 3); assert.equal(reply.paused, true); assert.equal(video.paused, true);
+  assert.equal(video.sourceReads, 1);
+  video.emit('pause'); h.advance(2000); video.emit('progress');
+  assert.equal(h.messages.filter(item => item.type === 'state').length, states, 'backend handoff pause must not pause the shared room');
+  h.command('cast-pause', undefined, { serial: 4 });
+  assert.equal(h.messages.at(-1).paused, false, 'a source capture authorizes only one handoff');
+});
+
+test('Cast pause refuses stale envelopes and resource changes without pausing the replacement film', () => {
+  const h = setup(); const video = h.videos[0]; video.castUrl = 'https://media.example.test/first.mp4';
+  video.paused = false; video.emit('play'); video.emit('playing'); h.command('cast-source');
+  const count = h.messages.length;
+  for (const extra of [{ serial: 1 }, { serial: 0 }, { document: 'b'.repeat(32), serial: 2 }, { serial: 2, playing: false }]) h.command('cast-pause', undefined, extra);
+  assert.equal(h.messages.length, count); assert.equal(video.paused, false);
+  video.emit('emptied'); video.castUrl = 'https://media.example.test/second.mp4'; video.emit('play'); video.emit('playing');
+  h.command('cast-pause', undefined, { serial: 3 });
+  assert.equal(h.messages.at(-1).paused, false); assert.equal(video.paused, false); assert.equal(video.sourceReads, 1);
+  h.command('cast-source', undefined, { serial: 4 }); video.emit('encrypted');
+  h.command('cast-pause', undefined, { serial: 5 });
+  assert.equal(h.messages.at(-1).paused, false); assert.equal(video.paused, false); assert.equal(video.sourceReads, 2);
+});
+
+test('Cast pause failure is explicit and selection ambiguity cannot stop a phone player', () => {
+  const h = setup(); const video = h.videos[0]; video.castUrl = 'https://media.example.test/film.mp4';
+  video.paused = false; video.emit('play'); video.emit('playing'); h.command('cast-source');
+  video.pause = () => { throw new Error('Normal player rejected pause'); };
+  h.command('cast-pause', undefined, { serial: 2 });
+  assert.equal(h.messages.at(-1).paused, false); assert.equal(Object.keys(h.messages.at(-1)).length, 5);
+  h.command('cast-source', undefined, { serial: 3 });
+  h.videos.push(new Video()); h.command('cast-pause', undefined, { serial: 4 });
+  assert.equal(h.messages.at(-1).paused, false); assert.equal(video.paused, false); assert.equal(video.sourceReads, 2);
+});
+
+test('same-element source or DRM changes revoke a captured Cast resource once without altering normal player identity', () => {
+  const h = setup(); const video = h.videos[0]; video.castUrl = 'https://media.example.test/film.mp4';
+  const document = h.messages[0].document;
+  const baseline = h.messages.length; video.emit('loadstart');
+  assert.equal(h.messages.length, baseline, 'ordinary loading without a captured resource creates no Cast event');
+  video.paused = false; video.emit('play'); video.emit('playing'); h.command('cast-source');
+  h.command('cast-pause', undefined, { serial: 2 }); video.emit('pause');
+  assert.equal(h.messages.some(item => item.type === 'cast-invalidated'), false, 'the confirmed handoff pause must keep its Cast resource');
+  video.emit('emptied');
+  assert.deepEqual(h.messages.at(-1), { generation: 'a'.repeat(32), document, type: 'cast-invalidated' });
+  const count = h.messages.length; video.emit('loadstart'); video.emit('emptied');
+  assert.equal(h.messages.length, count, 'one resource revocation does not repeat during loading churn');
+  video.paused = false; video.emit('play'); video.emit('playing'); h.command('cast-source', undefined, { serial: 3 });
+  assert.equal(h.messages.at(-1).document, document, 'Cast revocation does not reset the ordinary readiness capability');
+  video.emit('encrypted');
+  assert.equal(h.messages.at(-1).type, 'cast-invalidated'); assert.equal(Object.keys(h.messages.at(-1)).length, 3);
+  const revoked = h.messages.length; video.emit('waitingforkey');
+  assert.equal(h.messages.length, revoked); assert.equal(video.sourceReads, 2);
+});
+
+test('a verification widget appearing before the debounce scan blocks Cast before any source read', () => {
+  for (const hiddenByPresentation of [false,true]) {
+    const h = presentationSetup(); h.video.castUrl = 'https://media.example.test/film.mp4';
+    const branch = element('footer'); adopt(h.body, branch);
+    h.start(); h.video.emit('playing'); h.command('present', 'player');
+    const verification = element('iframe', { src: 'https://challenges.cloudflare.com/cdn-cgi/challenge-platform/widget' });
+    if(hiddenByPresentation) adopt(branch, verification); else adopt(h.body, verification);
+    h.command('cast-source');
+    assert.equal(h.messages.at(-1).url, null); assert.equal(h.video.sourceReads ?? 0, 0);
+    assert.equal(h.video.paused, false, 'rejecting Cast never pauses normal phone playback');
+    assert.equal(verification.getAttribute('style'), null, 'Cast capture never changes a verification frame');
+    h.mutate();
+    assert.equal(h.messages.at(-1).type, 'gone'); assert.equal(h.video.controls, true);
+    assert.equal(h.video.sourceReads ?? 0, 0);
+  }
+});
+
+test('only the matching associated source can declare an extensionless selected media type', () => {
+  const h = presentationSetup(); h.video.castUrl = 'https://media.example.test/watch?id=ours'; h.video.baseURI = 'https://media.example.test/player/';
+  adopt(h.video, element('source', { src: 'https://media.example.test/unselected', type: 'video/mp4' }));
+  h.start(); h.video.emit('playing'); h.command('cast-source');
+  assert.equal(h.messages.at(-1).url, null, 'an unselected source must not lend its type to an opaque selected URL');
+  const matched = element('source', { src: '../watch?id=ours', type: 'application/vnd.apple.mpegurl; codecs="avc1"' }); adopt(h.video, matched);
+  h.command('cast-source');
+  assert.equal(h.messages.at(-1).url, h.video.castUrl); assert.equal(h.messages.at(-1).mime, 'application/x-mpegURL');
+  const reads = h.video.sourceReads;
+  h.mutate(); h.video.emit('progress'); assert.equal(h.video.sourceReads, reads, 'associated source reads remain an explicit Cast operation');
+  adopt(h.video, element('source', { src: '../watch?id=ours', type: 'video/webm' })); h.command('cast-source');
+  assert.equal(h.messages.at(-1).url, null, 'conflicting matching source types fail closed');
+});
+
+test('associated source MIME lookup is bounded and never permits blob or DRM media', () => {
+  const h = presentationSetup(); h.video.castUrl = 'blob:https://media.example.test/opaque';
+  adopt(h.video, element('source', { src: h.video.castUrl, type: 'video/mp4' })); h.start(); h.video.emit('playing'); h.command('cast-source');
+  assert.equal(h.messages.at(-1).url, null);
+  h.video.castUrl = 'https://media.example.test/opaque'; h.video.mediaKeys = {};
+  const reads = h.video.sourceReads; h.command('cast-source'); assert.equal(h.messages.at(-1).url, null); assert.equal(h.video.sourceReads, reads);
+  h.video.mediaKeys = null;
+  for(let index=0;index<33;index++) adopt(h.video, element('source', { src: h.video.castUrl, type: 'video/mp4' }));
+  h.command('cast-source'); assert.equal(h.messages.at(-1).url, null);
 });

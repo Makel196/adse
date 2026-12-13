@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { clipNativeSiteSlot, createNativeSiteWatchController, observeNativeSiteSlot, parseNativeSiteWatchState, parseNativeSiteWatchStatus, supportsInlineNativeSiteWatch, supportsNativeSiteWatch, validNativeSiteLayout, type NativeSiteLayout } from "../services/nativeSiteWatchService";
+import { clipNativeSiteSlot, createNativeSiteWatchController, observeNativeSiteSlot, parseNativeSiteWatchState, parseNativeSiteWatchStatus, parseNativeSiteCastStatus, supportsNativeSiteCast, supportsInlineNativeSiteWatch, supportsNativeSiteWatch, validNativeSiteLayout, type NativeSiteLayout } from "../services/nativeSiteWatchService";
 
 const film = "https://www.hdfilmcehennemi.nl/the-thing-sey-1-hd-hdf-hdf-7/";
 const token = "a".repeat(32);
 function fixture() {
-  const model = { visible: true, current: true, token, supported: true, inline: false, canControl: true, syncs: 0, layouts: [] as Record<string, unknown>[], now: 1000, next: 0, failSession: false, sent: [] as string[], status: [] as string[], messages: [] as string[], states: [] as any[], localStarts: [] as any[], closed: [] as any[] };
+  const model = { visible: true, current: true, token, supported: true, inline: false, castSupported: false, canControl: true, syncs: 0, layouts: [] as Record<string, unknown>[], now: 1000, next: 0, failSession: false, sent: [] as string[], status: [] as string[], messages: [] as string[], states: [] as any[], castStates: [] as Array<{ status: string; message: string }>, localStarts: [] as any[], closed: [] as any[] };
   const events = new EventTarget();
   const documentEvents = new EventTarget();
   const timers = new Map<number, () => void>(); let timerId = 0;
@@ -14,9 +14,11 @@ function fixture() {
     onStatus: (status, message) => { model.status.push(status); model.messages.push(message); },
     onState: state => model.states.push(state), onLocalStart: state => model.localStarts.push(state), onClosed: state => model.closed.push(state),
     onSync: () => { model.syncs++; },
+    onCastStatus: (status, message) => model.castStates.push({ status, message }),
   }, {
     events, documentEvents, visible: () => model.visible, token: () => model.token, supported: () => model.supported,
     inlineSupported: () => model.inline, postLayout: message => { model.layouts.push(message); return true; },
+    castSupported: () => model.castSupported,
     newSession: () => { if (model.failSession) throw new Error("Unavailable randomUUID"); return `aaaaaaaa-aaaa-4aaa-8aaa-${String(++model.next).padStart(12, "0")}`; },
     send: uri => model.sent.push(uri), now: () => model.now,
     setTimer: callback => { const id = ++timerId; timers.set(id, callback); return id; }, clearTimer: id => { timers.delete(id as number); },
@@ -25,7 +27,9 @@ function fixture() {
   const session = () => new URL(model.sent.findLast(uri => uri.includes("action=open"))!).searchParams.get("session")!;
   const status = (value = "ready", id = session(), changes = {}) => fire("adse-site-watch-status", { session: id, status: value, message: value, ...changes });
   const state = (changes = {}, id = session()) => fire("adse-site-watch-state", { session: id, sequence: 1, playing: false, position: 0, rate: 1, ...changes });
-  return { model, player, events, documentEvents, session, status, state, timers, timeout: () => { for (const callback of [...timers.values()]) callback(); } };
+  const castStatus = (status: string, id = session(), message = status) => fire("adse-site-watch-cast", { session: id, status, message });
+  const observation = (changes = {}, id = session()) => fire("adse-site-watch-observed", { session: id, sequence: 1, playing: false, position: 0, rate: 1, observed: true, ...changes });
+  return { model, player, events, documentEvents, session, status, state, observation, castStatus, timers, timeout: () => { for (const [id, callback] of [...timers]) { timers.delete(id); callback(); } } };
 }
 
 describe("bounded native site watch", () => {
@@ -197,6 +201,129 @@ describe("bounded native site watch", () => {
     assert.equal(f.player.apply({ playing: true, position: 1, rate: Infinity }), false);
     assert.equal(f.model.sent.length, count);
     f.player.dispose();
+  });
+});
+
+describe("explicit current-film native Cast", () => {
+  it("opens active TV controls without resetting measurement or arming a false connection timeout", () => {
+    const f = fixture(); f.model.inline = true; f.model.castSupported = true; f.player.open(); f.status(); f.state({ playing: true });
+    f.player.cast(); f.castStatus("connected");
+    const statuses = f.model.castStates.length, sent = f.model.sent.length;
+    assert.equal(f.player.cast(), true);
+    assert.equal(f.model.sent.length, sent + 1);
+    assert.equal(new URL(f.model.sent.at(-1)!).searchParams.get("action"), "cast");
+    assert.equal(f.model.castStates.length, statuses, "opening TV management is not a new connection");
+    assert.equal(f.timers.size, 0);
+    f.observation({ sequence: 2, playing: true, position: 45 });
+    assert.equal(f.player.getCurrentTime(), 45);
+    f.timeout();
+    assert.equal(f.model.castStates.length, statuses);
+    f.player.dispose();
+  });
+  it("shows changed connection feedback without retiring the active TV or repeating identical notices", () => {
+    const f = fixture(); f.model.inline = true; f.model.castSupported = true; f.player.open(); f.status(); f.state({ playing: true });
+    f.player.cast(); f.castStatus("connected");
+    const count = f.model.castStates.length;
+    const notice = "TV durdurulamadı; TV’de izleme devam ediyor.";
+    f.castStatus("connected", f.session(), notice);
+    assert.equal(f.model.castStates.length, count + 1);
+    assert.deepEqual(f.model.castStates.at(-1), { status: "connected", message: notice });
+    f.castStatus("connected", f.session(), notice);
+    assert.equal(f.model.castStates.length, count + 1);
+    f.observation({ sequence: 2, playing: true, position: 45 });
+    assert.equal(f.player.getCurrentTime(), 45, "recoverable feedback keeps the same receiver measurement phase");
+    f.player.dispose();
+  });
+  it("uses current TV measurements for drift correction without publishing or unlocking playback", () => {
+    const f = fixture(); f.model.inline = true; f.model.castSupported = true; f.player.open(); f.status();
+    f.observation({ sequence: 1, playing: true, position: 500 });
+    assert.equal(f.player.hasStarted(), false);
+    assert.equal(f.player.getCurrentTime(), 0);
+    f.state({ sequence: 1, initial: true, playing: true, position: 10 });
+    assert.equal(f.player.hasStarted(), true, "ignored telemetry cannot consume the first real Play's sequence");
+    f.observation({ sequence: 2, position: 1 });
+    assert.equal(f.player.getCurrentTime(), 10, "phone playback cannot be replaced before a real TV connection");
+    f.player.cast(); f.castStatus("connected");
+    f.player.apply({ playing: true, position: 60, rate: 1.25 });
+    const sent = f.model.sent.length, starts = f.model.localStarts.length;
+    f.observation({ sequence: 2, playing: true, position: 55, rate: 1.25, duration: 200, volume: 0.4 });
+    assert.equal(f.player.getCurrentTime(), 55, "actual receiver drift remains measurable after remote apply");
+    assert.equal(f.player.getDuration(), 200); assert.equal(f.player.getVolume(), 0.4);
+    f.model.now += 2000;
+    assert.equal(f.player.getCurrentTime(), 57.5);
+    f.observation({ sequence: 2, position: 1 });
+    f.observation({ sequence: 1, position: 2 });
+    f.observation({ sequence: 3, position: 3 }, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+    f.observation({ sequence: 3, position: 3, observed: undefined });
+    f.observation({ sequence: 3, position: 3, observed: false });
+    assert.equal(f.player.getCurrentTime(), 57.5);
+    f.castStatus("disconnected"); f.observation({ sequence: 3, position: 4 });
+    assert.equal(f.player.getCurrentTime(), 57.5, "retired receiver telemetry cannot overwrite the local target");
+    assert.equal(f.model.states.length, 0); assert.equal(f.model.localStarts.length, starts);
+    assert.equal(f.model.sent.length, sent, "measurement itself never sends native transport or room state");
+    f.player.dispose(); f.observation({ sequence: 4, position: 1 });
+  });
+  it("rejects ambiguous or malformed measurement flags", () => {
+    const base = { session: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", sequence: 1, playing: true, position: 20, rate: 1 };
+    assert.deepEqual(parseNativeSiteWatchState({ ...base, observed: true }), { ...base, observed: true });
+    for (const extra of [{ observed: false }, { observed: "true" }, { observed: 1 }, { observed: true, initial: true }, { observed: true, initial: false }])
+      assert.equal(parseNativeSiteWatchState({ ...base, ...extra }), null);
+  });
+  it("advertises Cast only on Android2.12+ and parses exact local statuses without media or device payloads", () => {
+    for (const ua of ["ADSEAndroid/2.12", "Android ADSEAndroid/2.12.0", "ADSEAndroid/2.13 ADSEDistribution/Play", "ADSEAndroid/3.0"]) assert.equal(supportsNativeSiteCast(ua), true);
+    for (const ua of ["ADSEAndroid/2.11", "Chrome/150 Android", "ADSEAndroid/2.12-beta", "ADSEAndroidish/2.12", "ADSEAndroid/999999999999999999999999.0"]) assert.equal(supportsNativeSiteCast(ua), false);
+    const base = { session: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", status: "connected", message: "Film TV’de oynatılıyor." };
+    for (const status of ["opening", "connected", "error", "disconnected"]) assert.deepEqual(parseNativeSiteCastStatus({ ...base, status }), { ...base, status });
+    for (const invalid of [{ ...base, mediaUrl: "https://private.invalid/movie.mp4" }, { ...base, device: "TV" }, { ...base, message: "x".repeat(321) }, { ...base, session: "other" }, { ...base, status: "playing" }, { ...base, message: true }, {}, null,
+      Object.assign(Object.create(base), { first: 1, second: 2, third: 3 })]) assert.equal(parseNativeSiteCastStatus(invalid), null);
+  });
+  it("requires an explicit tap after this phone's real Play and sends only the nonce-bound session action", () => {
+    const f = fixture(); f.model.inline = true; f.model.castSupported = true;
+    assert.equal(f.player.cast(), false); f.player.open(); assert.equal(f.player.cast(), false);
+    f.status("ready", f.session(), { presentation: "player" });
+    f.player.apply({ playing: true, position: 90, rate: 1 }); assert.equal(f.player.cast(), false, "remote follow cannot unlock first Cast");
+    f.state({ playing: true, position: 90 }); const stateCount = f.model.states.length;
+    f.castStatus("connected"); assert.equal(f.model.castStates.length, 0, "connection cannot appear without an explicit current opening attempt");
+    f.model.canControl = false;
+    assert.equal(f.player.cast(), true, "each viewer can choose its own TV without room playback ownership");
+    const request = new URL(f.model.sent.at(-1)!);
+    assert.deepEqual([...request.searchParams.keys()].sort(), ["action", "session", "token"]);
+    assert.equal(request.searchParams.get("action"), "cast"); assert.equal(request.searchParams.get("session"), f.session()); assert.equal(request.searchParams.get("token"), token);
+    assert.equal(f.model.states.length, stateCount, "opening the TV picker never publishes play or seek");
+    assert.equal(f.model.castStates.at(-1)?.status, "opening"); assert.equal(f.timers.size, 1);
+    f.castStatus("opening"); assert.equal(f.timers.size, 0);
+    f.castStatus("connected"); assert.equal(f.model.castStates.at(-1)?.status, "connected");
+    const connectedCount = f.model.castStates.length; f.castStatus("connected"); assert.equal(f.model.castStates.length, connectedCount);
+    f.castStatus("error", f.session(), "TV bağlantısı kurulamadı; telefonda devam edebilirsin.");
+    assert.equal(f.model.castStates.at(-1)?.status, "error"); assert.equal(f.player.isReady(), true); assert.equal(f.player.isPlaying(), true);
+    f.player.dispose();
+  });
+  it("accepts a native fullscreen opening attempt but retires connected callbacks after terminal state or lost readiness", () => {
+    const f = fixture(); f.model.inline = true; f.model.castSupported = true; f.player.open(); f.status(); f.state({ playing: true });
+    f.castStatus("opening"); f.castStatus("connected"); assert.equal(f.model.castStates.at(-1)?.status, "connected");
+    f.castStatus("disconnected"); const count = f.model.castStates.length;
+    f.castStatus("connected"); assert.equal(f.model.castStates.length, count);
+    f.castStatus("opening"); f.status("unsupported"); const unavailable = f.model.castStates.length;
+    f.castStatus("connected"); assert.equal(f.model.castStates.length, unavailable);
+    f.player.dispose();
+  });
+  it("rejects stale, hidden, unstarted and wrong-scope Cast events and retires its acknowledgement timer", () => {
+    const f = fixture(); f.model.inline = true; f.model.castSupported = true; f.player.open(); f.status();
+    f.castStatus("connected"); assert.equal(f.model.castStates.length, 0);
+    f.state({ playing: true }); f.player.cast(); const before = f.model.castStates.length;
+    f.castStatus("connected", "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb");
+    f.events.dispatchEvent(Object.assign(new Event("adse-site-watch-cast"), { detail: { session: f.session(), status: "connected", message: "", mediaUrl: "private" } }));
+    f.model.visible = false; f.castStatus("connected"); assert.equal(f.player.cast(), false);
+    f.model.visible = true; f.model.token = "b".repeat(32); f.castStatus("connected"); assert.equal(f.player.cast(), false);
+    f.model.token = token; f.model.current = false; f.castStatus("connected"); assert.equal(f.model.castStates.length, before);
+    f.model.current = true; const old = f.session(); f.status("opening"); assert.equal(f.timers.size, 0);
+    f.castStatus("connected"); assert.equal(f.model.castStates.length, before, "document reload clears its local Play unlock");
+    f.status(); f.state({ playing: true, sequence: 2 }); f.player.cast(); f.timeout();
+    assert.equal(f.model.castStates.at(-1)?.status, "error"); assert.equal(f.player.isReady(), true);
+    f.player.cast(); f.player.dispose(); const count = f.model.castStates.length;
+    assert.equal(f.timers.size, 0); f.castStatus("connected", old); f.timeout(); assert.equal(f.model.castStates.length, count);
+    const legacy = fixture(); legacy.model.inline = true; legacy.player.open(); legacy.status(); legacy.state({ playing: true });
+    assert.equal(legacy.player.cast(), false); legacy.castStatus("connected"); assert.equal(legacy.model.castStates.length, 0); legacy.player.dispose();
   });
 });
 

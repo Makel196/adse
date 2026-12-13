@@ -4,9 +4,11 @@ const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const TOKEN = /^[a-f0-9]{32}$/;
 export type NativeSiteWatchStatus = "opening" | "ready" | "unsupported" | "closed" | "error";
 export type NativeSitePresentation = "page" | "player" | "fullscreen";
+export type NativeSiteCastStatus = "opening" | "connected" | "error" | "disconnected";
+export interface NativeSiteCastStatusEvent { session: string; status: NativeSiteCastStatus; message: string }
 export interface SitePlayback { playing: boolean; position: number; rate: number }
 interface SiteLocalMedia { duration?: number; volume?: number }
-export interface NativeSiteWatchState extends SitePlayback, SiteLocalMedia { session: string; sequence: number; initial?: boolean }
+export interface NativeSiteWatchState extends SitePlayback, SiteLocalMedia { session: string; sequence: number; initial?: boolean; observed?: true }
 export interface NativeSiteWatchStatusEvent extends SiteLocalMedia { session: string; status: NativeSiteWatchStatus; message: string; presentation?: NativeSitePresentation }
 export interface NativeSiteLayout {
   x: number; y: number; width: number; height: number;
@@ -27,6 +29,7 @@ function nativeAtLeast(userAgent: string, minor: number): boolean {
 }
 export const supportsNativeSiteWatch = (userAgent: string) => nativeAtLeast(userAgent, 7);
 export const supportsInlineNativeSiteWatch = (userAgent: string) => nativeAtLeast(userAgent, 9);
+export const supportsNativeSiteCast = (userAgent: string) => nativeAtLeast(userAgent, 12);
 
 function validLocalMedia(value: Record<string, unknown>): boolean {
   return (value.duration === undefined || typeof value.duration === "number" && Number.isFinite(value.duration) && value.duration >= 0 && value.duration <= SITE_WATCH_MAX_POSITION) &&
@@ -136,9 +139,10 @@ export function observeNativeSiteSlot(slot: HTMLElement, send: (layout: NativeSi
 export function parseNativeSiteWatchState(value: unknown): NativeSiteWatchState | null {
   if (!object(value) || typeof value.session !== "string" || !UUID.test(value.session) || !validPlayback(value) ||
     typeof value.sequence !== "number" || !Number.isSafeInteger(value.sequence) || value.sequence < 1 ||
-    value.initial !== undefined && typeof value.initial !== "boolean" || !validLocalMedia(value)) return null;
+    value.initial !== undefined && typeof value.initial !== "boolean" ||
+    value.observed !== undefined && (value.observed !== true || Object.hasOwn(value, "initial")) || !validLocalMedia(value)) return null;
   return { session: value.session, sequence: value.sequence, playing: value.playing as boolean, position: value.position as number, rate: value.rate as number,
-    ...(typeof value.initial === "boolean" ? { initial: value.initial } : {}), ...localMedia(value as unknown as SiteLocalMedia) };
+    ...(typeof value.initial === "boolean" ? { initial: value.initial } : {}), ...(value.observed === true ? { observed: true as const } : {}), ...localMedia(value as unknown as SiteLocalMedia) };
 }
 
 export function parseNativeSiteWatchStatus(value: unknown): NativeSiteWatchStatusEvent | null {
@@ -150,6 +154,14 @@ export function parseNativeSiteWatchStatus(value: unknown): NativeSiteWatchStatu
     ...(value.presentation === undefined ? {} : { presentation: value.presentation as NativeSitePresentation }), ...localMedia(value as unknown as SiteLocalMedia) };
 }
 
+export function parseNativeSiteCastStatus(value: unknown): NativeSiteCastStatusEvent | null {
+  if (!object(value) || Object.keys(value).length !== 3 || !Object.hasOwn(value, "session") || !Object.hasOwn(value, "status") || !Object.hasOwn(value, "message") ||
+    typeof value.session !== "string" || !UUID.test(value.session) ||
+    typeof value.status !== "string" || !["opening", "connected", "error", "disconnected"].includes(value.status) ||
+    typeof value.message !== "string" || value.message.length > 320) return null;
+  return { session: value.session, status: value.status as NativeSiteCastStatus, message: value.message };
+}
+
 interface SiteWatchDependencies {
   events: Pick<EventTarget, "addEventListener" | "removeEventListener">;
   documentEvents: Pick<EventTarget, "addEventListener" | "removeEventListener">;
@@ -157,6 +169,7 @@ interface SiteWatchDependencies {
   token(): string;
   supported(): boolean;
   inlineSupported?(): boolean;
+  castSupported?(): boolean;
   postLayout?(message: Record<string, unknown>): boolean;
   newSession(): string;
   send(uri: string): void;
@@ -171,6 +184,7 @@ interface SiteWatchOptions {
   onStatus(status: NativeSiteWatchStatus, message: string, presentation?: NativeSitePresentation | null): void;
   onState(state: SitePlayback): void;
   onSync?(): void;
+  onCastStatus?(status: NativeSiteCastStatus, message: string): void;
   /** A local Play may arrive in the first baseline after a ready-triggered follow command. */
   onLocalStart?(state: SitePlayback): void;
   onClosed(state: SitePlayback): void;
@@ -182,6 +196,7 @@ function browserDependencies(): SiteWatchDependencies {
     token: () => document.documentElement.dataset.introToken ?? "",
     supported: () => supportsNativeSiteWatch(navigator.userAgent),
     inlineSupported: () => supportsInlineNativeSiteWatch(navigator.userAgent),
+    castSupported: () => supportsNativeSiteCast(navigator.userAgent),
     postLayout: message => {
       const bridge = (window as Window & { adseSiteLayout?: { postMessage(message: string): void } }).adseSiteLayout;
       if (!bridge || typeof bridge.postMessage !== "function") return false;
@@ -212,6 +227,13 @@ export function createNativeSiteWatchController(options: SiteWatchOptions, depen
   let lastLayout: NativeSiteLayout | null = null;
   let layoutKey = "";
   let acknowledgement: unknown = null;
+  let castAcknowledgement: unknown = null;
+  let castPhase: "opening" | "connected" | null = null;
+  let castConnectedMessage = "";
+  const clearCastAcknowledgement = () => {
+    if (castAcknowledgement !== null) clearTimer(castAcknowledgement);
+    castAcknowledgement = null;
+  };
   const clearAcknowledgement = () => {
     if (acknowledgement !== null) clearTimer(acknowledgement);
     acknowledgement = null;
@@ -239,13 +261,15 @@ export function createNativeSiteWatchController(options: SiteWatchOptions, depen
     if (state.duration !== undefined) duration = state.duration;
     if (state.volume !== undefined) volume = state.volume;
   };
-  const request = (action: "close" | "status" | "apply" | "volume" | "fullscreen", fields = "") => {
+  const request = (action: "close" | "status" | "apply" | "volume" | "fullscreen" | "cast", fields = "") => {
     if (!session || !validPage()) return false;
     try { environment.send(`adse://site-watch?action=${action}&session=${session}${fields}&token=${nonce}`); return true; }
     catch { return false; }
   };
   const ended = (notify: boolean, message = "Film penceresi kapandı.", status: "closed" | "error" = "closed") => {
     clearAcknowledgement();
+    clearCastAcknowledgement();
+    castPhase = null;
     flushLayout(true);
     const previous = sample();
     session = null; ready = false; locallyStarted = false; applied = false; sequence = 0;
@@ -264,8 +288,13 @@ export function createNativeSiteWatchController(options: SiteWatchOptions, depen
   const onState: EventListener = event => {
     const state = parseNativeSiteWatchState((event as CustomEvent).detail);
     if (!validPage() || !ready || !state || state.session !== session || state.sequence <= sequence) return;
+    if (state.observed && (!locallyStarted || castPhase !== "connected" || !environment.castSupported?.() || !environment.inlineSupported?.())) return;
     sequence = state.sequence;
     updateMedia(state);
+    if (state.observed) {
+      playback = { playing: state.playing, position: state.position, rate: state.rate, at: environment.now() };
+      return;
+    }
     const firstLocalPlay = state.playing && !locallyStarted;
     if (state.playing) locallyStarted = true;
     if (state.initial && applied) {
@@ -286,6 +315,7 @@ export function createNativeSiteWatchController(options: SiteWatchOptions, depen
     if (state.status === "opening" || state.presentation !== undefined && state.presentation !== presentation) layoutKey = "";
     if (state.presentation !== undefined) presentation = state.presentation;
     ready = state.status === "ready";
+    if (!ready) { clearCastAcknowledgement(); castPhase = null; }
     if (state.status === "opening") { locallyStarted = false; applied = false; playback = { ...sample(), playing: false, at: environment.now() }; }
     options.onStatus(state.status, state.message, presentation);
     flushLayout();
@@ -303,11 +333,29 @@ export function createNativeSiteWatchController(options: SiteWatchOptions, depen
     else if (value.action === "rate" && Object.keys(value).length === 3 && typeof value.rate === "number" &&
       [0.75, 1, 1.25, 1.5, 2].includes(value.rate)) options.onState({ ...previous, rate: value.rate });
   };
+  const onCast: EventListener = event => {
+    const state = parseNativeSiteCastStatus((event as CustomEvent).detail);
+    if (!validPage() || !ready || !environment.castSupported?.() || !environment.inlineSupported?.() || !locallyStarted || !state || state.session !== session) return;
+    if (state.status === "connected") {
+      if (castPhase !== "opening" && castPhase !== "connected" || castPhase === "connected" && state.message === castConnectedMessage) return;
+      castConnectedMessage = state.message;
+    }
+    castPhase = state.status === "opening" || state.status === "connected" ? state.status : null;
+    clearCastAcknowledgement();
+    options.onCastStatus?.(state.status, state.message);
+  };
+  // Older frontends must never mistake passive receiver telemetry for room controls.
+  const onObserved: EventListener = event => {
+    const value: unknown = (event as CustomEvent).detail;
+    if (object(value) && value.observed === true) onState(event);
+  };
   const hidden = () => { if (!environment.visible()) close(); };
   const background = () => close();
   environment.events.addEventListener("adse-site-watch-state", onState);
+  environment.events.addEventListener("adse-site-watch-observed", onObserved);
   environment.events.addEventListener("adse-site-watch-status", onStatus);
   environment.events.addEventListener("adse-site-watch-control", onControl);
+  environment.events.addEventListener("adse-site-watch-cast", onCast);
   environment.events.addEventListener("adse-app-hidden", background);
   environment.events.addEventListener("pagehide", background);
   environment.documentEvents.addEventListener("visibilitychange", hidden);
@@ -357,6 +405,23 @@ export function createNativeSiteWatchController(options: SiteWatchOptions, depen
     fullscreen(): boolean {
       return !!environment.inlineSupported?.() && ready && locallyStarted && presentation !== "page" && request("fullscreen");
     },
+    /** No URL is exposed to the primary WebView; native owns the explicit TV selection. */
+    cast(): boolean {
+      if (!environment.castSupported?.() || !environment.inlineSupported?.() || !ready || !locallyStarted || !validPage() || !session) return false;
+      if (castPhase === "connected") return request("cast");
+      clearCastAcknowledgement();
+      castPhase = "opening";
+      const expected = session;
+      options.onCastStatus?.("opening", "TV seçimi isteniyor…");
+      castAcknowledgement = setTimer(() => {
+        castAcknowledgement = null;
+        if (session === expected && validPage()) { castPhase = null; options.onCastStatus?.("error", "TV seçimi açılamadı. Yeniden deneyebilirsin."); }
+      }, 15000);
+      if (request("cast")) return true;
+      clearCastAcknowledgement();
+      castPhase = null;
+      return false;
+    },
     close, status: () => request("status"),
     getCurrentTime: position,
     isPlaying: () => playback.playing,
@@ -367,10 +432,12 @@ export function createNativeSiteWatchController(options: SiteWatchOptions, depen
     isReady: () => ready && validPage(),
     hasStarted: () => locallyStarted,
     dispose() {
-      close(false); clearAcknowledgement(); alive = false;
+      close(false); clearAcknowledgement(); clearCastAcknowledgement(); alive = false;
       environment.events.removeEventListener("adse-site-watch-state", onState);
+      environment.events.removeEventListener("adse-site-watch-observed", onObserved);
       environment.events.removeEventListener("adse-site-watch-status", onStatus);
       environment.events.removeEventListener("adse-site-watch-control", onControl);
+      environment.events.removeEventListener("adse-site-watch-cast", onCast);
       environment.events.removeEventListener("adse-app-hidden", background);
       environment.events.removeEventListener("pagehide", background);
       environment.documentEvents.removeEventListener("visibilitychange", hidden);

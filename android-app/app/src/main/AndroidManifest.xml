@@ -22,6 +22,7 @@
         <!-- Registration starts only after the user explicitly enables notifications. -->
         <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
         <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
+        <meta-data android:name="com.google.android.gms.cast.framework.OPTIONS_PROVIDER_CLASS_NAME" android:value="app.adse.couple.AdseCastOptions" />
         <!-- Keep the HTTP v1 registration-token contract; do not opt into FID messaging. -->
         <meta-data android:name="firebase_messaging_installation_id_enabled" android:value="false" />
         <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="adse_new_changes" />

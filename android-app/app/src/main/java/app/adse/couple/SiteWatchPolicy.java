@@ -146,6 +146,7 @@ public final class SiteWatchPolicy {
             }
             if (("close".equals(action) || "status".equals(action)) && fields.size() == 3) return new Request(action, session, null, false, 0, 1);
             if ("fullscreen".equals(action) && gesture && fields.size() == 3) return new Request(action, session, null, false, 0, 1);
+            if ("cast".equals(action) && gesture && fields.size() == 3) return new Request(action, session, null, false, 0, 1);
             if ("volume".equals(action) && (fields.size() == 4 || fields.size() == 5 && "1".equals(fields.get("unmute")))) {
                 String volumeText = fields.get("value");
                 if (volumeText == null || !volumeText.matches("(?:0|1)(?:\\.[0-9]{1,6})?")) return null;

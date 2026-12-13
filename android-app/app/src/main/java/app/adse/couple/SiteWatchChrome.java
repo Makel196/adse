@@ -74,7 +74,7 @@ final class SiteWatchChrome {
         ((TextView)fullscreenExit.getChildAt(0)).setText("↙");
         fullscreenTop=new LinearLayout(activity); fullscreenTop.setGravity(Gravity.CENTER_VERTICAL); fullscreenTop.setPadding(dp(16),dp(8),dp(8),dp(20));
         cinemaTitle=text("adse.",10); cinemaTitle.setLetterSpacing(0); cinemaTitle.setTypeface(font,Typeface.BOLD); fullscreenTop.addView(cinemaTitle,new LinearLayout.LayoutParams(0,dp(44),1)); cinemaTitle.setGravity(Gravity.CENTER_VERTICAL);
-        tv=button("TV’ye yansıt",()->{ reveal(); displaySettings.run(); });
+        tv=button("Filmi TV’ye gönder",()->{ reveal(); displaySettings.run(); });
         iconButton(tv,"cast",0xFFF8F1F5); iconButton((TextView)fullscreenExit.getChildAt(0),"collapse",0xFFF8F1F5);
         fullscreenTop.addView(tv,new LinearLayout.LayoutParams(dp(44),dp(44))); fullscreenTop.addView(fullscreenExit,new LinearLayout.LayoutParams(dp(44),dp(44)));
         fullscreenTransport=new LinearLayout(activity); fullscreenTransport.setGravity(Gravity.CENTER);
@@ -120,6 +120,8 @@ final class SiteWatchChrome {
         for(TextView item:new TextView[]{caption,title,subtitle}) item.setTextColor(ink);
         retry.setTextColor(ink); retry.setBackground(new SoftDrawable(soft,dp(12))); paintClose(pageClose);
         for(TextView item:new TextView[]{clock,durationClock,viewer,cinemaTitle,backTen,forwardTen,tv,speed,quiet,volumeButton,sync}) item.setTextColor(0xFFF8F1F5);
+        android.text.SpannableString brand=new android.text.SpannableString("adse.");
+        brand.setSpan(new android.text.style.ForegroundColorSpan(dark?0xFFF198B1:0xFFB83F60),4,5,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); cinemaTitle.setText(brand);
         play.setTextColor(0xFF301620); play.setTextSize(22); play.setBackground(new SoftDrawable(0xFFF6A0BC,dp(12)));
         for(TextView item:new TextView[]{backTen,forwardTen,tv}) item.setBackground(new SoftDrawable(0x17FFFFFF,dp(12)));
         TextView exitFace=(TextView)fullscreenExit.getChildAt(0); exitFace.setTextColor(0xFFF8F1F5); exitFace.setBackground(new SoftDrawable(0x66372B3D,dp(12)));

@@ -4,7 +4,7 @@ import { Icon } from "@/components/atoms/Icon";
 import { Surface } from "@/components/atoms/Surface";
 import { Squircle } from "@/components/atoms/Squircle";
 import { colors, radii } from "@/constants/theme";
-import { createNativeSiteWatchController, observeNativeSiteSlot, supportsInlineNativeSiteWatch, supportsNativeSiteWatch, type NativeSitePresentation, type NativeSiteWatchController, type NativeSiteWatchStatus } from "@/services/nativeSiteWatchService";
+import { createNativeSiteWatchController, observeNativeSiteSlot, supportsInlineNativeSiteWatch, supportsNativeSiteWatch, supportsNativeSiteCast, type NativeSiteCastStatus, type NativeSitePresentation, type NativeSiteWatchController, type NativeSiteWatchStatus } from "@/services/nativeSiteWatchService";
 import type { SharedPlayerHandle, SharedVideoPlayerProps } from "./SharedVideoPlayer.types";
 import { WatchPlayerChrome } from "./WatchPlayerChrome";
 
@@ -18,12 +18,15 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
   const slotObserver = useRef<ReturnType<typeof observeNativeSiteSlot> | null>(null);
   const readiness = useRef(false);
   const currentPresentation = useRef<NativeSitePresentation | null>(null);
+  const castAttempt = useRef<"opening" | "connected" | "closed">("closed");
   const [status, setStatus] = useState<NativeSiteWatchStatus>("closed");
   const [presentation, setPresentation] = useState<NativeSitePresentation | null>(null);
   const [message, setMessage] = useState("");
   const [bridgeReady, setBridgeReady] = useState(false);
+  const [cast, setCast] = useState<{ status: NativeSiteCastStatus; message: string } | null>(null);
   const supported = typeof navigator !== "undefined" && supportsNativeSiteWatch(navigator.userAgent);
   const inline = typeof navigator !== "undefined" && supportsInlineNativeSiteWatch(navigator.userAgent);
+  const castSupported = typeof navigator !== "undefined" && supportsNativeSiteCast(navigator.userAgent);
   useEffect(() => {
     const update = () => { setBridgeReady(/^[a-f0-9]{32}$/.test(document.documentElement.dataset.introToken ?? "")); slotObserver.current?.refresh(); };
     update(); window.addEventListener("adse-intro-ready", update);
@@ -31,8 +34,9 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
   }, []);
   useLayoutEffect(() => {
     active.current = { key, alive: true };
-    setStatus("closed"); setMessage(""); setPresentation(null);
+    setStatus("closed"); setMessage(""); setPresentation(null); setCast(null);
     readiness.current = false; currentPresentation.current = null;
+    castAttempt.current = "closed";
     callbacks.current.onReadyChange?.(false);
     callbacks.current.onPresentationChange?.(null);
     const isCurrent = () => active.current.alive && active.current.key === key;
@@ -42,6 +46,7 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
       onStatus(next, text, view = null) {
         if (!isCurrent()) return;
         setStatus(next); setMessage(text);
+        if (next !== "ready") { setCast(null); castAttempt.current = "closed"; }
         if (view !== currentPresentation.current) {
           currentPresentation.current = view; setPresentation(view);
           callbacks.current.onPresentationChange?.(view);
@@ -56,6 +61,16 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
       },
       onState(state) { if (isCurrent() && callbacks.current.connected !== false) callbacks.current.onPlayback(state.playing, state.position, state.rate); },
       onSync() { if (isCurrent() && callbacks.current.connected !== false) callbacks.current.chrome?.onSync(); },
+      onCastStatus(status, message) {
+        if (!isCurrent()) return;
+        setCast({ status, message });
+        if (status === "opening") castAttempt.current = "opening";
+        else if (status === "connected") {
+          const firstConnection = castAttempt.current === "opening";
+          castAttempt.current = "connected";
+          if (firstConnection && callbacks.current.connected !== false) callbacks.current.chrome?.onSync();
+        } else castAttempt.current = "closed";
+      },
       onLocalStart(state) {
         // The viewer's first real Play unlocks this phone, then follows the host.
         // A host's initial baseline must never replace the shared playback state.
@@ -109,6 +124,16 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
   function toggleFullscreen() {
     if (!controller.current?.fullscreen()) setMessage("Tam ekran açılamadı. Oynatıcı hazır olduğunda yeniden dene.");
   }
+  function castCurrentVideo() {
+    if (!active.current.alive || active.current.key !== key || props.connected === false) return;
+    if (!controller.current?.cast()) {
+      castAttempt.current = "closed";
+      setCast({ status: "error", message: "TV’ye göndermek için önce bu telefonda filmi açıp Oynat’a dokun. Ardından TV düğmesini yeniden dene." });
+    }
+  }
+  const chrome = props.chrome && castSupported ? { ...props.chrome, onCast: castCurrentVideo } : props.chrome;
+  const castReadout = cast && <p data-native-site-cast-status={cast.status} role={cast.status === "error" ? "alert" : "status"}
+    style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: cast.status === "error" ? colors.danger : colors.textSecondary }}>{cast.message || (cast.status === "opening" ? "TV seçimi açılıyor…" : cast.status === "connected" ? "Film TV’de oynatılıyor." : cast.status === "disconnected" ? "TV bağlantısı sona erdi." : "TV bağlantısı kurulamadı.")}</p>;
   const docked = presentation === "player" || presentation === "fullscreen";
   if (inline) return <div data-native-site-player style={{ width: "100%", minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
     <Squircle radius={radii.media} background="#101014" clip style={{ width: "100%", minWidth: 0 }}>
@@ -118,17 +143,18 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
         {!docked && <><Icon name="film" size={38} /><span style={{ fontSize: 13, padding: "0 16px", textAlign: "center" }}>{opening ? "Film hazırlanıyor…" : "Filmimiz burada oynayacak"}</span></>}
       </div>
     </Squircle>
-    {docked && presentation !== "fullscreen" && props.chrome && <WatchPlayerChrome chrome={props.chrome} canControl={props.canControl} connected={props.connected} onFullscreen={toggleFullscreen} />}
+    {docked && presentation !== "fullscreen" && chrome && <WatchPlayerChrome chrome={chrome} canControl={props.canControl} connected={props.connected} onFullscreen={toggleFullscreen} castLabel={castSupported ? "Filmi TV’ye gönder" : undefined} />}
     </Squircle>
     {!docked && <Surface background={colors.mintSoft} padding={14}>
       <strong style={{ fontSize: 14 }}>Filmi ADSE’de izleyelim</strong>
       <p style={{ margin: "8px 0 12px", fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>İlk açılışta sitenin Oynat düğmesine bir kez dokun. Desteklenen oynatıcı hazır olunca film bu alana gelir; sohbetiniz ve kontrolleriniz ADSE’de kalır.</p>
       <Button fullWidth icon="play-video" disabled={!bridgeReady || props.connected === false || opening} onClick={open}>{opening ? "Oynatıcı hazırlanıyor…" : "Filmi bu telefonda aç"}</Button>
-      {props.chrome && <Button fullWidth variant="secondary" icon="share" style={{ marginTop: 8 }} onClick={props.chrome.onCast}>Önce TV’ye yansıt</Button>}
+      {props.chrome && !castSupported && <Button fullWidth variant="secondary" icon="share" style={{ marginTop: 8 }} onClick={props.chrome.onCast}>Önce TV’ye yansıt</Button>}
       <p style={{ margin: "10px 0 0", fontSize: 11, lineHeight: 1.6, color: colors.textSecondary }}>Her film ve alternatif oynatıcı desteklenmeyebilir.</p>
     </Surface>}
     {docked && !props.chrome && <Button fullWidth variant="secondary" disabled={status !== "ready" || props.connected === false} onClick={toggleFullscreen}>{presentation === "fullscreen" ? "Tam ekrandan çık" : "Bu telefonda tam ekran"}</Button>}
     {message && !(docked && status === "ready") && <p role={status === "error" ? "alert" : "status"} style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: status === "error" ? colors.danger : colors.textSecondary }}>{message}</p>}
+    {castReadout}
   </div>;
   return <><Surface background={colors.mintSoft} padding={16}>
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}><Icon name="film" size={30} /><strong style={{ fontSize: 14 }}>Film penceresi · Deneysel</strong></div>

@@ -21,6 +21,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
+import android.widget.Toast;
 import android.view.Gravity;
 import androidx.webkit.JavaScriptReplyProxy;
 import androidx.webkit.ScriptHandler;
@@ -51,6 +52,7 @@ public final class SiteWatchController {
     private final FrameLayout root;
     private final WebView primary;
     private final VideoFullscreen fullscreen;
+    private final NativeSiteCast cast;
     private final Listener listener;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Map<String, Frame> frames = new LinkedHashMap<>();
@@ -73,6 +75,7 @@ public final class SiteWatchController {
     private boolean playing;
     private String presentation="page";
     private boolean topStarted, localStarted;
+    private CastRequest castRequest;
     private final Runnable timeout = () -> { if (view != null && active == null) status("unsupported", "Bu oynatıcıda ortak kontrol doğrulanamadı. Her film desteklenmeyebilir."); };
     private final Runnable focusTimeout = () -> { if (focusSerial!=0) restorePage("Bu oynatıcı ADSE görünümüne geçemedi. Site görünümünde devam edebilirsin."); };
     private final Runnable chromeTick = new Runnable() { @Override public void run() { if(view!=null&&localExpanded) { updateChrome(); handler.postDelayed(this,1000); } } };
@@ -84,8 +87,22 @@ public final class SiteWatchController {
         Runnable pendingTask;
         Frame(String origin, String document, JavaScriptReplyProxy proxy) { this.origin = origin; this.document = document; this.proxy = proxy; }
     }
-    public SiteWatchController(Activity activity, FrameLayout root, WebView primary, VideoFullscreen fullscreen, Listener listener) {
-        this.activity = activity; this.root = root; this.primary=primary; this.fullscreen = fullscreen; this.listener = listener;
+    private static final class CastRequest {
+        final WebView player;
+        final SiteWatchPolicy.Request opened;
+        final Frame frame;
+        final Frame shell;
+        final int generation;
+        final String nonce;
+        int sourceSerial, pauseSerial;
+        boolean backend, connected, closed;
+        Runnable timeout;
+        CastRequest(WebView player,SiteWatchPolicy.Request opened,Frame frame,Frame shell,int generation,String nonce,int serial) {
+            this.player=player; this.opened=opened; this.frame=frame; this.shell=shell; this.generation=generation; this.nonce=nonce; sourceSerial=serial;
+        }
+    }
+    public SiteWatchController(Activity activity, FrameLayout root, WebView primary, VideoFullscreen fullscreen, NativeSiteCast cast, Listener listener) {
+        this.activity = activity; this.root = root; this.primary=primary; this.fullscreen = fullscreen; this.cast=cast; this.listener = listener;
     }
     public boolean isOpen() { return view != null; }
     public void theme(boolean dark) { this.dark=dark; if(chrome!=null) chrome.theme(dark); }
@@ -111,15 +128,19 @@ public final class SiteWatchController {
         else if ("status".equals(request.action)) status(status, message);
         else if ("volume".equals(request.action) && active!=null) changeVolume(request.value, request.unmute && localStarted);
         else if ("fullscreen".equals(request.action)) toggleFullscreen();
+        else if ("cast".equals(request.action)) chooseCast();
         else if ("apply".equals(request.action) && active != null && listener.current(mainGeneration, mainNonce)) {
             if (active.pendingTask != null) handler.removeCallbacks(active.pendingTask);
             active.pendingTask = null; active.pending = null;
             if (++commandSerial > 2147483600) { close(true); return; }
-            command(active, "rate", request.rate); command(active, "seek", request.position);
-            if (!request.playing) command(active, "pause", null);
-            else if (localStarted) command(active, "play", null);
-            else status("ready", "Bu telefonda oynatıcıdaki Oynat düğmesine bir kez dokun.");
             playing=request.playing&&localStarted; position=request.position; rate=request.rate; sampledAt=SystemClock.elapsedRealtime(); updateChrome();
+            if(castBackend()) cast.apply(playing,position,rate);
+            else if(castRequest==null||castRequest.pauseSerial==0) {
+                command(active, "rate", request.rate); command(active, "seek", request.position);
+                if (!request.playing) command(active, "pause", null);
+                else if (localStarted) command(active, "play", null);
+                else status("ready", "Bu telefonda oynatıcıdaki Oynat düğmesine bir kez dokun.");
+            }
         }
     }
     @SuppressLint("SetJavaScriptEnabled")
@@ -151,7 +172,7 @@ public final class SiteWatchController {
             armReadinessTimeout();
             player.loadUrl(request.url);
         },()->fullscreen.hide(player),()->control("toggle",null),target->control("seek",target),target->changeVolume(target,true),target->control("rate",target),()->{
-            if(view==player&&localExpanded&&listener.current(mainGeneration,mainNonce)) listener.display();
+            if(view==player&&localExpanded&&listener.current(mainGeneration,mainNonce)) chooseCast();
         },()->{
             if(view==player&&localExpanded&&listener.current(mainGeneration,mainNonce)) listener.toggleQuiet();
         },()->control("sync",null));
@@ -251,6 +272,7 @@ public final class SiteWatchController {
         }
     }
     private void restorePage(String text) {
+        cancelCast();
         handler.removeCallbacks(focusTimeout); focusSerial=0; playerFocused=false; shellFocused=false;
         if(view==null||overlay==null) return;
         if(nextCommand()) { present(active,"page"); present(shell,"page"); }
@@ -297,8 +319,130 @@ public final class SiteWatchController {
         if("player".equals(presentation)) applyDock(); else { pageLayout(); tryFocus(); }
         status(status,message);
     }
+    private double cursor() {
+        return Math.min(duration>0?duration:86400,position+(playing?Math.max(0,SystemClock.elapsedRealtime()-sampledAt)/1000.0*rate:0));
+    }
+    private boolean currentCast(CastRequest request) {
+        return request!=null&&castRequest==request&&!request.closed&&opened==request.opened&&view==request.player&&active==request.frame&&shell==request.shell&&
+            frames.get(request.frame.origin+"|"+request.frame.document)==request.frame&&localStarted&&firstPlayed&&"ready".equals(status)&&
+            mainGeneration==request.generation&&request.nonce.equals(mainNonce)&&listener.current(request.generation,request.nonce);
+    }
+    private boolean castBackend() { return currentCast(castRequest)&&castRequest.backend&&cast.active(); }
+    private boolean suppressPhoneState() { return currentCast(castRequest)&&(castRequest.backend||castRequest.pauseSerial>0); }
+    private void clearCastTimeout(CastRequest request) {
+        if(request!=null&&request.timeout!=null) handler.removeCallbacks(request.timeout);
+        if(request!=null) request.timeout=null;
+    }
+    private void castStatus(CastRequest request,String state,String text) {
+        if(!currentCast(request)||text==null||text.length()>320||!("opening".equals(state)||"connected".equals(state)||"error".equals(state)||"disconnected".equals(state))) return;
+        try { listener.event("adse-site-watch-cast",new JSONObject().put("session",request.opened.session).put("status",state).put("message",text),request.generation); }
+        catch(org.json.JSONException ignored) { /* No URL, receiver name or private media metadata crosses into ADSE. */ }
+        if(localExpanded&&!"opening".equals(state)) Toast.makeText(activity,text,Toast.LENGTH_LONG).show();
+    }
+    private void applyPhone() {
+        if(active==null||view==null||!localStarted||!listener.current(mainGeneration,mainNonce)||!nextCommand()) return;
+        double target=cursor(); position=target; sampledAt=SystemClock.elapsedRealtime();
+        command(active,"rate",rate); command(active,"seek",target); command(active,playing?"play":"pause",null);
+    }
+    private void retireCast(CastRequest request,boolean resumePhone) {
+        if(request==null||castRequest!=request) return;
+        boolean restore=resumePhone&&currentCast(request)&&!request.backend;
+        request.closed=true; clearCastTimeout(request); castRequest=null; cast.cancel();
+        if(restore) applyPhone();
+    }
+    private void cancelCast() { if(castRequest!=null) retireCast(castRequest,false); else cast.cancel(); }
+    private void castTimeout(CastRequest request,String text) {
+        clearCastTimeout(request);
+        request.timeout=()->{
+            request.timeout=null;
+            if(!currentCast(request)) return;
+            castStatus(request,"error",text); retireCast(request,request.pauseSerial>0);
+        };
+        handler.postDelayed(request.timeout,5000);
+    }
+    private void chooseCast() {
+        if(opened==null||view==null||active==null||shell==null||!playerFocused||!shellFocused||!localStarted||!firstPlayed||!"ready".equals(status)||!listener.current(mainGeneration,mainNonce)) return;
+        if(currentCast(castRequest)) {
+            if(castBackend()) cast.showConnected();
+            else castStatus(castRequest,"opening","TV isteğin hazırlanıyor…");
+            return;
+        }
+        cancelCast();
+        if(!nextCommand()) return;
+        CastRequest request=new CastRequest(view,opened,active,shell,mainGeneration,mainNonce,commandSerial); castRequest=request;
+        castStatus(request,"opening","Bu telefondaki film TV için hazırlanıyor…");
+        castTimeout(request,"Film TV için hazırlanamadı. Telefonda devam edebilir ve yeniden deneyebilirsin.");
+        command(request.frame,"cast-source",null);
+    }
+    private NativeSiteCast.Listener castListener(CastRequest request) {
+        return new NativeSiteCast.Listener() {
+            @Override public boolean current() { return currentCast(request); }
+            @Override public void status(String state,String text) {
+                if(!currentCast(request)) return;
+                castStatus(request,state,text);
+                if(("error".equals(state)||"disconnected".equals(state))&&!request.backend) retireCast(request,request.pauseSerial>0);
+            }
+            @Override public void loaded() {
+                if(!currentCast(request)||request.pauseSerial>0||request.backend||!nextCommand()) return;
+                if(request.frame.pendingTask!=null) handler.removeCallbacks(request.frame.pendingTask);
+                request.frame.pendingTask=null; request.frame.pending=null;
+                request.pauseSerial=commandSerial;
+                castTimeout(request,"Telefon oynatıcısı TV’ye devredilemedi. Telefonda devam edebilirsin.");
+                command(request.frame,"cast-pause",null);
+            }
+            @Override public void state(boolean next,double target,double speed,double total,double level,boolean publish) {
+                if(!currentCast(request)||!request.backend||!cast.active()||!SiteWatchPolicy.playback(target,speed)||!SiteWatchPolicy.media(total,level)) return;
+                playing=next; position=target; rate=speed; duration=total; volume=level; sampledAt=SystemClock.elapsedRealtime(); updateChrome();
+                if(!publish&&!request.connected) return;
+                try { publishState(mediaSample(),false,!publish); } catch(org.json.JSONException ignored) { /* Finite receiver samples only. */ }
+            }
+            @Override public void ended() {
+                if(!currentCast(request)) return;
+                position=cursor(); playing=false; sampledAt=SystemClock.elapsedRealtime(); request.backend=false; clearCastTimeout(request);
+                try { publishState(mediaSample(),false); } catch(org.json.JSONException ignored) { /* Parent preserves host-only authority. */ }
+                retireCast(request,false); updateChrome();
+            }
+            @Override public void returned() {
+                if(!currentCast(request)) return;
+                request.backend=false; clearCastTimeout(request); retireCast(request,false); applyPhone(); updateChrome();
+            }
+        };
+    }
+    private JSONObject mediaSample() throws org.json.JSONException {
+        return new JSONObject().put("playing",playing).put("position",cursor()).put("rate",rate).put("duration",duration).put("volume",volume);
+    }
+    private void castReply(JSONObject sample,String type,String origin,String document) throws org.json.JSONException {
+        CastRequest request=castRequest;
+        if(!currentCast(request)||!request.frame.origin.equals(origin)||!request.frame.document.equals(document)) return;
+        if("cast-invalidated".equals(type)) {
+            if(sample.length()!=3) return;
+            castStatus(request,"error","Film kaynağı değişti; TV bağlantısı kapatıldı. Yeni filmi telefondan açabilirsin."); retireCast(request,false); return;
+        }
+        if(!(sample.opt("serial") instanceof Number)) return;
+        if("cast-source".equals(type)) {
+            if(request.sourceSerial==0||sample.getDouble("serial")!=request.sourceSerial||!sample.has("url")) return;
+            if(sample.length()==5&&sample.isNull("url")) {
+                castStatus(request,"error","Bu oynatıcı TV’ye doğrudan aktarılamıyor. Telefonda devam edebilirsin."); retireCast(request,false); return;
+            }
+            if(sample.length()!=10||!(sample.opt("url") instanceof String)||!(sample.opt("mime") instanceof String)||!(sample.opt("playing") instanceof Boolean)||
+                !(sample.opt("position") instanceof Number)||!(sample.opt("duration") instanceof Number)||!(sample.opt("rate") instanceof Number)) return;
+            SiteCastPolicy.Source source=SiteCastPolicy.source(sample.getString("url"),sample.getString("mime"),sample.getDouble("position"),sample.getDouble("duration"),sample.getDouble("rate"),sample.getBoolean("playing"));
+            if(source==null) { castStatus(request,"error","Bu video bağlantısı TV’ye gönderilemiyor. Telefonda devam edebilirsin."); retireCast(request,false); return; }
+            request.sourceSerial=0; clearCastTimeout(request); cast.choose(source,castListener(request)); return;
+        }
+        if(!"cast-paused".equals(type)||sample.length()!=5||request.pauseSerial==0||sample.getDouble("serial")!=request.pauseSerial||!(sample.opt("paused") instanceof Boolean)) return;
+        clearCastTimeout(request);
+        if(!sample.getBoolean("paused")||!cast.handoffPaused()) {
+            castStatus(request,"error","TV’ye geçiş doğrulanamadı. Telefonda devam edebilirsin."); retireCast(request,true); return;
+        }
+        request.pauseSerial=0; request.backend=true;
+        double target=cursor(); position=target; sampledAt=SystemClock.elapsedRealtime();
+        cast.apply(playing,target,rate); cast.volume(volume,false); request.connected=true; cast.connectedStatus(); updateChrome();
+    }
     private void changeVolume(double level,boolean unmute) {
-        if(active==null||!SiteWatchPolicy.media(duration,level)||!listener.current(mainGeneration,mainNonce)||!nextCommand()) return;
+        if(active==null||!SiteWatchPolicy.media(duration,level)||!listener.current(mainGeneration,mainNonce)) return;
+        if(castBackend()) { cast.volume(level,unmute&&localStarted); return; }
+        if(!nextCommand()) return;
         try { JSONObject request=new JSONObject().put("generation",viewerGeneration).put("document",active.document).put("serial",commandSerial).put("command","volume").put("value",level);
             if(unmute&&localStarted) request.put("unmute",true);
             active.proxy.postMessage(request.toString());
@@ -326,6 +470,7 @@ public final class SiteWatchController {
     }
     /** A same-film reload is normal; every known document/proxy from the old page is revoked. */
     private boolean retirePageFrames() {
+        cancelCast();
         firstPlayed=false; focusAttempted=true; restorePage(null);
         if (retired.size() + frames.size() > 32 || ++commandSerial > 2147483600) { errorAndClose("Film sayfası çok sık yenilendi. ADSE'den yeniden açabilirsin."); return false; }
         for (Map.Entry<String, Frame> entry : frames.entrySet()) {
@@ -347,17 +492,25 @@ public final class SiteWatchController {
         if (chrome != null) { chrome.status(shortText); chrome.retry(true); }
     }
     private void receive(String text, String origin, boolean mainFrame, JavaScriptReplyProxy reply) {
-        if (text == null || text.length() > SiteWatchPolicy.MAX_MESSAGE || opened == null) return;
+        if (text == null || text.length() > SiteCastPolicy.MAX_REPLY || opened == null) return;
         try {
             JSONObject sample = new JSONObject(text);
             if (!viewerGeneration.equals(sample.optString("generation")) || !SiteWatchPolicy.nonce(sample.optString("document"))) return;
             String document = sample.getString("document"), type = sample.optString("type"), key = origin + "|" + document;
             if (retired.contains(key)) return;
+            if("cast-source".equals(type)||"cast-paused".equals(type)||"cast-invalidated".equals(type)) {
+                if(!mainFrame&&SiteWatchPolicy.playerOrigin(origin)) castReply(sample,type,origin,document);
+                return;
+            }
+            if(text.length()>SiteWatchPolicy.MAX_MESSAGE) return;
             if(!SiteWatchPolicy.playerOrigin(origin)) {
                 if(!mainFrame) return;
                 if("shell-ready".equals(type)&&sample.length()==3) {
-                    if(shell!=null&&!shell.document.equals(document)) { restorePage(null); retired.add(shell.origin+"|"+shell.document); }
-                    shell=new Frame(origin,document,reply); focusAttempted=false; tryFocus();
+                    if(shell!=null&&shell.origin.equals(origin)&&shell.document.equals(document)) { shell.proxy=reply; tryFocus(); }
+                    else {
+                        if(shell!=null) { restorePage(null); retired.add(shell.origin+"|"+shell.document); }
+                        shell=new Frame(origin,document,reply); focusAttempted=false; tryFocus();
+                    }
                 } else if("shell-gone".equals(type)&&sample.length()==3&&shell!=null&&shell.document.equals(document)) {
                     restorePage("Oynatıcı değişti. Site görünümünde yeniden hazırlanıyor…"); retired.add(key); shell=null; focusAttempted=false;
                 } else if("presentation".equals(type)&&shell!=null&&shell.document.equals(document)) acknowledge(shell,sample);
@@ -367,6 +520,7 @@ public final class SiteWatchController {
             if("presentation".equals(type)) { if(active!=null&&active.document.equals(document)&&active.origin.equals(origin)) acknowledge(active,sample); return; }
             if("media".equals(type)) {
                 if(sample.length()!=5||active==null||!active.document.equals(document)||!active.origin.equals(origin)||!(sample.opt("duration") instanceof Number)||!(sample.opt("volume") instanceof Number)||!SiteWatchPolicy.media(sample.getDouble("duration"),sample.getDouble("volume"))) return;
+                if(suppressPhoneState()) return;
                 duration=sample.getDouble("duration"); volume=sample.getDouble("volume"); updateChrome(); status(status,message); return;
             }
             if ("gone".equals(type) || "ambiguous".equals(type)) {
@@ -376,6 +530,7 @@ public final class SiteWatchController {
                     retired.add(key); frames.remove(key);
                 }
                 if (active != null && active.origin.equals(origin) && ("ambiguous".equals(type) || active.document.equals(document))) {
+                    cancelCast();
                     firstPlayed=false; restorePage(null); focusAttempted=false;
                     active = null; localStarted = false; status("opening", "Oynatıcı değişti; ortak kontrol yeniden doğrulanıyor…");
                     handler.removeCallbacks(timeout); handler.postDelayed(timeout, 20000);
@@ -385,6 +540,7 @@ public final class SiteWatchController {
             }
             if ("blocked".equals(type)) {
                 if (sample.length() == 3 && active != null && active.origin.equals(origin) && active.document.equals(document)) {
+                    cancelCast();
                     playing=false; localStarted=false; firstPlayed=false; focusAttempted=false; restorePage(null); updateChrome();
                     status("ready", "Bu telefonda sitenin Oynat düğmesine yeniden dokun. Ardından film ADSE'ye geçer.");
                 }
@@ -397,8 +553,10 @@ public final class SiteWatchController {
             Frame frame = frames.get(key);
             if (frame == null) { if (!"ready".equals(type) || frames.size() >= 8) return; frame = new Frame(origin, document, reply); frames.put(key, frame); }
             frame.proxy = reply;
+            if(active==frame&&suppressPhoneState()) return;
             if ("ready".equals(type)) {
                 if (active != null && active != frame) {
+                    cancelCast();
                     commandSerial++; command(active, "pause", null); command(frame, "pause", null);
                     retired.add(active.origin + "|" + active.document); retired.add(key); active = null; localStarted = false;
                     status("unsupported", "Birden fazla oynatıcı çerçevesi var; ADSE'den yeniden açabilirsin."); return;
@@ -414,7 +572,7 @@ public final class SiteWatchController {
                     frame.pendingTask = () -> {
                         pendingFrame.pendingTask = null;
                         JSONObject pending = pendingFrame.pending; pendingFrame.pending = null;
-                        if (active != pendingFrame || view == null || !listener.current(mainGeneration, mainNonce) || pending == null) return;
+                        if (active != pendingFrame || view == null || !listener.current(mainGeneration, mainNonce) || pending == null || suppressPhoneState()) return;
                         try {
                             pendingFrame.lastMessage = SystemClock.elapsedRealtime();
                             if (pending.getBoolean("playing")) localStarted = true;
@@ -434,12 +592,16 @@ public final class SiteWatchController {
             publishState(sample, false);
         } catch (Exception ignored) { /* Bounded untrusted data never grants any app capability. */ }
     }
-    private void publishState(JSONObject sample, boolean initial) throws Exception {
+    private void publishState(JSONObject sample, boolean initial) throws org.json.JSONException {
+        publishState(sample,initial,false);
+    }
+    private void publishState(JSONObject sample, boolean initial,boolean observed) throws org.json.JSONException {
         if (opened == null || ++sequence > 2147483600) return;
         JSONObject value = new JSONObject().put("session", opened.session).put("sequence", sequence).put("playing", sample.getBoolean("playing"))
             .put("position", sample.getDouble("position")).put("rate", sample.getDouble("rate")).put("duration",sample.getDouble("duration")).put("volume",sample.getDouble("volume"));
         if (initial) value.put("initial", true);
-        listener.event("adse-site-watch-state", value, mainGeneration);
+        else if(observed) value.put("observed",true);
+        listener.event(observed?"adse-site-watch-observed":"adse-site-watch-state", value, mainGeneration);
     }
     private void command(Frame frame, String action, Double value) {
         try {
@@ -454,6 +616,7 @@ public final class SiteWatchController {
     }
     public void onResume() { if (view != null) view.onResume(); }
     public void close(boolean report) {
+        cancelCast();
         WebView previous = view;
         view = null;
         if(chrome!=null) chrome.dispose();
@@ -476,6 +639,7 @@ public final class SiteWatchController {
     }
     private void errorAndClose(String text) { status("error", text); close(false); }
     private void status(String value, String text) {
+        if(!"ready".equals(value)) cancelCast();
         status = value; message = text;
         updateChrome();
         if (chrome != null) chrome.status(text);

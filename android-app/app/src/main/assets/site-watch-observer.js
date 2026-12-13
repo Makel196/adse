@@ -11,6 +11,9 @@
   let documentId = randomId();
   let video = null, frame = null, announced = false, serial = 0, suppressUntil = 0, scanTimer = null, ambiguous = false;
   let expected = null, started = false, focused = null, dead = false;
+  let castStarted = false, encryptedSeen = false;
+  let castResource = {}, castCapture = null;
+  let capturedResource = false;
   let observedSizes = [], nestedFrame = null, nestedDocument = null, observedWrapper = null;
   const observedLoads = new Set();
   const scheduleScan = () => { if (!dead && scanTimer === null) scanTimer = setTimeout(scan, 200); };
@@ -200,6 +203,9 @@
   }
   function changed(event) {
     if (!video || dead) return;
+    if (["encrypted", "waitingforkey"].includes(event?.type)) { encryptedSeen = true; castCapture = null; invalidateCastResource(); return; }
+    if (["loadstart", "emptied"].includes(event?.type)) { invalidateCastResource(); resetCastResource(); return; }
+    if (event?.type === "playing" && !video.paused && !video.ended) castStarted = true;
     if (!video.paused && !video.ended) started = true;
     if (!announced && video.readyState >= 1 && duration() > 0 && video.seekable?.length > 0 && valid(video.currentTime, video.playbackRate)) {
       announced = true; send("ready"); return;
@@ -218,7 +224,63 @@
     }
     send("state");
   }
-  const events = ["loadedmetadata", "canplay", "durationchange", "volumechange", "progress", "play", "pause", "seeked", "ratechange", "ended"];
+  const events = ["loadedmetadata", "canplay", "durationchange", "volumechange", "progress", "play", "playing", "pause", "seeked", "ratechange", "ended", "encrypted", "waitingforkey", "loadstart", "emptied"];
+  function invalidateCastResource() {
+    if (!capturedResource) return;
+    capturedResource = false;
+    post("cast-invalidated");
+  }
+  function resetCastResource() { castStarted = false; encryptedSeen = false; castResource = {}; castCapture = null; capturedResource = false; }
+  function castVideoReady() {
+    try {
+      if (shell || !video?.isConnected || !announced || !started || !castStarted || encryptedSeen || video.mediaKeys ||
+        video.readyState < 1 || !(video.seekable?.length > 0) || !valid(video.currentTime, video.playbackRate)) return false;
+      if (focused && !verifyPresentation(focused)) return false;
+      if (document.documentElement && verificationFrames(document.documentElement).some(verificationVisible)) return false;
+      const container = document.getElementById("videoplayer");
+      const elements = container instanceof HTMLVideoElement ? [container] : Array.from(container?.querySelectorAll("video") ?? []);
+      const candidates = elements.filter(item => item instanceof HTMLVideoElement && visible(item));
+      return candidates.length === 1 && candidates[0] === video;
+    } catch { return false; }
+  }
+  function castSource() {
+    // The native host requests this once from a real Cast action. Ordinary observation
+    // and playback never read a media address or copy headers, cookies or credentials.
+    try {
+      if (!castVideoReady()) return { url: null };
+      const selected = video.currentSrc;
+      if (typeof selected !== "string" || !selected || selected.length > 4096 || selected.includes("#") || !/^https:\/\//i.test(selected) || /^https:\/\/[^/]*@/i.test(selected)) return { url: null };
+      const address = new URL(selected);
+      if (address.protocol !== "https:" || !address.hostname || address.username || address.password || address.hash || address.href.length > 4096) return { url: null };
+      const types = { "video/mp4": "video/mp4", "video/webm": "video/webm", "video/ogg": "video/ogg", "application/x-mpegurl": "application/x-mpegURL", "application/vnd.apple.mpegurl": "application/x-mpegURL", "application/dash+xml": "application/dash+xml" };
+      const declaredType = element => {
+        const type = element.getAttribute?.("type")?.split(";")[0].trim().toLowerCase();
+        return Object.hasOwn(types, type) ? types[type] : null;
+      };
+      let declared = declaredType(video);
+      if (!declared) {
+        const sources = video.querySelectorAll?.("source") ?? [];
+        if (sources.length > 32) return { url: null };
+        const matches = new Set();
+        for (const source of sources) {
+          if (source.parentElement !== video) continue;
+          const candidate = source.getAttribute?.("src");
+          if (typeof candidate !== "string" || !candidate || candidate.length > 4096) continue;
+          try {
+            if (new URL(candidate, video.baseURI ?? document.baseURI).href !== address.href) continue;
+            const mime = declaredType(source); if (mime) matches.add(mime);
+          } catch { /* An unselected or malformed source cannot provide the selected media type. */ }
+        }
+        if (matches.size > 1) return { url: null };
+        declared = matches.values().next().value ?? null;
+      }
+      const extension = address.pathname.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase();
+      const extensions = { mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", ogg: "video/ogg", ogv: "video/ogg", m3u8: "application/x-mpegURL", mpd: "application/dash+xml" };
+      const mime = declared ?? (Object.hasOwn(extensions, extension) ? extensions[extension] : null);
+      if (!mime) return { url: null };
+      return { url: address.href, position: video.currentTime, duration: duration(), rate: video.playbackRate, playing: !video.paused && !video.ended, mime };
+    } catch { return { url: null }; }
+  }
   function scan() {
     scanTimer = null;
     if (dead) return;
@@ -250,12 +312,12 @@
     const selected = candidates.length === 1 ? candidates[0] : null;
     if (video === selected && video?.isConnected) {
       if (focused && !maintainFocus()) {
-        restore(); for (const event of events) video.removeEventListener(event, changed); post("gone"); video = null; announced = false; expected = null; started = false; documentId = randomId();
+        restore(); for (const event of events) video.removeEventListener(event, changed); post("gone"); video = null; announced = false; expected = null; started = false; resetCastResource(); documentId = randomId();
       }
       return;
     }
     if (video) { restore(); for (const event of events) video.removeEventListener(event, changed); post("gone"); }
-    video = selected; announced = false; expected = null; started = false; documentId = randomId();
+    video = selected; announced = false; expected = null; started = false; resetCastResource(); documentId = randomId();
     if (candidates.length > 1 && !ambiguous) post("ambiguous");
     ambiguous = candidates.length > 1;
     if (video) { for (const event of events) video.addEventListener(event, changed); changed(); }
@@ -265,6 +327,28 @@
     let command; try { command = JSON.parse(event.data); } catch { return; }
     if (!command || command.generation !== generation || command.document !== documentId ||
       !Number.isSafeInteger(command.serial) || command.serial < 1 || command.serial < serial || command.serial > 2147483647) return;
+    if (command.command === "cast-source") {
+      if (Object.keys(command).length !== 4 || command.serial <= serial) return;
+      serial = command.serial;
+      castCapture = null;
+      const source = castSource();
+      if (source.url) { castCapture = { video, resource: castResource }; capturedResource = true; }
+      post("cast-source", { serial, ...source });
+      return;
+    }
+    if (command.command === "cast-pause") {
+      if (Object.keys(command).length !== 4 || command.serial <= serial) return;
+      serial = command.serial;
+      const captured = castCapture; castCapture = null;
+      let paused = false;
+      if (captured?.video === video && captured.resource === castResource && castVideoReady()) {
+        suppressUntil = performance.now() + 1500;
+        expected = { serial, playing: false, position: video.currentTime, rate: video.playbackRate, at: performance.now(), pending: new Set(["pause"]) };
+        try { video.pause(); paused = video.paused === true; } catch { /* The native host will keep phone playback on failure. */ }
+      }
+      post("cast-paused", { serial, paused });
+      return;
+    }
     if (command.command === "present") {
       if (Object.keys(command).length !== 5 || !["player", "page"].includes(command.mode)) return;
       serial = command.serial;
@@ -309,7 +393,7 @@
   window.addEventListener("pagehide", () => {
     if (dead) return;
     restore(); if (shell && frame) post("shell-gone"); else if (video) post("gone");
-    dead = true; sizes?.disconnect(); wrapperChanges?.disconnect();
+    dead = true; castCapture = null; sizes?.disconnect(); wrapperChanges?.disconnect();
     for (const element of observedLoads) element.removeEventListener("load", scheduleScan);
     observedLoads.clear();
   });
