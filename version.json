@@ -1,14 +1,14 @@
 {
-  "version": "2.12.2",
-  "buildId": "2.12.2-20261213080449352",
-  "builtAt": "2026-12-13T08:04:49.352Z",
+  "version": "2.13.0",
+  "buildId": "2.13.0-20261213140552747",
+  "builtAt": "2026-12-13T14:05:52.747Z",
   "android": {
-    "runtimeVersion": "2.12.2",
-    "version": "2.12.2",
-    "versionCode": 15,
-    "sha256": "9cb4c030be8a9120d2d859346e42003bfc706c5a4e3111d50bd1ad3a49563e06",
-    "size": 5533027,
-    "url": "https://github.com/Makel196/adse/releases/download/v2.12.2/ADSE.apk"
+    "runtimeVersion": "2.13.0",
+    "version": "2.13.0",
+    "versionCode": 16,
+    "sha256": "5e11dc5198f262ac4395d814cb06fead0e3c6d5271952badfd7817f88f9a9ee0",
+    "size": 5535144,
+    "url": "https://github.com/Makel196/adse/releases/download/v2.13.0/ADSE.apk"
   },
-  "notes": "Küçük ve tam ekran oynatıcı ikonları aynı çizimlerle eşlendi; Ses, Hız, Eşitle ve Gizli düğmeleri hizalandı. YouTube videoları yalnız resmi YouTube oynatıcısında açılır. Android 2.12.2 güncellemesini kurun."
+  "notes": "TV’ye yalnızca video gönderilir. Desteklenen siteler ADSE’de, YouTube videoları kendi oynatıcısında açılır. Keşfet’te 24 fikirden dilediğinizi seçin, kendi planınızı ekleyin ve yaptıklarınızı işaretleyin. Android 2.13.0 güncellemesini kurun."
 }
