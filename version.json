@@ -1,14 +1,14 @@
 {
-  "version": "2.12.0",
-  "buildId": "2.12.0-20261213064438357",
-  "builtAt": "2026-12-13T06:44:38.357Z",
+  "version": "2.12.1",
+  "buildId": "2.12.1-20261213072731158",
+  "builtAt": "2026-12-13T07:27:31.158Z",
   "android": {
-    "runtimeVersion": "2.12",
-    "version": "2.12.0",
-    "versionCode": 13,
-    "sha256": "bf73452d26d534bd2ef9d9d6d08243d30a1ba759a92e6d068c07c67ea9476a4c",
-    "size": 5483188,
-    "url": "https://github.com/Makel196/adse/releases/download/v2.12.0/ADSE.apk"
+    "runtimeVersion": "2.12.1",
+    "version": "2.12.1",
+    "versionCode": 14,
+    "sha256": "4b646681547606cb97e862a008a9131c78654e40a436bef676b3775a19666712",
+    "size": 5524599,
+    "url": "https://github.com/Makel196/adse/releases/download/v2.12.1/ADSE.apk"
   },
-  "notes": "Desteklenen film videoları için uygulama içi TV seçimi ve Google Cast aktarımı eklendi. Telefon ve TV aynı Wi-Fi’da olmalı. Android 2.12.0 güncellemesini kurun."
+  "notes": "Tam ekran simgeleri ortalandı ve adse. yazısı büyütüldü. Boş alana dokunarak kontrolleri açıp gizleyebilirsin; hız seçimindeki tik kaldırıldı. Android 2.12.1 güncellemesini kurun."
 }
