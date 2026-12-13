@@ -8,6 +8,7 @@ import type { CoupleAppState, LoveNoteItem as LoveNote } from "../../../shared/t
 import { mergeAppState } from "./mergeState";
 import { parseMusic, serializeMusic, type MusicContent } from "./music";
 import { MAX_POEM_LENGTH, parsePoem, serializePoem, type PoemContent } from "./poetry";
+import type { AppNotification } from "./notifications";
 
 const source = buildSync({
   entryPoints: [fileURLToPath(new URL("../store/AppContext.tsx", import.meta.url))],
@@ -26,6 +27,7 @@ const source = buildSync({
     "@/hooks/useCloudAccount",
     "@/services/cloudService",
     "@/services/soundService",
+    "@/services/playerQuietService",
   ],
 }).outputFiles[0].text;
 
@@ -36,6 +38,7 @@ interface MusicActions {
   updatePoem(id: string, input: PoemContent): boolean;
   deleteLoveNote(id: string): void;
   exportStateJson(): string;
+  notifications: { items: AppNotification[]; unreadCount: number };
 }
 
 const draft: MusicContent = {
@@ -52,10 +55,13 @@ function note(id: string, text: string): LoveNote {
 // Run the real provider's public callbacks with inert React effects and external
 // services. Actions update stateRef synchronously, so no renderer is needed to
 // inspect their exported state and actual persistence calls.
-function setup(initial = createInitialAppState(), initialTime = 1_000) {
+function setup(initial = createInitialAppState(), initialTime = 1_000, options: { quiet?: boolean; notificationItems?: AppNotification[] } = {}) {
   let now = initialTime;
   const saves: CoupleAppState[] = [];
   const sounds: string[] = [];
+  const notificationItems = options.notificationItems ?? [];
+  let onNew: ((items: AppNotification[]) => void) | undefined;
+  let inviteItems: AppNotification[] = [];
   const react = {
     createContext: () => ({ Provider: {} }),
     useCallback: (callback: unknown) => callback,
@@ -77,8 +83,14 @@ function setup(initial = createInitialAppState(), initialTime = 1_000) {
       saveStoredState: (next: CoupleAppState) => saves.push(JSON.parse(JSON.stringify(next))),
     },
     "@/hooks/useAppUpdates": { useAppUpdates: () => ({}) },
-    "@/hooks/useNotifications": { useNotifications: () => ({ items: [], unreadCount: 0, refresh: async () => {}, markRead: async () => {}, addRelease() {}, setOpen() {} }) },
-    "@/hooks/useWatchInvitations": { useWatchInvitations: () => ({ state: { open: false }, open() {}, accept: async () => {}, decline: async () => {}, dismiss() {}, retry() {} }) },
+    "@/hooks/useNotifications": { useNotifications: (input: { onNew?: typeof onNew }) => {
+      onNew = input.onNew;
+      return { items: notificationItems, unreadCount: notificationItems.filter(item => !item.read).length, refresh: async () => {}, markRead: async () => {}, addRelease() {}, setOpen() {} };
+    } },
+    "@/hooks/useWatchInvitations": { useWatchInvitations: (input: { items: AppNotification[] }) => {
+      inviteItems = input.items;
+      return { state: { open: false }, open() {}, accept: async () => {}, decline: async () => {}, dismiss() {}, retry() {} };
+    } },
     "@/hooks/useCloudAccount": {
       useCloudAccount: () => ({
         loading: false,
@@ -92,6 +104,7 @@ function setup(initial = createInitialAppState(), initialTime = 1_000) {
     },
     "@/services/cloudService": {},
     "@/services/soundService": { playSound(cue: string) { sounds.push(cue); } },
+    "@/services/playerQuietService": { isPlayerQuiet: () => options.quiet === true, usePlayerQuiet: () => options.quiet === true },
   };
   const module = { exports: {} };
   const scope = vm.createContext({
@@ -114,6 +127,8 @@ function setup(initial = createInitialAppState(), initialTime = 1_000) {
     actions,
     saves,
     sounds,
+    inviteItems: () => inviteItems,
+    emitNotifications: (items: AppNotification[]) => onNew?.(items),
     state: () => JSON.parse(actions.exportStateJson()) as CoupleAppState,
     setTime: (time: number) => { now = time; },
   };
@@ -211,6 +226,29 @@ describe("music store actions", () => {
     assert.ok(deleted.lastModifiedAt > edited.lastModifiedAt);
     assert.equal(mergeAppState(deleted, initial).loveNotes[0].deleted, true);
     assert.equal(mergeAppState(initial, deleted).loveNotes[0].deleted, true);
+  });
+});
+
+describe("quiet player notification presentation", () => {
+  it("keeps inbox data and real writes while suppressing notification sound and automatic invitations", () => {
+    const item: AppNotification = { id: "private-invite", kind: "activity", category: "watch", action: "invited", title: "Birlikte izleme daveti", body: "Katıl", actor: "adil", createdAt: 100, read: false, entityId: "invite" };
+    const poem = note("poem", serializePoem({ title: "", body: "Bir dize", poet: "" }));
+    const initial = { ...createInitialAppState(), loveNotes: [poem] };
+    const quiet = setup(initial, 1000, { quiet: true, notificationItems: [item] });
+    assert.equal(quiet.actions.notifications.items[0], item);
+    assert.equal(quiet.actions.notifications.unreadCount, 1);
+    assert.equal(quiet.inviteItems().length, 0);
+    quiet.emitNotifications([item]);
+    assert.equal(quiet.actions.updatePoem(poem.id, { title: "", body: "Yeni bir dize", poet: "" }), true);
+    assert.equal(quiet.saves.length, 1, "quiet changes presentation, not saving or syncing world data");
+    assert.equal(parsePoem(quiet.state().loveNotes[0].text)?.body, "Yeni bir dize");
+    assert.deepEqual(quiet.sounds, []);
+    assert.equal(quiet.actions.notifications.unreadCount, 1);
+
+    const normal = setup(initial, 1000, { notificationItems: [item] });
+    assert.deepEqual(normal.inviteItems(), [item]);
+    normal.emitNotifications([item]);
+    assert.deepEqual(normal.sounds, ["note"]);
   });
 });
 

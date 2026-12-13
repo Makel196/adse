@@ -297,6 +297,8 @@ export function createNativeSiteWatchController(options: SiteWatchOptions, depen
     if (value.action === "toggle" && Object.keys(value).length === 2) options.onState({ ...previous, playing: !previous.playing });
     else if (value.action === "seek" && Object.keys(value).length === 3 && typeof value.position === "number" &&
       Number.isFinite(value.position) && value.position >= 0 && value.position <= SITE_WATCH_MAX_POSITION) options.onState({ ...previous, position: value.position });
+    else if (value.action === "rate" && Object.keys(value).length === 3 && typeof value.rate === "number" &&
+      [0.75, 1, 1.25, 1.5, 2].includes(value.rate)) options.onState({ ...previous, rate: value.rate });
   };
   const hidden = () => { if (!environment.visible()) close(); };
   const background = () => close();

@@ -1,8 +1,8 @@
 {
-  "runtimeVersion": "2.9",
-  "version": "2.9.0",
-  "versionCode": 10,
-  "sha256": "7eb42ca5375e8d67a848b2508475f7b25b81fce09f3b6703614463a6f6881177",
-  "size": 3051145,
-  "url": "https://github.com/Makel196/adse/releases/download/v2.9.0/ADSE.apk"
+  "runtimeVersion": "2.10",
+  "version": "2.10.0",
+  "versionCode": 11,
+  "sha256": "cbb0158df3bdb0d765f49478d57e785ce4cb658fad9e25f8174db91e0b0fd062",
+  "size": 3051207,
+  "url": "https://github.com/Makel196/adse/releases/download/v2.10.0/ADSE.apk"
 }

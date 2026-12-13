@@ -7,6 +7,7 @@ import vm from "node:vm";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { parseWatchSource } from "./watchTogether";
+import type { SharedPlayerChrome } from "../components/organisms/SharedVideoPlayer/SharedVideoPlayer.types";
 
 const bundle = (await build({
   entryPoints: [fileURLToPath(new URL("../components/organisms/SharedVideoPlayer/SharedVideoPlayer.tsx", import.meta.url))],
@@ -15,18 +16,31 @@ const bundle = (await build({
   alias: { "@": fileURLToPath(new URL("../", import.meta.url)), "@shared": fileURLToPath(new URL("../../../shared", import.meta.url)) },
 })).outputFiles[0].text;
 
-function render(url: string, userAgent = "Android ADSEAndroid/2.7", canControl = true) {
+function render(url: string, userAgent = "Android ADSEAndroid/2.7", canControl = true, chrome?: SharedPlayerChrome) {
   const module = { exports: {} as { SharedVideoPlayer: React.ComponentType<any> } };
   vm.runInNewContext(bundle, { module, exports: module.exports, require: createRequire(import.meta.url),
     window: { location: { origin: "https://makel196.github.io" } }, navigator: { userAgent }, URL, URLSearchParams,
   });
   return renderToStaticMarkup(React.createElement(module.exports.SharedVideoPlayer, {
     source: parseWatchSource(url), scopeKey: "private-room+owner", sessionId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-    connected: true, canControl, onReady() {}, onPlayback() {}, onError() {}, onAutoplayBlocked() {},
+    connected: true, canControl, chrome, onReady() {}, onPlayback() {}, onError() {}, onAutoplayBlocked() {},
   }));
 }
 
 describe("shared player source isolation and full screen", () => {
+  it("uses ADSE controls for direct video but keeps its YouTube chrome outside the untouched official iframe", () => {
+    const chrome: SharedPlayerChrome = { playing: false, position: 0, duration: 300, volume: 60, rate: 1, quiet: false, ready: true, canSync: true, localPlaybackRequired: false,
+      onTogglePlayback() {}, onSeek() {}, onVolumeChange() {}, onSync() {}, onEnableLocalPlayback() {}, onCast() {}, onRateChange() {}, onQuietChange() {} };
+    const direct = render("https://media.example.invalid/movie.mp4", undefined, true, chrome);
+    assert.ok(!/<video[^>]*\scontrols(?:=|\s|>)/.test(direct));
+    assert.match(direct, /data-player-overlay="true"/); assert.match(direct, /aria-label="10 saniye geri"/);
+    assert.match(direct, /aria-label="TV’ye ekranı yansıt"/);
+    const youtube = render("https://youtu.be/M7lc1UVf-VE", undefined, true, chrome);
+    assert.match(youtube, /[?&](?:amp;)?controls=1(?:&|"|$)/);
+    assert.match(youtube, /allowfullscreen=""/i);
+    assert.ok(youtube.indexOf("data-watch-player-chrome") > youtube.indexOf("</iframe>"));
+    assert.ok(!youtube.includes("data-player-overlay"));
+  });
   it("keeps official YouTube embeds inside the shared player with full-screen permission", () => {
     const html = render("https://youtu.be/M7lc1UVf-VE");
     assert.match(html, /<iframe[^>]+youtube\.com\/embed\/M7lc1UVf-VE/);

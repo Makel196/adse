@@ -43,6 +43,9 @@ public final class SiteWatchController {
     public interface Listener {
         boolean current(int generation, String nonce);
         void event(String type, JSONObject detail, int generation);
+        void display();
+        boolean quiet();
+        void toggleQuiet();
     }
     private final Activity activity;
     private final FrameLayout root;
@@ -147,7 +150,11 @@ public final class SiteWatchController {
             status("opening", "Film sayfası yeniden açılıyor…");
             armReadinessTimeout();
             player.loadUrl(request.url);
-        },()->fullscreen.hide(player),()->control("toggle",null),target->control("seek",target),target->changeVolume(target,true));
+        },()->fullscreen.hide(player),()->control("toggle",null),target->control("seek",target),target->changeVolume(target,true),target->control("rate",target),()->{
+            if(view==player&&localExpanded&&listener.current(mainGeneration,mainNonce)) listener.display();
+        },()->{
+            if(view==player&&localExpanded&&listener.current(mainGeneration,mainNonce)) listener.toggleQuiet();
+        });
         chrome.theme(dark);
         player.setWebChromeClient(new WebChromeClient() {
             @Override public void onPermissionRequest(PermissionRequest permission) { permission.deny(); }
@@ -212,8 +219,8 @@ public final class SiteWatchController {
             FrameLayout.LayoutParams content = new FrameLayout.LayoutParams(-1, -1); content.topMargin = dp(108);
             overlay.addView(player, content); overlay.addView(chrome.page, new FrameLayout.LayoutParams(-1, dp(108)));
             FrameLayout.LayoutParams controls=new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM); overlay.addView(chrome.fullscreenPanel,controls); chrome.fullscreenPanel.setVisibility(View.GONE);
-            FrameLayout.LayoutParams leave=new FrameLayout.LayoutParams(dp(44),dp(44),Gravity.TOP|Gravity.RIGHT); leave.topMargin=dp(8); leave.rightMargin=dp(8);
-            overlay.addView(chrome.fullscreenExit,leave); chrome.fullscreenExit.setVisibility(View.GONE);
+            overlay.addView(chrome.fullscreenTransport,new FrameLayout.LayoutParams(-1,-2,Gravity.CENTER));
+            overlay.addView(chrome.fullscreenTop,new FrameLayout.LayoutParams(-1,-2,Gravity.TOP));
             root.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
             status("opening", "Film penceresi açılıyor. Her telefonda oynatıcıdan başlat; tam ekran bu telefona özeldir.");
             armReadinessTimeout(); player.loadUrl(request.url);
@@ -254,9 +261,10 @@ public final class SiteWatchController {
     private void pageLayout() {
         if(view==null||overlay==null||chrome==null) return;
         overlay.interactive(true); overlay.clip(0,0,0,0,0);
+        overlay.fullscreenTouch(null,null,null); chrome.fullscreen(false,false,false);
         overlay.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));
         FrameLayout.LayoutParams content=new FrameLayout.LayoutParams(-1,-1); content.topMargin=dp(108); view.setLayoutParams(content);
-        chrome.page.setVisibility(View.VISIBLE); chrome.fullscreenPanel.setVisibility(View.GONE); chrome.fullscreenExit.setVisibility(View.GONE);
+        chrome.page.setVisibility(View.VISIBLE);
     }
     private void applyDock() {
         if(view==null||overlay==null||layout==null||!playerFocused||!shellFocused||localExpanded||fullscreen.isShowing()) return;
@@ -266,7 +274,7 @@ public final class SiteWatchController {
         FrameLayout.LayoutParams bounds=new FrameLayout.LayoutParams(next.width,next.height,Gravity.TOP|Gravity.LEFT); bounds.leftMargin=next.left; bounds.topMargin=next.top; overlay.setLayoutParams(bounds);
         FrameLayout.LayoutParams content=new FrameLayout.LayoutParams(next.childWidth,next.childHeight,Gravity.TOP|Gravity.LEFT); content.leftMargin=next.childLeft; content.topMargin=next.childTop; view.setLayoutParams(content);
         overlay.clip(next.childWidth,next.childHeight,next.childLeft,next.childTop,dp(14)); overlay.interactive(layout.visible);
-        chrome.page.setVisibility(View.GONE); chrome.fullscreenPanel.setVisibility(View.GONE); chrome.fullscreenExit.setVisibility(View.GONE);
+        overlay.fullscreenTouch(null,null,null); chrome.fullscreen(false,false,false); chrome.page.setVisibility(View.GONE);
     }
     private SiteWatchPolicy.Placement mapLayout(SiteWatchPolicy.Layout layout) {
         int[] origin=new int[2],host=new int[2]; root.getLocationOnScreen(origin); primary.getLocationOnScreen(host);
@@ -279,8 +287,9 @@ public final class SiteWatchController {
         fullscreen.expand(player,()->view==player&&listener.current(mainGeneration,mainNonce),()->{
             localExpanded=true; presentation="fullscreen"; overlay.interactive(true); overlay.clip(0,0,0,0,0);
             overlay.setLayoutParams(new FrameLayout.LayoutParams(-1,-1)); player.setLayoutParams(new FrameLayout.LayoutParams(-1,-1));
-            chrome.page.setVisibility(View.GONE); chrome.fullscreenPanel.setVisibility(View.VISIBLE); chrome.fullscreenExit.setVisibility(View.VISIBLE); updateChrome(); handler.post(chromeTick); status(status,message);
-        },()->{ handler.removeCallbacks(chromeTick); localExpanded=false; presentation="player"; applyDock(); status(status,message); });
+            overlay.fullscreenTouch(chrome::hidden,chrome::reveal,chrome::reveal);
+            chrome.page.setVisibility(View.GONE); updateChrome(); handler.post(chromeTick); status(status,message);
+        },()->{ handler.removeCallbacks(chromeTick); if(chrome!=null) chrome.fullscreen(false,false,false); if(overlay!=null) overlay.fullscreenTouch(null,null,null); localExpanded=false; presentation="player"; applyDock(); status(status,message); });
     }
     public void onFullscreenRestored() {
         if(view==null||localExpanded) return;
@@ -298,11 +307,17 @@ public final class SiteWatchController {
     private void control(String action,Double target) {
         if(opened==null||layout==null||!layout.canControl||active==null||!localStarted||!listener.current(mainGeneration,mainNonce)||!localExpanded) return;
         try { JSONObject request=new JSONObject().put("session",opened.session).put("action",action);
-            if(target!=null) { if(!SiteWatchPolicy.playback(target,1)) return; request.put("position",target); }
+            if("rate".equals(action)) { if(target==null||!SiteWatchPolicy.rateOption(target)) return; request.put("rate",target); }
+            else if("seek".equals(action)) { if(target==null||!SiteWatchPolicy.playback(target,1)) return; request.put("position",target); }
+            else if(!"toggle".equals(action)||target!=null) return;
             listener.event("adse-site-watch-control",request,mainGeneration);
         } catch(org.json.JSONException ignored) { /* Only finite primary controls; the room remains authoritative. */ }
     }
-    private void updateChrome() { if(chrome!=null) chrome.media(playing,Math.min(duration>0?duration:86400,position+(playing?Math.max(0,SystemClock.elapsedRealtime()-sampledAt)/1000.0*rate:0)),duration,volume,layout!=null&&layout.canControl); }
+    private void updateChrome() { if(chrome!=null) {
+        chrome.media(playing,Math.min(duration>0?duration:86400,position+(playing?Math.max(0,SystemClock.elapsedRealtime()-sampledAt)/1000.0*rate:0)),duration,volume,rate,layout!=null&&layout.canControl,listener.quiet());
+        chrome.fullscreen(localExpanded,active!=null&&firstPlayed&&playerFocused&&shellFocused,"error".equals(status)||"unsupported".equals(status));
+    } }
+    public void quietChanged() { updateChrome(); }
     private void updateMedia(JSONObject sample) throws org.json.JSONException {
         boolean next=sample.getBoolean("playing");
         if(next&&!playing&&"page".equals(presentation)&&focusSerial==0) focusAttempted=false;
@@ -441,6 +456,7 @@ public final class SiteWatchController {
     public void close(boolean report) {
         WebView previous = view;
         view = null;
+        if(chrome!=null) chrome.dispose();
         for (Frame frame : frames.values()) if (frame.pendingTask != null) handler.removeCallbacks(frame.pendingTask);
         if (previous != null) {
             commandSerial++; for (Frame frame : frames.values()) command(frame, "pause", null);
@@ -461,6 +477,7 @@ public final class SiteWatchController {
     private void errorAndClose(String text) { status("error", text); close(false); }
     private void status(String value, String text) {
         status = value; message = text;
+        updateChrome();
         if (chrome != null) chrome.status(text);
         if (opened == null) return;
         try { listener.event("adse-site-watch-status", new JSONObject().put("session", opened.session).put("status", value).put("message", text).put("presentation",presentation).put("duration",duration).put("volume",volume), mainGeneration); }

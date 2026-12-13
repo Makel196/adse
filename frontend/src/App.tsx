@@ -20,6 +20,7 @@ import { AppProvider } from "@/store/AppContext";
 import { CloudProvider } from "@/store/CloudContext";
 import { useSoundInteractions } from "@/hooks/useSoundInteractions";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
+import { usePlayerQuiet } from "@/services/playerQuietService";
 import {
   CloudAccess,
   capturePendingCloudInvite,
@@ -35,6 +36,7 @@ function frameRadius() {
 }
 
 export function AppShell() {
+  const playerQuiet = usePlayerQuiet();
   const [shellRadius, setShellRadius] = useState(frameRadius);
   useEffect(() => {
     const media = window.matchMedia(desktopFrameQuery);
@@ -129,10 +131,10 @@ export function AppShell() {
             ) : (
               <OnboardingScreen />
             )}
-            <ToastBanner toast={toast} />
+            {!playerQuiet && <ToastBanner toast={toast} />}
             <SyncSettingsSheet />
-            <UpdateDialog />
-            <NotificationsSheet />
+            {!playerQuiet && <UpdateDialog />}
+            {!playerQuiet && <NotificationsSheet />}
           </div>
           {updates.applying ? (
             <TransitionSplash visible variant="updating" />

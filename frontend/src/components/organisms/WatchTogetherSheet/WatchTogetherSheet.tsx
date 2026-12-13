@@ -4,8 +4,8 @@ import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
 import { Input } from "@/components/atoms/Input";
 import { Surface } from "@/components/atoms/Surface";
-import { Squircle } from "@/components/atoms/Squircle";
-import { SharedVideoPlayer, type SharedPlayerHandle } from "@/components/organisms/SharedVideoPlayer";
+import { SharedVideoPlayer, type SharedPlayerHandle, type SharedPlayerChrome } from "@/components/organisms/SharedVideoPlayer";
+import { DisplayCastSheet } from "@/components/organisms/DisplayCastSheet";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { useAppStore } from "@/hooks/useAppStore";
 import { useWatchTogether } from "@/hooks/useWatchTogether";
@@ -16,18 +16,7 @@ import { newPresenceInstanceId } from "@/utils/cloudEpoch";
 import { colors } from "@/constants/theme";
 import { getRoomVoiceIceServers, isWatchTransportError } from "@/services/cloudService";
 import { inviteWatch, watchInviteScopeKey, type WatchInviteRequest } from "@/services/watchInviteService";
-import { supportsInlineNativeSiteWatch, type NativeSitePresentation } from "@/services/nativeSiteWatchService";
-
-function timeLabel(seconds: number): string {
-  const total = Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0));
-  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
-}
-function RoomRange({ label, value, max, onChange, disabled = false }: { label: string; value: number; max: number; onChange: (value: number) => void; disabled?: boolean }) {
-  return <div className="squircle-range-control">
-    <Squircle radius={3} background={colors.surfaceAlt} className="squircle-range-track"><Squircle radius={3} background={colors.primary} style={{ height: "100%", width: `${Math.min(100, value / Math.max(1, max) * 100)}%` }} /></Squircle>
-    <input className="squircle-range" type="range" min={0} max={max} step={1} value={Math.min(value, max)} disabled={disabled} aria-label={label} onChange={event => onChange(Number(event.target.value))} style={{ width: "100%", margin: 0, minHeight: 44 }} />
-  </div>;
-}
+import { acquirePlayerQuiet, usePlayerQuiet } from "@/services/playerQuietService";
 
 export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: string; onClose: () => void }) {
   const cloud = useCloudAccount();
@@ -43,7 +32,11 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
   const [error, setError] = useState<string | null>(null);
   const [playerError, setPlayerError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
-  const [sitePresentation, setSitePresentation] = useState<NativeSitePresentation | null>(null);
+  const [castOpen, setCastOpen] = useState(false);
+  const quiet = usePlayerQuiet();
+  const quietLease = useRef<ReturnType<typeof acquirePlayerQuiet> | null>(null);
+  const playerIdentity = JSON.stringify([cloud.config?.url, cloud.user?.id, cloud.room?.id, watch.scope, watch.snapshot?.sessionId]);
+  const playerIdentityRef = useRef(playerIdentity); playerIdentityRef.current = playerIdentity;
   const playerReady = useRef(false);
   const [needsPlay, setNeedsPlay] = useState(false);
   const [progress, setProgress] = useState({ position: 0, duration: 0 });
@@ -66,6 +59,11 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
   const seekPreview = useRef<{ position: number; until: number } | null>(null);
   const nativeVersion = typeof navigator === "undefined" ? null : navigator.userAgent.match(/ADSEAndroid\/(\d+)\.(\d+)/i);
   const oldAndroid = Boolean(nativeVersion && (Number(nativeVersion[1]) < 2 || Number(nativeVersion[1]) === 2 && Number(nativeVersion[2]) < 1));
+  useEffect(() => {
+    const lease = acquirePlayerQuiet(playerIdentity);
+    quietLease.current = lease; setCastOpen(false);
+    return () => { lease.dispose(); if (quietLease.current === lease) quietLease.current = null; };
+  }, [playerIdentity]);
 
   function close() {
     if (watch.isHost && watch.snapshot?.playing && connected)
@@ -123,7 +121,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
       else if (!playing) media.pause();
     }
   }
-  useEffect(() => { playerReady.current = false; setReady(false); setSitePresentation(null); setNeedsPlay(false); setPlayerError(null); seekPreview.current = null; }, [watch.snapshot?.sessionId]);
+  useEffect(() => { playerReady.current = false; setReady(false); setNeedsPlay(false); setPlayerError(null); seekPreview.current = null; }, [watch.snapshot?.sessionId]);
   useEffect(() => {
     followSnapshot();
   }, [watch.snapshot, ready, connected, watch.hostPresent]);
@@ -191,7 +189,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     finally { setBusy(false); }
   }
   function togglePlayback() {
-    if (!watch.isHost) return;
+    if (!watch.isHost || !connected || !playerReady.current) return;
     const media = player.current;
     if (!media) return;
     const playing = !watch.snapshot?.playing;
@@ -202,7 +200,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     else media.pause();
   }
   function seek(position: number) {
-    if (!watch.isHost) return;
+    if (!watch.isHost || !connected || !playerReady.current) return;
     const session = latest.current?.sessionId;
     const playing = latest.current?.playing ?? false;
     suppress.current = { playing, position, until: Date.now() + 1300 };
@@ -217,6 +215,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     }, 220);
   }
   function enableLocalPlayback() {
+    if (!connected || document.visibilityState !== "visible") return;
     const media = player.current;
     const snapshot = latest.current;
     if (!media || !snapshot) return;
@@ -229,12 +228,34 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
       } else followSnapshot();
     }).catch(() => setNeedsPlay(true));
   }
+  function changeRate(rate: number) {
+    if (!watch.isHost || !connected || !playerReady.current || ![0.75, 1, 1.25, 1.5, 2].includes(rate)) return;
+    const snapshot = latest.current;
+    if (!snapshot) return;
+    void watch.updatePlayback(snapshot.playing, player.current?.getCurrentTime() ?? watchPosition(snapshot), rate).catch(report);
+  }
+  function openCast() {
+    const expected = playerIdentity;
+    const open = () => { if (mounted.current && playerIdentityRef.current === expected) setCastOpen(true); };
+    if (document.fullscreenElement) {
+      try { void document.exitFullscreen().then(open).catch(() => setError("Tam ekrandan çıkıp TV’ye yansıt düğmesine yeniden dokun.")); }
+      catch { setError("Tam ekrandan çıkıp TV’ye yansıt düğmesine yeniden dokun."); }
+    } else open();
+  }
   const source = watch.snapshot?.source;
-  const sitePlayerControls = source?.kind === "site" && typeof navigator !== "undefined" && supportsInlineNativeSiteWatch(navigator.userAgent) && (sitePresentation === "player" || sitePresentation === "fullscreen");
+  const playerChrome: SharedPlayerChrome = {
+    playing: Boolean(watch.snapshot?.playing && watch.hostPresent), position: progress.position,
+    duration: progress.duration, volume, rate: watch.snapshot?.rate ?? 1, quiet,
+    ready, canSync: connected && watch.hostPresent, localPlaybackRequired: needsPlay && source?.kind !== "site",
+    onTogglePlayback: togglePlayback, onSeek: seek, onRateChange: changeRate,
+    onVolumeChange: value => { setVolume(value); player.current?.setVolume(value / 100, true); },
+    onSync: () => void watch.requestSync().catch(report), onEnableLocalPlayback: enableLocalPlayback, onCast: openCast,
+    onQuietChange: value => { if (playerIdentityRef.current === playerIdentity) quietLease.current?.setQuiet(value); },
+  };
   const hostName = watch.snapshot ? state.partnerProfiles?.[watch.snapshot.hostPartner]?.name || "Videoyu açan kişi" : "";
   const voiceActive = ["calling", "connecting", "connected"].includes(voice.status);
   const voiceLabel = voice.status === "connected" ? "Sesli görüşmedesiniz" : voice.status === "calling" ? "Aranıyor…" : voice.status === "connecting" ? "Ses bağlantısı kuruluyor…" : voice.status === "ringing" ? `${partnerName} arıyor` : "Sesin de yanımda olsun";
-  return <BottomSheet open title="Birlikte izleyelim" onClose={close}>
+  return <><BottomSheet open title="Birlikte izleyelim" onClose={close}>
     <audio ref={voice.remoteAudioRef} autoPlay playsInline />
     <Surface background={colors.mintSoft} padding={14}>
       <div style={{ display: "flex", gap: 10, alignItems: "center" }}><Icon name="heart" size={25} /><span style={{ minWidth: 0, overflowWrap: "anywhere" }}><strong style={{ fontSize: 13 }}>{peer ? `${partnerName} odada` : `${partnerName} bekleniyor`}</strong><span role="status" style={{ display: "block", fontSize: 11, lineHeight: 1.6, marginTop: 4 }}>{connected ? "Özel izleme odanız açık" : enabled ? "Odaya bağlanılıyor…" : "Birlikte izlemek için internet ve ortak dünyanız gerekiyor."}</span></span></div>
@@ -242,6 +263,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     <Button fullWidth variant="secondary" icon={inviteSent ? "check" : "heart"} loading={inviteBusy} disabled={!enabled || !inviteScope || !cloud.room || cloud.room.members.length < 2 || inviteSent} onClick={() => void invitePartner()}>{inviteSent ? "İzleme daveti gönderildi" : "Birlikte izlemeye davet et"}</Button>
     <p role="status" style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>{inviteSent ? `${partnerName} daveti kabul ettiğinde izleme odasına katılabilir.` : cloud.room && cloud.room.members.length < 2 ? "Sevgilin ortak dünyanıza katıldıktan sonra izleme daveti gönderebilirsin." : "Sevgiline özel davet gönder. Katıl dediğinde bu odaya gelir."}</p>
     {inviteError && <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: colors.danger }}>{inviteError}</p>}
+    {!source && <Button variant="ghost" fullWidth icon="share" onClick={openCast}>TV’ye ekranı yansıt</Button>}
     {oldAndroid ? <Surface background={colors.goldSoft} padding={15}><p style={{ fontSize: 13, lineHeight: 1.7, margin: "0 0 8px" }}>YouTube ve sesli sohbet için Android uygulamasını güncelleyin. Mevcut ADSE’nin üzerine kurulabilir.</p><a href={APK_DOWNLOAD_URL} referrerPolicy="no-referrer" style={{ color: colors.primary, fontWeight: 800, display: "inline-flex", minHeight: 44, alignItems: "center" }}>Android sürümünü güncelle</a></Surface> : <>
       {!source ? <>
         <p style={{ margin: 0, fontSize: 13, lineHeight: 1.7, color: colors.textSecondary }}>İkiniz de bu odayı açın. Videoyu odaya getiren kişi yönetir; diğer telefon onun oynatmasını, zamanını ve hızını takip eder.</p>
@@ -252,14 +274,8 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
           <strong style={{ fontSize: 13 }}>{watch.isHost ? "Odanın yöneticisi sensin" : watch.hostPresent ? `${hostName} yönetiyor` : "Yönetici odadan ayrıldı"}</strong>
           <p role="status" style={{ margin: "5px 0 0", fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>{watch.isHost ? "Başlatma, duraklatma, zaman ve hız senin telefonundan yönetilir." : watch.hostPresent ? "Oynatıcı yöneticiyi takip eder. İlk açılışta bu telefonda izlemeyi bir kez etkinleştirmen gerekebilir." : "Video beklemede. Yönetici dönebilir veya yeni bir video seçerek yeni oturum açabilirsin."} Ses ve tam ekran her telefonda ayrıdır.</p>
         </Surface>
-        <SharedVideoPlayer key={`${watch.scope}:${watch.snapshot!.sessionId}`} ref={player} source={source} sessionId={watch.snapshot!.sessionId} scopeKey={watch.scope} connected={connected} canControl={watch.isHost} onPresentationChange={setSitePresentation} onReady={() => { playerReady.current = true; setReady(true); setPlayerError(null); player.current?.setVolume(volume / 100); }} onReadyChange={value => { playerReady.current = value; setReady(value); }} onClosed={(position, rate) => { const snapshot = latest.current; const wasReady = playerReady.current; const cursor = wasReady || !snapshot ? position : watchPosition(snapshot); playerReady.current = false; setReady(false); setNeedsPlay(false); if (connected && watch.isHost) void watch.updatePlayback(false, cursor, wasReady ? rate : snapshot?.rate ?? rate).catch(report); }} onPlayback={playback} onError={setPlayerError} onAutoplayBlocked={() => setNeedsPlay(true)} />
+        <SharedVideoPlayer key={`${watch.scope}:${watch.snapshot!.sessionId}`} ref={player} source={source} sessionId={watch.snapshot!.sessionId} scopeKey={watch.scope} connected={connected} canControl={watch.isHost} chrome={playerChrome} onReady={() => { playerReady.current = true; setReady(true); setPlayerError(null); player.current?.setVolume(volume / 100); }} onReadyChange={value => { playerReady.current = value; setReady(value); }} onClosed={(position, rate) => { const snapshot = latest.current; const wasReady = playerReady.current; const cursor = wasReady || !snapshot ? position : watchPosition(snapshot); playerReady.current = false; setReady(false); setNeedsPlay(false); if (connected && watch.isHost) void watch.updatePlayback(false, cursor, wasReady ? rate : snapshot?.rate ?? rate).catch(report); }} onPlayback={playback} onError={setPlayerError} onAutoplayBlocked={() => setNeedsPlay(true)} />
         {playerError && <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: colors.danger }}>{playerError}</p>}
-        {needsPlay && source.kind !== "site" && <Button fullWidth variant="secondary" icon="play-video" onClick={enableLocalPlayback}>{watch.isHost ? "Bu telefonda videoyu başlat" : "Bu telefonda izlemeyi etkinleştir"}</Button>}
-        <div style={{ display: "grid", gridTemplateColumns: watch.isHost ? "minmax(0,1fr) minmax(0,1fr)" : "minmax(0,1fr)", gap: 8 }}>{watch.isHost && <Button fullWidth style={{ height: 56, minHeight: 56, padding: "8px 12px" }} icon={watch.snapshot?.playing ? "pause-video" : "play-video"} disabled={!ready || !connected} onClick={togglePlayback}>{watch.snapshot?.playing ? "Duraklat" : "Birlikte başlat"}</Button>}<Button fullWidth style={{ height: 56, minHeight: 56, padding: "8px 12px" }} variant="secondary" icon="sync" disabled={!connected || !watch.hostPresent} onClick={() => void watch.requestSync().catch(report)}>Aynı ana gel</Button></div>
-        {source.kind !== "site" || sitePlayerControls ? <><div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: colors.textSecondary }}><span>{timeLabel(progress.position)}</span><span>{timeLabel(progress.duration)}</span></div>
-        <RoomRange label="Video zamanı" value={progress.position} max={Math.max(1, Math.floor(progress.duration))} disabled={!watch.isHost || !ready || !connected || !progress.duration} onChange={seek} />
-        <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}><span>Video sesi</span><span>{volume}%</span></div>
-        <RoomRange label="Video ses seviyesi" value={volume} max={100} onChange={value => { setVolume(value); player.current?.setVolume(value / 100, true); }} /></> : <p style={{ margin: 0, fontSize: 11, lineHeight: 1.7, color: colors.textSecondary }}>{watch.isHost ? "Film zamanı ve hızı senin kontrolünde." : "Film zamanı ve hızı yöneticiyi takip eder; yerel değişiklikler onun konumuna geri döner."} Ses ve tam ekran yalnızca kendi telefonunu etkiler.</p>}
         {watch.canShare && <details><summary style={{ minHeight: 44, display: "flex", alignItems: "center", fontSize: 12, color: colors.primary, cursor: "pointer" }}>Başka bir video seç</summary><div style={{ display: "grid", gap: 10 }}><Input label="Yeni izleme bağlantısı" value={url} onChange={setUrl} placeholder="YouTube, film sayfası veya video bağlantısı" maxLength={4096} /><Button fullWidth loading={busy} disabled={!connected || !watch.canShare || !url.trim()} onClick={() => void shareVideo()}>Videoyu değiştir</Button></div></details>}
         <a href={source.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" style={{ fontSize: 12, minHeight: 44, display: "inline-flex", alignItems: "center", color: colors.primary }}>Videoyu kendi sitesinde aç</a>
       </>}
@@ -273,5 +289,5 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
       </Surface>
     </>}
     {(error || watch.error) && <p role="alert" style={{ fontSize: 12, color: colors.danger, lineHeight: 1.7, margin: 0 }}>{error || watch.error}</p>}
-  </BottomSheet>;
+  </BottomSheet><DisplayCastSheet open={castOpen} onClose={() => setCastOpen(false)} /></>;
 }

@@ -32,6 +32,7 @@ import {
   type CloudPresence,
 } from "@/services/cloudService";
 import { playSound } from "@/services/soundService";
+import { isPlayerQuiet } from "@/services/playerQuietService";
 import { deactivateNotificationDevice, unregisterCurrentNotificationDevice } from "@/services/notificationService";
 import {
   clearOfflineWorld,
@@ -336,7 +337,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
         setPresence(next);
         const status = next.partners[other].status;
         if (previousStatus === "offline" && status === "online")
-          playSound("partnerOnline");
+          if (!isPlayerQuiet()) playSound("partnerOnline");
         if (status !== "unknown") previousStatus = status;
       },
       () => setRemoteChange((n) => n + 1),

@@ -6,6 +6,7 @@ import { Squircle } from "@/components/atoms/Squircle";
 import { colors, radii } from "@/constants/theme";
 import { createNativeSiteWatchController, observeNativeSiteSlot, supportsInlineNativeSiteWatch, supportsNativeSiteWatch, type NativeSitePresentation, type NativeSiteWatchController, type NativeSiteWatchStatus } from "@/services/nativeSiteWatchService";
 import type { SharedPlayerHandle, SharedVideoPlayerProps } from "./SharedVideoPlayer.types";
+import { WatchPlayerChrome } from "./WatchPlayerChrome";
 
 export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayerProps>(function NativeSitePlayer(props, ref) {
   const callbacks = useRef(props); callbacks.current = props;
@@ -104,26 +105,31 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
     slotObserver.current?.refresh();
     if (!controller.current?.open()) { setStatus("error"); setMessage("Film penceresi açılamadı. Birkaç saniye sonra yeniden dene."); }
   }
+  function toggleFullscreen() {
+    if (!controller.current?.fullscreen()) setMessage("Tam ekran açılamadı. Oynatıcı hazır olduğunda yeniden dene.");
+  }
   const docked = presentation === "player" || presentation === "fullscreen";
   if (inline) return <div data-native-site-player style={{ width: "100%", minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
+    <Squircle radius={radii.media} background="#101014" clip style={{ width: "100%", minWidth: 0 }}>
     <Squircle radius={radii.media} background="#101014" clip style={{ width: "100%", aspectRatio: "16 / 9", position: "relative", overflow: "hidden" }}>
       <div ref={slot} data-native-site-slot role="img" aria-label="Birlikte izlediğimiz filmin oynatıcı alanı" aria-hidden={docked}
         style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", justifyContent: "center", alignItems: "center", gap: 10, color: "#fff" }}>
         {!docked && <><Icon name="film" size={38} /><span style={{ fontSize: 13, padding: "0 16px", textAlign: "center" }}>{opening ? "Film hazırlanıyor…" : "Filmimiz burada oynayacak"}</span></>}
       </div>
     </Squircle>
+    {docked && presentation !== "fullscreen" && props.chrome && <WatchPlayerChrome chrome={props.chrome} canControl={props.canControl} connected={props.connected} onFullscreen={toggleFullscreen} />}
+    </Squircle>
     {!docked && <Surface background={colors.mintSoft} padding={14}>
       <strong style={{ fontSize: 14 }}>Filmi ADSE’de izleyelim</strong>
       <p style={{ margin: "8px 0 12px", fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>İlk açılışta sitenin Oynat düğmesine bir kez dokun. Desteklenen oynatıcı hazır olunca film bu alana gelir; sohbetiniz ve kontrolleriniz ADSE’de kalır.</p>
       <Button fullWidth icon="play-video" disabled={!bridgeReady || props.connected === false || opening} onClick={open}>{opening ? "Oynatıcı hazırlanıyor…" : "Filmi bu telefonda aç"}</Button>
+      {props.chrome && <Button fullWidth variant="secondary" icon="share" style={{ marginTop: 8 }} onClick={props.chrome.onCast}>Önce TV’ye yansıt</Button>}
       <p style={{ margin: "10px 0 0", fontSize: 11, lineHeight: 1.6, color: colors.textSecondary }}>Her film ve alternatif oynatıcı desteklenmeyebilir.</p>
     </Surface>}
-    {docked && <Button fullWidth variant="secondary" disabled={status !== "ready" || props.connected === false} onClick={() => {
-      if (!controller.current?.fullscreen()) setMessage("Tam ekran açılamadı. Oynatıcı hazır olduğunda yeniden dene.");
-    }}>{presentation === "fullscreen" ? "Tam ekrandan çık" : "Bu telefonda tam ekran"}</Button>}
+    {docked && !props.chrome && <Button fullWidth variant="secondary" disabled={status !== "ready" || props.connected === false} onClick={toggleFullscreen}>{presentation === "fullscreen" ? "Tam ekrandan çık" : "Bu telefonda tam ekran"}</Button>}
     {message && <p role={status === "error" ? "alert" : "status"} style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: status === "error" ? colors.danger : colors.textSecondary }}>{message}</p>}
   </div>;
-  return <Surface background={colors.mintSoft} padding={16}>
+  return <><Surface background={colors.mintSoft} padding={16}>
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}><Icon name="film" size={30} /><strong style={{ fontSize: 14 }}>Film penceresi · Deneysel</strong></div>
     <p style={{ margin: "10px 0", fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>İkiniz de film penceresini açıp sitenin Oynat düğmesine bir kez dokunun. Videoyu odaya getiren kişi oynatma, duraklatma, zaman ve hızı yönetir; diğer telefon onu takip eder. Sesli görüşmeyi ADSE’den başlatıp film penceresini açabilirsin. Tam ekran ve ses seviyesi bu telefona özeldir.</p>
     {!supported ? <p role="status" style={{ margin: 0, fontSize: 12, lineHeight: 1.7 }}>Bu özellik ADSE’nin güncel Android uygulamasında kullanılabilir. Tarayıcıda ve eski kurulumlarda film sitesi eşitlenmez.</p> : <>
@@ -131,5 +137,5 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
       {message && <p role={status === "error" ? "alert" : "status"} style={{ margin: "10px 0 0", fontSize: 12, lineHeight: 1.7, color: status === "error" ? colors.danger : colors.textSecondary }}>{message}</p>}
     </>}
     <p style={{ margin: "10px 0 0", fontSize: 11, lineHeight: 1.7, color: colors.textSecondary }}>Her film ve alternatif oynatıcı desteklenmeyebilir. Oynatıcı hazır olmadan ortak kontrol başlamaz. {props.canControl === false ? "Film penceresini kapatman diğer kişinin filmini durdurmaz." : "Film penceresini kapatırsan ortak film duraklar."}</p>
-  </Surface>;
+  </Surface>{props.chrome && status === "ready" && <WatchPlayerChrome chrome={props.chrome} canControl={props.canControl} connected={props.connected} />}</>;
 });

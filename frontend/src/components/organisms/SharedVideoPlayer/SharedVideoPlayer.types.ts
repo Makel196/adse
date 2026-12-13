@@ -1,6 +1,27 @@
 import type { WatchSource } from "@/utils/watchTogether";
 import type { NativeSitePresentation, SitePlayback } from "@/services/nativeSiteWatchService";
 
+/** Room commands stay in the parent; this chrome only presents explicit intents. */
+export interface SharedPlayerChrome {
+  playing: boolean;
+  position: number;
+  duration: number;
+  volume: number;
+  rate: number;
+  quiet: boolean;
+  ready: boolean;
+  canSync: boolean;
+  localPlaybackRequired: boolean;
+  onTogglePlayback(): void;
+  onSeek(seconds: number): void;
+  onVolumeChange(volume: number): void;
+  onSync(): void;
+  onEnableLocalPlayback(): void;
+  onCast(): void;
+  onRateChange(rate: number): void;
+  onQuietChange(quiet: boolean): void;
+}
+
 export interface SharedPlayerHandle {
   play(): Promise<void>;
   pause(): void;
@@ -18,6 +39,7 @@ export interface SharedVideoPlayerProps {
   scopeKey?: string;
   connected?: boolean;
   canControl?: boolean;
+  chrome?: SharedPlayerChrome;
   onReady: () => void;
   onReadyChange?: (ready: boolean) => void;
   onPresentationChange?: (presentation: NativeSitePresentation | null) => void;

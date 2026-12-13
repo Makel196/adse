@@ -266,9 +266,12 @@ describe("inline native player presentation", () => {
     assert.deepEqual(f.model.states.at(-1), { playing: false, position: 20, rate: 1 });
     event({ session: f.session(), action: "seek", position: 120 });
     assert.deepEqual(f.model.states.at(-1), { playing: true, position: 120, rate: 1 });
+    event({ session: f.session(), action: "rate", rate: 1.5 });
+    assert.deepEqual(f.model.states.at(-1), { playing: true, position: 20, rate: 1.5 });
     assert.equal(f.model.sent.length, sent, "native controls do not directly play or seek before the host publisher applies its state");
     const count = f.model.states.length;
-    f.model.canControl = false; event({ session: f.session(), action: "toggle" }); f.model.canControl = true;
+    f.model.canControl = false; event({ session: f.session(), action: "toggle" }); event({ session: f.session(), action: "rate", rate: 2 }); f.model.canControl = true;
+    for (const value of [{ session: f.session(), action: "rate", rate: 3 }, { session: f.session(), action: "rate", rate: NaN }, { session: f.session(), action: "rate", rate: 1.5, position: 4 }]) event(value);
     for (const value of [{ session: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", action: "toggle" }, { session: f.session(), action: "toggle", position: 4 }, { session: f.session(), action: "seek", position: NaN }, { session: f.session(), action: "seek", position: 86401 }]) event(value);
     assert.equal(f.model.states.length, count);
     f.player.dispose(); event({ session: f.session(), action: "toggle" });

@@ -8,12 +8,14 @@ import { useAppStore } from "@/hooks/useAppStore";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
 import type { MobileAppLayoutProps } from "./MobileAppLayout.types";
 import { getNativeUpdate } from "@/utils/nativeUpdate";
+import { usePlayerQuiet } from "@/services/playerQuietService";
 
 /**
  * Sabit başlık, güncelleme bildirim şeridi, animasyonlu ekran alanı ve çentikli alt menü kabuğu.
  * Path: src/components/templates/MobileAppLayout/MobileAppLayout.tsx
  */
 export function MobileAppLayout({ children }: MobileAppLayoutProps) {
+  const playerQuiet = usePlayerQuiet();
   const { activeTab, setActiveTab, updates } = useAppStore();
   const cloud = useCloudAccount();
   const nativeUpdate = getNativeUpdate(
@@ -32,7 +34,7 @@ export function MobileAppLayout({ children }: MobileAppLayoutProps) {
         </Squircle>
       )}
 
-      {(updates.hasUpdate || nativeUpdate.hasUpdate) && (
+      {!playerQuiet && (updates.hasUpdate || nativeUpdate.hasUpdate) && (
         <div style={{ padding: "0 14px 4px", flexShrink: 0 }}>
           <Squircle
             as="button"

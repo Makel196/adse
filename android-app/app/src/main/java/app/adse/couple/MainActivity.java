@@ -78,6 +78,7 @@ public final class MainActivity extends Activity {
     private NativeUpdateManager updater;
     private VideoFullscreen fullscreen;
     private SiteWatchController siteWatch;
+    private NativeDisplay display;
     private final SharedPreferences.OnSharedPreferenceChangeListener pushPreferenceListener = (preferences, key) -> {
         if (PushNotifications.TOKEN_KEY.equals(key)) publishPushToken(pageGeneration);
     };
@@ -86,6 +87,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         setTheme(isSystemDark() ? R.style.AppThemeDark : R.style.AppTheme);
         super.onCreate(state);
+        PlayerQuietState.LIVE.reset();
         updater = new NativeUpdateManager(this, new NativeUpdateManager.Listener() {
             @Override public boolean canContinue(int generation, String nonce) { return canContinueNativeUpdate(generation, nonce); }
             @Override public void status(JSONObject detail, int generation) { publishPushEvent("adse-update-status", detail.toString(), generation, null); }
@@ -112,6 +114,7 @@ public final class MainActivity extends Activity {
             return insets;
         });
         setContentView(root);
+        display = new NativeDisplay(this, () -> canContinueSiteWatch(pageGeneration,introSession.currentToken(pageGeneration)));
         fullscreen = new VideoFullscreen(this, root, () -> { applyNativeTheme(); if(siteWatch!=null) siteWatch.onFullscreenRestored(); root.requestApplyInsets(); });
         webView = new WebView(this);
         webView.setBackgroundColor(CREAM);
@@ -122,7 +125,7 @@ public final class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.9" +
+        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.10" +
             (!BuildConfig.SELF_UPDATE_ENABLED || NativeUpdateManager.isStoreDistribution(this) ? " ADSEDistribution/Play" : ""));
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -144,6 +147,9 @@ public final class MainActivity extends Activity {
         siteWatch = new SiteWatchController(this, root, webView, fullscreen, new SiteWatchController.Listener() {
             @Override public boolean current(int generation, String nonce) { return canContinueSiteWatch(generation, nonce); }
             @Override public void event(String type, JSONObject detail, int generation) { publishPushEvent(type, detail.toString(), generation, null); }
+            @Override public void display() { display.choose(); }
+            @Override public boolean quiet() { return PlayerQuietState.LIVE.suppress(); }
+            @Override public void toggleQuiet() { togglePlayerQuiet(); }
         });
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(webView,"adseSiteLayout",Collections.singleton("https://makel196.github.io"),(browser,payload,origin,mainFrame,reply)->{
@@ -170,6 +176,18 @@ public final class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
+                if ("adse".equalsIgnoreCase(request.getUrl().getScheme()) && "player-quiet".equalsIgnoreCase(request.getUrl().getHost())) {
+                    Boolean enabled = PlayerQuietPolicy.parse(url, view.getUrl(), request.isForMainFrame(), request.getMethod(), request.isRedirect(),
+                        foreground && !failedNavigation && !rendererGone && !isFinishing() && !isDestroyed(), introSession.currentToken(pageGeneration));
+                    if(enabled != null && PlayerQuietState.LIVE.set(enabled) && siteWatch != null) siteWatch.quietChanged();
+                    return true;
+                }
+                if ("adse".equalsIgnoreCase(request.getUrl().getScheme()) && "display".equalsIgnoreCase(request.getUrl().getHost())) {
+                    String action = DisplayPolicy.action(url, view.getUrl(), request.isForMainFrame(), request.getMethod(), request.isRedirect(),
+                        foreground && !failedNavigation && !rendererGone && !isFinishing() && !isDestroyed(), request.hasGesture(), introSession.currentToken(pageGeneration));
+                    if(action != null) display.launch(action);
+                    return true;
+                }
                 if ("adse".equalsIgnoreCase(request.getUrl().getScheme()) && "site-watch".equalsIgnoreCase(request.getUrl().getHost())) {
                     SiteWatchPolicy.Request site = SiteWatchPolicy.parse(url, view.getUrl(), request.isForMainFrame(), request.getMethod(), request.isRedirect(),
                         foreground && !failedNavigation && !rendererGone && !isFinishing() && !isDestroyed(), request.hasGesture(), introSession.currentToken(pageGeneration));
@@ -218,6 +236,8 @@ public final class MainActivity extends Activity {
                 return true;
             }
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
+                display.close();
+                PlayerQuietState.LIVE.reset();
                 pageGeneration++;
                 fullscreen.hide(view); siteWatch.close(false);
                 updater.contextLost();
@@ -253,6 +273,7 @@ public final class MainActivity extends Activity {
                 showError("Güvenli bağlantı doğrulanamadı. Telefonunun tarihini ve internet bağlantını kontrol et.");
             }
             @Override public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                PlayerQuietState.LIVE.reset();
                 fullscreen.hide(view); siteWatch.close(false);
                 denyPendingMicrophone();
                 introSound.stop();
@@ -381,6 +402,7 @@ public final class MainActivity extends Activity {
         root.addView(message, new FrameLayout.LayoutParams(-1, -1));
     }
     private void showError(String text) {
+        PlayerQuietState.LIVE.reset();
         if (fullscreen != null) fullscreen.exit();
         if (siteWatch != null) siteWatch.close(false);
         if (updater != null) updater.contextLost();
@@ -460,6 +482,13 @@ public final class MainActivity extends Activity {
     private boolean canContinueSiteWatch(int expectedGeneration, String nonce) {
         return foreground && webView != null && !rendererGone && !failedNavigation && !isFinishing() && !isDestroyed() &&
             expectedGeneration == pageGeneration && isTrusted(webView.getUrl()) && nonce != null && nonce.equals(introSession.currentToken(pageGeneration));
+    }
+    private void togglePlayerQuiet() {
+        if(!canContinueSiteWatch(pageGeneration,introSession.currentToken(pageGeneration))) return;
+        boolean quiet=!PlayerQuietState.LIVE.suppress();
+        if(!PlayerQuietState.LIVE.set(quiet)) return;
+        if(siteWatch!=null) siteWatch.quietChanged();
+        publishPushEvent("adse-player-quiet","{\"quiet\":"+quiet+"}",pageGeneration,null);
     }
     private void handlePushRequest(PushBridgePolicy.Request request) {
         if ("unbind".equals(request.action)) { PushNotifications.setBinding(this, null); return; }
@@ -583,6 +612,8 @@ public final class MainActivity extends Activity {
     @SuppressLint("GestureBackNavigation")
     @SuppressWarnings("deprecation") @Override public void onBackPressed() { handleBack(); }
     @Override protected void onPause() {
+        PlayerQuietState.LIVE.foreground(false);
+        if (display != null) display.close();
         if (fullscreen != null) fullscreen.exit();
         if (siteWatch != null) siteWatch.onPause();
         foreground = false;
@@ -600,6 +631,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         foreground = true;
+        PlayerQuietState.LIVE.foreground(true);
         if (webView != null) webView.onResume();
         resolvePendingMicrophone();
         refreshSystemTheme();
@@ -616,6 +648,8 @@ public final class MainActivity extends Activity {
     }
     @Override public void onConfigurationChanged(Configuration configuration) { super.onConfigurationChanged(configuration); refreshSystemTheme(); }
     @Override protected void onDestroy() {
+        PlayerQuietState.LIVE.foreground(false);
+        if (display != null) display.close();
         if (fullscreen != null) fullscreen.exit();
         if (siteWatch != null) siteWatch.close(false);
         if (updater != null) updater.destroy();

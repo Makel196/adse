@@ -61,6 +61,7 @@ public final class SiteWatchPolicy {
     public static boolean media(double duration, double volume) {
         return Double.isFinite(duration) && duration >= 0 && duration <= 86400 && Double.isFinite(volume) && volume >= 0 && volume <= 1;
     }
+    public static boolean rateOption(double value) { return value==.75||value==1||value==1.25||value==1.5||value==2; }
     /** Android JSONObject accepts non-JSON syntax and overwrites duplicates; geometry does not. */
     public static boolean layoutJson(String text) {
         if(text==null||text.length()>2048) return false;

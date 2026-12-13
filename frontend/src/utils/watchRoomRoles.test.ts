@@ -15,12 +15,14 @@ const fixtures: Record<string, string> = {
   "@/hooks/useWatchVoice": "export function useWatchVoice(){return globalThis.fixture.voice}",
   "@/services/cloudService": "export async function getRoomVoiceIceServers(){return []}; export const isWatchTransportError=e=>['WATCH_NOT_READY','WATCH_DISCONNECTED','WATCH_SEND_UNCONFIRMED','WATCH_SEND_FAILED'].includes(e?.code)",
   "@/services/watchInviteService": "export const watchInviteScopeKey=s=>JSON.stringify([s.project,s.userId,s.roomId]); export const inviteWatch=(...args)=>globalThis.fixture.invite(...args)",
-  "@/components/organisms/SharedVideoPlayer": "import React from 'react';export function SharedVideoPlayer(p){globalThis.fixture.player=p;p.ref.current=globalThis.fixture.media;return React.createElement('div',{'data-player':'shared'})}",
+  "@/services/playerQuietService": "export const usePlayerQuiet=()=>false;export const acquirePlayerQuiet=()=>({setQuiet(){},dispose(){}})",
+  "@/components/organisms/DisplayCastSheet": "export function DisplayCastSheet(){return null}",
+  "@/components/organisms/SharedVideoPlayer": "import React from 'react';import {WatchPlayerChrome} from '@/components/organisms/SharedVideoPlayer/WatchPlayerChrome';export function SharedVideoPlayer(p){globalThis.fixture.player=p;p.ref.current=globalThis.fixture.media;return React.createElement('div',{'data-player':'shared'},p.chrome?React.createElement(WatchPlayerChrome,{chrome:p.chrome,canControl:p.canControl,connected:p.connected}):null)}",
   "@/components/molecules/BottomSheet": "import React from 'react';export function BottomSheet(p){globalThis.fixture.sheet=p;return React.createElement('div',{role:'dialog'},p.children)}",
   "@/components/atoms/Button": "import React from 'react';export function Button(p){globalThis.fixture.buttons.push(p);return React.createElement('button',{disabled:p.disabled},p.children)}",
   "@/components/atoms/Input": "import React from 'react';export function Input(p){return React.createElement('input',{'aria-label':p.label,value:p.value,readOnly:true})}",
   "@/components/atoms/Surface": "import React from 'react';export function Surface(p){return React.createElement('section',null,p.children)}",
-  "@/components/atoms/Squircle": "import React from 'react';export function Squircle(p){return React.createElement(p.as||'div',null,p.children)}",
+  "@/components/atoms/Squircle": "import React from 'react';export function Squircle(p){return React.createElement(p.as||'div',{'aria-label':p['aria-label'],disabled:p.disabled},p.children)}",
   "@/components/atoms/Icon": "export function Icon(){return null}",
 };
 const bundle = (await build({
@@ -37,7 +39,7 @@ const bundle = (await build({
 const now = 2_000_000;
 function harness({ host = false, playing = true, hostPresent = true, kind = "video" } = {}) {
   const updates: unknown[][] = [], applies: SitePlayback[] = [], volumes: number[] = [], seeks: number[] = [];
-  const buttons: any[] = [], ranges: any[] = [], invitations: any[][] = [];
+  const buttons: any[] = [], ranges: any[] = [], invitations: any[][] = [], timers: Array<() => void> = [];
   const state = { playing, position: 60, rate: 1.25 };
   let closes = 0, hangups = 0;
   const fixture = {
@@ -69,12 +71,12 @@ function harness({ host = false, playing = true, hostPresent = true, kind = "vid
   const module = { exports: {} as { WatchTogetherSheet: React.ComponentType<{ onClose: () => void }> } };
   vm.runInNewContext(bundle, {
     module, exports: module.exports, fixture, navigator: { userAgent: "Android ADSEAndroid/2.8" },
-    document: { visibilityState: "visible" }, window: {},
+    document: { visibilityState: "visible" }, window: { setTimeout: (callback: () => void) => { timers.push(callback); return timers.length; }, clearTimeout() {} },
     Date: class extends Date { static now() { return now; } },
     require: (name: string) => name === "react/jsx-runtime" ? { ...jsxRuntime, jsx: captureJsx("jsx"), jsxs: captureJsx("jsxs") } : actualRequire(name),
   });
   const html = renderToStaticMarkup(React.createElement(module.exports.WatchTogetherSheet, { onClose: () => { closes++; } }));
-  return { fixture, html, buttons, ranges, invitations, updates, applies, volumes, seeks, state, closes: () => closes, hangups: () => hangups };
+  return { fixture, html, buttons, ranges, invitations, updates, applies, volumes, seeks, state, flushTimers: () => { while(timers.length) timers.shift()!(); }, closes: () => closes, hangups: () => hangups };
 }
 
 describe("watch room host and viewer UI integration", () => {
@@ -106,8 +108,8 @@ describe("watch room host and viewer UI integration", () => {
     const volume = h.ranges.find(range => range["aria-label"] === "Video ses seviyesi");
     assert.equal(timeline.disabled, true);
     assert.equal(volume.disabled, false);
-    timeline.onChange({ target: { value: "120" } });
-    volume.onChange({ target: { value: "40" } });
+    timeline.onChange({ currentTarget: { value: "120" } });
+    volume.onChange({ currentTarget: { value: "40" } });
     assert.equal(h.seeks.length, 0, "even an invoked disabled viewer timeline cannot move the room");
     assert.deepEqual(h.volumes, [0.4]);
     assert.equal(h.updates.length, 0);
@@ -136,7 +138,7 @@ describe("watch room host and viewer UI integration", () => {
   it("lets the host control and pause the room while a missing host leaves the viewer waiting", () => {
     const host = harness({ host: true });
     assert.equal(host.fixture.player.canControl, true);
-    assert.ok(host.buttons.some(button => button.children === "Duraklat"));
+    assert.ok(host.html.includes('aria-label="Duraklat"'));
     assert.ok(host.html.includes("Başka bir video seç"));
     host.fixture.player.onReady(); host.fixture.player.onClosed(80, 1.5);
     assert.deepEqual(host.updates[0], [false, 80, 1.5]);
@@ -148,6 +150,21 @@ describe("watch room host and viewer UI integration", () => {
     waiting.fixture.player.onReady(); waiting.fixture.player.onPlayback(true, 60, 1.25);
     assert.equal(waiting.applies.at(-1)?.playing, false);
     assert.equal(waiting.updates.length, 0);
+  });
+  it("publishes cinematic seek and speed intents only for the ready room host", () => {
+    const host = harness({ host: true }); host.fixture.player.onReady();
+    host.fixture.player.chrome.onRateChange(1.5);
+    assert.deepEqual(host.updates[0], [true, 60, 1.5]);
+    host.fixture.player.chrome.onSeek(70); host.flushTimers();
+    assert.deepEqual(host.seeks, [70]);
+    assert.deepEqual(host.updates[1], [true, 70]);
+    host.fixture.player.chrome.onRateChange(8);
+    assert.equal(host.updates.length, 2);
+    const viewer = harness(); viewer.fixture.player.onReady();
+    viewer.fixture.player.chrome.onRateChange(1.5); viewer.fixture.player.chrome.onSeek(70); viewer.fixture.player.chrome.onTogglePlayback();
+    viewer.flushTimers();
+    assert.equal(viewer.updates.length, 0);
+    assert.equal(viewer.seeks.length, 0);
   });
   it("corrects a site's initial observed Play to the host's paused or playing snapshot after an earlier follow command", () => {
     for (const playing of [false, true]) {

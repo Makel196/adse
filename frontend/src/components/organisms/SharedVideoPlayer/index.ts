@@ -1,2 +1,3 @@
 export { SharedVideoPlayer } from "./SharedVideoPlayer";
-export type { SharedPlayerHandle, SharedVideoPlayerProps } from "./SharedVideoPlayer.types";
+export { WatchPlayerChrome } from "./WatchPlayerChrome";
+export type { SharedPlayerHandle, SharedVideoPlayerProps, SharedPlayerChrome } from "./SharedVideoPlayer.types";

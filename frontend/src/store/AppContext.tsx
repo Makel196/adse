@@ -49,6 +49,7 @@ import { notificationHeading, type AppNotification } from "@/utils/notifications
 import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { subscribeRoomNotifications, syncCloudState } from "@/services/cloudService";
 import { playSound, type SoundCue } from "@/services/soundService";
+import { isPlayerQuiet, usePlayerQuiet } from "@/services/playerQuietService";
 import { getPartners, normalizePartnerName } from "@/utils/partners";
 import { isMusicText, serializeMusic, type MusicContent } from "@/utils/music";
 import { parsePoem, serializePoem, type PoemContent } from "@/utils/poetry";
@@ -182,6 +183,7 @@ interface AppContextValue {
 export const AppContext = createContext<AppContextValue | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
+  const playerQuiet = usePlayerQuiet();
   const cloud = useCloudAccount();
   const cloudRef = useRef(cloud);
   cloudRef.current = cloud;
@@ -303,6 +305,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const notify = useCallback(
     (text: string, tone: ToastMessage["tone"] = "info", sound?: SoundCue) => {
+      if (isPlayerQuiet()) return;
       if (sound) playSound(sound);
       else if (tone === "danger") playSound("error");
       else if (tone === "success") playSound("success");
@@ -321,7 +324,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const notificationScopeKey = notificationUser && notificationRoom && notificationProject
     ? JSON.stringify([notificationProject, notificationUser, notificationRoom]) : null;
   const onNewNotifications = useCallback((items: AppNotification[]) => {
-    if (!items.length) return;
+    if (!items.length || isPlayerQuiet()) return;
     const partners = getPartners(stateRef.current);
     notify(items.length === 1 ? notificationHeading(items[0], { adil: partners.adil.name, sevgi: partners.sevgi.name }) : `${items.length} yeni bildirim var.`, "info", "note");
   }, [notify]);
@@ -340,7 +343,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     scope: cloud.user && cloud.room && cloud.config && !cloud.offlineWorld
       ? { project: cloud.config.url, userId: cloud.user.id, roomId: cloud.room.id } : null,
     partner: cloud.room?.partner ?? null, networkOnline: cloud.networkOnline !== false && !cloud.offlineWorld,
-    items: notifications.items, markRead: notifications.markRead, onAccept: acceptWatchInvitation,
+    items: playerQuiet ? [] : notifications.items, markRead: notifications.markRead, onAccept: acceptWatchInvitation,
   });
   useEffect(() => {
     if (!cloud.user || !cloud.room || !cloud.config || cloud.networkOnline === false || cloud.offlineWorld) return;

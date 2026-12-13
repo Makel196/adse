@@ -41,7 +41,9 @@ public final class AdseMessagingService extends FirebaseMessagingService {
             .build();
         NotificationManager manager = getSystemService(NotificationManager.class);
         if (manager != null) {
-            try { manager.notify(eventId, 2500, notification); }
+            try { synchronized(PlayerQuietState.LIVE) {
+                if(!PlayerQuietState.LIVE.suppress()) manager.notify(eventId, 2500, notification);
+            } }
             catch (SecurityException ignored) { /* Permission can be revoked between the check and posting. */ }
         }
     }
