@@ -1,0 +1,221 @@
+package app.adse.couple
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.PermissionController
+import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.StepsRecord
+import androidx.health.connect.client.records.metadata.DataOrigin
+import androidx.health.connect.client.request.AggregateRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import java.time.Instant
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
+
+/** A foreground-only Health Connect adapter. No raw records or scores are stored here. */
+internal class NativeSteps(private val activity: Activity, private val listener: Listener) {
+    interface Listener {
+        fun current(generation: Int, nonce: String): Boolean
+        fun canPrompt(): Boolean
+        fun result(detail: JSONObject, generation: Int)
+    }
+
+    companion object {
+        const val PERMISSION_REQUEST = 73
+        private const val PROVIDER = "com.google.android.apps.healthdata"
+        private const val INTERVAL = "interval"
+        private val permission = HealthPermission.getReadPermission(StepsRecord::class)
+        private val origin = DataOrigin(StepBridgePolicy.SAMSUNG)
+    }
+
+    private class Call(val request: StepBridgePolicy.Request, val generation: Int, val nonce: String) {
+        var job: Job? = null
+        var permissionRequested = false
+        var permissionReturned = false
+        var interrupted = false
+    }
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val prefs = activity.getSharedPreferences("adse_steps", Context.MODE_PRIVATE)
+    private var pending: Call? = null
+    private var resumed = false
+
+    fun promptOpen() = pending?.let { it.permissionRequested && !it.permissionReturned } == true
+
+    fun handle(request: StepBridgePolicy.Request, generation: Int, nonce: String) {
+        val call = Call(request, generation, nonce)
+        if (!current(call)) return
+        if (request.action == "disconnect") {
+            pending?.takeIf { it.request.interval() == request.interval() }?.let {
+                contextLost()
+                send(it, "cancelled")
+            }
+            if (approved(request)) prefs.edit().remove(INTERVAL).apply()
+            return send(call, "disconnected")
+        }
+        if (pending != null) return send(call, "busy")
+        if (request.action == "read" && !approved(request)) return send(call, "permission")
+        pending = call
+        start(call)
+    }
+
+    private fun approved(request: StepBridgePolicy.Request) =
+        request.approved(prefs.getString(INTERVAL, null))
+
+    private fun current(call: Call) = resumed && listener.current(call.generation, call.nonce)
+
+    private fun start(call: Call) {
+        call.job = scope.launch {
+            try {
+                withTimeout(15_000) { execute(call) }
+            } catch (_: TimeoutCancellationException) {
+                finish(call, "error")
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: SecurityException) {
+                finish(call, "permission")
+            } catch (_: UnsupportedOperationException) {
+                finish(call, "unsupported")
+            } catch (_: Exception) {
+                // A provider update or binder failure can interrupt an otherwise valid read.
+                finish(call, "error")
+            }
+        }
+    }
+
+    private suspend fun execute(call: Call) {
+        val request = call.request
+        val sdk = HealthConnectClient.getSdkStatus(activity)
+        if (sdk == HealthConnectClient.SDK_UNAVAILABLE) return finish(call, "unsupported")
+        if (request.action == "settings") {
+            openSettings(sdk)
+            return finish(call, "settings")
+        }
+        if (sdk != HealthConnectClient.SDK_AVAILABLE) return finish(call, "unavailable")
+        val client = HealthConnectClient.getOrCreate(activity.applicationContext)
+        val granted = withContext(Dispatchers.IO) {
+            permission in client.permissionController.getGrantedPermissions()
+        }
+        if (pending !== call || !current(call)) return
+        val measuredAt = System.currentTimeMillis()
+        val until = request.readUntil(measuredAt)
+        if (until == 0L) return finish(call, "error")
+        if (!granted) {
+            if (approved(request)) prefs.edit().remove(INTERVAL).apply()
+            if (request.action != "connect" || call.permissionRequested) return finish(call, "permission")
+            if (!listener.canPrompt()) return finish(call, "busy")
+            call.permissionRequested = true
+            requestPermission()
+            return
+        }
+        if (request.action == "connect") {
+            prefs.edit().putString(INTERVAL, request.interval()).apply()
+        }
+        if (!approved(request)) return finish(call, "permission")
+        val result = withContext(Dispatchers.IO) {
+            client.aggregate(AggregateRequest(
+                metrics = setOf(StepsRecord.COUNT_TOTAL),
+                timeRangeFilter = TimeRangeFilter.between(
+                    Instant.ofEpochMilli(request.start), Instant.ofEpochMilli(until)
+                ),
+                dataOriginFilter = setOf(origin)
+            ))
+        }
+        if (pending !== call || !current(call) || !approved(request)) return
+        if (result.dataOrigins.any { it != origin }) return finish(call, "error")
+        val total = result[StepsRecord.COUNT_TOTAL] ?: return finish(call, "no-data")
+        if (total !in 0..10_000_000L) return finish(call, "error")
+        finish(call, "ok", total, measuredAt)
+    }
+
+    // The platform contract delegates to RequestMultiplePermissions on Android 14+.
+    // Older devices use Health Connect's own activity. Both paths re-check the provider grant.
+    @Suppress("DEPRECATION")
+    private fun requestPermission() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            activity.requestPermissions(arrayOf(permission), PERMISSION_REQUEST)
+        } else {
+            val contract = PermissionController.createRequestPermissionResultContract()
+            activity.startActivityForResult(contract.createIntent(activity, setOf(permission)), PERMISSION_REQUEST)
+        }
+    }
+
+    private fun openSettings(sdk: Int) {
+        if (sdk == HealthConnectClient.SDK_AVAILABLE) {
+            val intent = Intent(HealthConnectClient.ACTION_HEALTH_CONNECT_SETTINGS)
+            if (Build.VERSION.SDK_INT < 34) intent.setPackage(PROVIDER)
+            activity.startActivity(intent)
+        } else {
+            try {
+                activity.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$PROVIDER"))
+                    .setPackage("com.android.vending"))
+            } catch (_: ActivityNotFoundException) {
+                activity.startActivity(Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://play.google.com/store/apps/details?id=$PROVIDER")))
+            }
+        }
+    }
+
+    fun permissionReturned() {
+        val call = pending ?: return
+        if (!promptOpen()) return
+        call.permissionReturned = true
+        if (current(call)) start(call)
+    }
+
+    fun onResume() {
+        resumed = true
+        val call = pending ?: return
+        if (!current(call)) return contextLost()
+        if (call.interrupted) return finish(call, "cancelled")
+        if (call.permissionReturned && call.job?.isActive != true) start(call)
+    }
+
+    fun onPause() {
+        resumed = false
+        if (promptOpen()) return
+        pending?.let {
+            it.interrupted = true
+            it.job?.cancel()
+        }
+    }
+
+    fun contextLost() {
+        pending?.job?.cancel()
+        pending = null
+    }
+
+    fun destroy() {
+        contextLost()
+        scope.cancel()
+    }
+
+    private fun finish(call: Call, status: String, total: Long? = null, measuredAt: Long? = null) {
+        if (pending !== call) return
+        pending = null
+        send(call, status, total, measuredAt)
+    }
+
+    private fun send(call: Call, status: String, total: Long? = null, measuredAt: Long? = null) {
+        if (!current(call)) return
+        val detail = JSONObject().put("request", call.request.request).put("status", status)
+        if (status == "ok" && total != null && measuredAt != null) {
+            detail.put("total", total).put("measuredAt", measuredAt)
+        }
+        listener.result(detail, call.generation)
+    }
+}

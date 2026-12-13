@@ -28,6 +28,9 @@
 .adse-icon-loop .ip-piggy-coin { transform-origin: 12px 5px; animation: ipCoinFloat 2.4s ease-in-out infinite; }
 
 /* Trophy: sallanan kupa + açılan kulplar + parlayan çekirdek */
+@keyframes ipStepLift { 0%, 70%, 100% { transform: translateY(0); } 32% { transform: translateY(-2px); } }
+:is(.adse-icon-play, .adse-icon-loop) .ip-step-left { animation: ipStepLift 500ms ease; }
+:is(.adse-icon-play, .adse-icon-loop) .ip-step-right { animation: ipStepLift 500ms 150ms ease; }
 :is(.adse-icon-play, .adse-icon-loop) .ip-trophy-cup { transform-origin: 12px 17px; animation: ipTiltWiggle 640ms cubic-bezier(0.22, 1.25, 0.36, 1); }
 :is(.adse-icon-play, .adse-icon-loop) .ip-trophy-handles { transform-origin: 12px 10px; animation: ipSpreadX 640ms ease-out; }
 :is(.adse-icon-play, .adse-icon-loop) .ip-trophy-gem { transform-origin: 12px 8.5px; animation: ipPopBright 640ms ease-out; }

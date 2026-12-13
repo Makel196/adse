@@ -4,7 +4,8 @@ import { fileURLToPath } from "node:url";
 import vm from "node:vm";
 import { buildSync } from "esbuild";
 import { createInitialAppState } from "../../../shared/constants/defaults";
-import type { CoupleAppState, LoveNoteItem as LoveNote } from "../../../shared/types/domain";
+import type { CoupleAppState, LoveNoteItem as LoveNote, PartnerId } from "../../../shared/types/domain";
+import { getGameScores, RACE_DAY } from "./gameScores";
 import { mergeAppState } from "./mergeState";
 import { parseMusic, serializeMusic, type MusicContent } from "./music";
 import { MAX_POEM_LENGTH, parsePoem, serializePoem, type PoemContent } from "./poetry";
@@ -33,6 +34,16 @@ const source = buildSync({
 }).outputFiles[0].text;
 
 interface StoreActions {
+  createQuizRound(input: { question: string; options: string[]; secretAnswer: string }): void;
+  answerQuizRound(id: string, guess: string): boolean;
+  recordReflexScore(ms: number): boolean;
+  addChallenge(input: { title: string; description: string; icon: string; targetScore: number }): void;
+  incrementChallengeScore(id: string, partner: PartnerId, delta: number): void;
+  resetChallengeScore(id: string): void;
+  startStepRace(days: number): void;
+  updateStepRace(id: string, total: number | undefined, measuredAt: number): void;
+  finishStepRace(id: string): void;
+  resetGameScores(): void;
   addActivity(input: ActivityDraft): boolean;
   toggleActivityCompleted(id: string): void;
   deleteActivity(id: string): void;
@@ -63,7 +74,11 @@ function note(id: string, text: string): LoveNote {
 // Run the real provider's public callbacks with inert React effects and external
 // services. Actions update stateRef synchronously, so no renderer is needed to
 // inspect their exported state and actual persistence calls.
-function setup(initial = createInitialAppState(), initialTime = 1_000, options: { quiet?: boolean; notificationItems?: AppNotification[] } = {}) {
+function setup(initial = createInitialAppState(), initialTime = 1_000, options: {
+  partner?: PartnerId;
+  quiet?: boolean;
+  notificationItems?: AppNotification[];
+} = {}) {
   let now = initialTime;
   const saves: CoupleAppState[] = [];
   const sounds: string[] = [];
@@ -84,7 +99,7 @@ function setup(initial = createInitialAppState(), initialTime = 1_000, options: 
     "react/jsx-runtime": { jsx: (_type: unknown, props: unknown) => props },
     "@/services": {
       loadStoredState: () => initial,
-      loadStoredPartner: () => "sevgi",
+      loadStoredPartner: () => options.partner ?? "sevgi",
       loadSyncConfig: () => ({ mode: "local" }),
       isSyncConfigured: () => false,
       createSyncQueue: () => async (work: () => Promise<unknown>) => work(),
@@ -200,6 +215,180 @@ describe("shared plan and record dates", () => {
     const undone = mergeAppState(first.state(), second.state());
     assert.equal(undone.activities.length, 2);
     assert.ok(undone.activities.every((item) => !item.completed && !item.completedAt));
+  });
+});
+
+describe("competition store actions", () => {
+  const quiz = { question: "İlk buluşmamız nerede olsun?", options: ["İzmir", "Bursa"], secretAnswer: "İzmir" };
+  const challenge = { title: "Şarkı tahmini", description: "", icon: "music", targetScore: 2 };
+  const zero = { adil: 0, sevgi: 0 };
+
+  it("rejects invalid questions, self guesses and repeat guesses, awarding +5 only once", () => {
+    const author = setup(createInitialAppState(), 1_000, { partner: "adil" });
+    author.actions.createQuizRound({ ...quiz, question: " " });
+    author.actions.createQuizRound({ ...quiz, options: ["İzmir", " izmir "] });
+    author.actions.createQuizRound({ ...quiz, secretAnswer: "Ankara" });
+    author.actions.createQuizRound({ ...quiz, options: ["İzmir"] });
+    assert.equal(author.saves.length, 0);
+    author.actions.createQuizRound(quiz);
+    author.actions.createQuizRound({ ...quiz, question: "  İLK  BULUŞMAMIZ NEREDE OLSUN? " });
+    const { id } = author.state().quizRounds[0];
+    assert.equal(author.actions.answerQuizRound(id, "İzmir"), false);
+    assert.equal(author.saves.length, 1);
+
+    const { actions, saves, state } = setup(author.state(), 2_000);
+    assert.equal(actions.answerQuizRound(id, "Ankara"), false);
+    assert.equal(saves.length, 0);
+    assert.equal(actions.answerQuizRound(id, "İzmir"), true);
+    assert.equal(actions.answerQuizRound(id, "İzmir"), false);
+    assert.equal(saves.length, 1);
+    assert.deepEqual(state().bonusPoints, { adil: 0, sevgi: 5 });
+    assert.deepEqual(state().quizRounds[0], {
+      ...quiz, id, author: "adil", guessedBy: "sevgi", guessedAnswer: "İzmir", isCorrect: true, updatedAt: 2_000,
+    });
+  });
+
+  it("locks in a wrong answer even after reopening the app", () => {
+    const author = setup(createInitialAppState(), 1_000, { partner: "adil" });
+    author.actions.createQuizRound(quiz);
+    const { id } = author.state().quizRounds[0];
+    const player = setup(author.state(), 2_000);
+    assert.equal(player.actions.answerQuizRound(id, "Bursa"), false);
+    const reopened = setup(player.state(), 3_000);
+    assert.equal(reopened.actions.answerQuizRound(id, "İzmir"), false);
+    assert.equal(reopened.state().quizRounds[0].isCorrect, false);
+    assert.equal(reopened.state().quizRounds[0].guessedAnswer, "Bursa");
+    assert.deepEqual(reopened.state().bonusPoints, zero);
+    assert.equal(reopened.saves.length, 0);
+  });
+
+  it("does not lose an answer or a personal best when the other phone's clock runs ahead", () => {
+    const author = setup(createInitialAppState(), 9_000, { partner: "adil" });
+    author.actions.createQuizRound(quiz);
+    const player = setup(author.state(), 1_000);
+    const id = author.state().quizRounds[0].id;
+    player.actions.answerQuizRound(id, "İzmir");
+    player.actions.recordReflexScore(220);
+    const ahead = author.state();
+    ahead.reflexRecords.sevgi = { partner: "sevgi", bestMs: 300, updatedAt: 10_000 };
+    const synced = mergeAppState(ahead, player.state());
+    assert.equal(synced.reflexRecords.sevgi?.bestMs, 220);
+    assert.equal(synced.quizRounds[0].isCorrect, true);
+    assert.equal(setup(synced).actions.answerQuizRound(id, "İzmir"), false);
+  });
+
+  it("ignores early, invalid and slower reflex results and awards +3 per new personal best", () => {
+    const { actions, saves, state, setTime } = setup();
+    for (const ms of [-1, 0, 79, 100.5, NaN, Infinity, 10_001]) {
+      assert.equal(actions.recordReflexScore(ms), false);
+    }
+    assert.equal(saves.length, 0);
+    assert.equal(actions.recordReflexScore(320), true);
+    assert.equal(actions.recordReflexScore(320), false);
+    assert.equal(actions.recordReflexScore(430), false);
+    assert.deepEqual(state().bonusPoints, { adil: 0, sevgi: 3 });
+    setTime(2_000);
+    assert.equal(actions.recordReflexScore(285), true);
+    assert.equal(saves.length, 2);
+    assert.deepEqual(state().reflexRecords.sevgi, { partner: "sevgi", bestMs: 285, updatedAt: 2_000 });
+    assert.deepEqual(state().bonusPoints, { adil: 0, sevgi: 6 });
+  });
+
+  it("caps manual scores, allows undo after winning and resets just the selected challenge", () => {
+    const { actions, saves, state } = setup();
+    actions.addChallenge({ ...challenge, targetScore: 0 });
+    actions.addChallenge({ ...challenge, targetScore: 1.5 });
+    assert.equal(saves.length, 0);
+    actions.addChallenge(challenge);
+    const { id } = state().challenges[0];
+    actions.incrementChallengeScore(id, "adil", -1);
+    actions.incrementChallengeScore(id, "adil", 2);
+    assert.equal(saves.length, 1);
+    actions.incrementChallengeScore(id, "adil", 1);
+    actions.incrementChallengeScore(id, "adil", 1);
+    actions.incrementChallengeScore(id, "adil", 1);
+    actions.incrementChallengeScore(id, "sevgi", 1);
+    assert.equal(saves.length, 3);
+    assert.deepEqual(getGameScores(state()), { adil: 2, sevgi: 0 });
+    actions.incrementChallengeScore(id, "adil", -1);
+    actions.incrementChallengeScore(id, "sevgi", 1);
+    assert.deepEqual(getGameScores(state()), { adil: 1, sevgi: 1 });
+    actions.addChallenge({ ...challenge, title: "Bilmece" });
+    actions.incrementChallengeScore(state().challenges[0].id, "adil", 1);
+    actions.recordReflexScore(250);
+    actions.resetChallengeScore(id);
+    assert.deepEqual(state().challenges.find(item => item.id === id)?.scores, zero);
+    assert.deepEqual(getGameScores(state()), { adil: 1, sevgi: 3 });
+  });
+
+  it("keeps each phone's own step count, ignores stale samples and freezes a closed race", () => {
+    const first = setup(createInitialAppState(), 1_000, { partner: "adil" });
+    first.actions.startStepRace(2);
+    first.actions.startStepRace(3);
+    first.actions.startStepRace(7);
+    assert.equal(first.saves.length, 1);
+    const { id, stepRace, createdBy } = first.state().challenges[0];
+    assert.equal(createdBy, "adil");
+    assert.deepEqual(stepRace, { startedAt: 1_000, endsAt: 1_000 + 3 * RACE_DAY, entries: {} });
+    first.setTime(2_000);
+    first.actions.updateStepRace(id, 2_350, 2_000);
+    const { actions, state, setTime, saves } = setup(first.state(), 3_000);
+    actions.updateStepRace(id, 4_100, 3_000);
+    actions.updateStepRace(id, 5_000, 2_999);
+    actions.incrementChallengeScore(id, "sevgi", 1);
+    actions.resetChallengeScore(id);
+    assert.equal(saves.length, 1);
+    assert.deepEqual(state().challenges[0].stepRace?.entries, {
+      adil: { total: 2_350, measuredAt: 2_000 }, sevgi: { total: 4_100, measuredAt: 3_000 },
+    });
+    setTime(4_000);
+    actions.updateStepRace(id, 3_900, 4_000);
+    assert.deepEqual(getGameScores(state()), { adil: 2, sevgi: 3 });
+    setTime(5_000);
+    actions.finishStepRace(id);
+    setTime(6_000);
+    actions.updateStepRace(id, 9_000, 6_000);
+    actions.finishStepRace(id);
+    assert.equal(saves.length, 3);
+    assert.equal(state().challenges[0].stepRace?.closedAt, 5_000);
+    assert.equal(state().challenges[0].stepRace?.entries.sevgi?.total, 3_900);
+  });
+
+  it("archives both scores and preserves records across a full reset and a new race", () => {
+    const author = setup(createInitialAppState(), 1_000, { partner: "adil" });
+    author.actions.createQuizRound(quiz);
+    const { actions, state, setTime } = setup(author.state(), 2_000);
+    actions.answerQuizRound(state().quizRounds[0].id, "İzmir");
+    actions.recordReflexScore(240);
+    actions.addChallenge(challenge);
+    actions.incrementChallengeScore(state().challenges[0].id, "adil", 1);
+    actions.startStepRace(1);
+    const previousId = state().challenges[0].id;
+    setTime(3_000);
+    actions.updateStepRace(previousId, 2_500, 3_000);
+    const previous = state();
+    assert.deepEqual(getGameScores(previous), { adil: 1, sevgi: 10 });
+    setTime(4_000);
+    actions.resetGameScores();
+    const reset = state();
+    assert.deepEqual(getGameScores(reset), zero);
+    assert.deepEqual(reset.scoreSeasons?.[0].scores, getGameScores(previous));
+    assert.equal(reset.scoreSeasons?.[0].resetBy, "sevgi");
+    assert.equal(reset.challenges[0].stepRace?.closedAt, 4_000);
+    assert.deepEqual(reset.challenges[0].stepRace?.entries, previous.challenges[0].stepRace?.entries);
+    assert.deepEqual(reset.reflexRecords, previous.reflexRecords);
+    assert.deepEqual(reset.quizRounds, previous.quizRounds);
+    assert.deepEqual(getGameScores(mergeAppState(previous, reset)), zero);
+    setTime(5_000);
+    actions.startStepRace(7);
+    const nextId = state().challenges[0].id;
+    assert.notEqual(nextId, previousId);
+    setTime(6_000);
+    actions.updateStepRace(previousId, 8_000, 6_000);
+    actions.updateStepRace(nextId, 1_050, 6_000);
+    assert.equal(actions.recordReflexScore(250), false);
+    assert.deepEqual(getGameScores(state()), { adil: 0, sevgi: 1 });
+    assert.deepEqual(state().scoreSeasons, reset.scoreSeasons);
   });
 });
 

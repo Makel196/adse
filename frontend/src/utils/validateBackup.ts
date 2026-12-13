@@ -1,3 +1,4 @@
+import { MAX_STEP_TOTAL, RACE_DAY, RACE_DAYS } from "./gameScores";
 import type { CoupleAppState } from "@shared/types";
 
 const MAX_BACKUP_BYTES = 2 * 1024 * 1024;
@@ -141,6 +142,20 @@ const partnerProfiles: Check = (value, path) => {
   object({ adil: partnerProfile, sevgi: partnerProfile })(value, path);
 };
 
+const validateStepRace: Check = (value, path) => {
+  object({
+    startedAt: timestamp, endsAt: timestamp, closedAt: optional(timestamp),
+    entries: map(object({ total: optional(number(0, true, MAX_STEP_TOTAL)), measuredAt: timestamp }), isPartner),
+  })(value, path);
+  const { startedAt, endsAt, closedAt, entries } = value as import("@shared/types").StepRace;
+  if (!RACE_DAYS.some(days => endsAt - startedAt === days * RACE_DAY) ||
+      endsAt > 8.64e15 || (closedAt !== undefined && closedAt < startedAt)) invalid(path, "yarış süresi geçersiz");
+  for (const entry of Object.values(entries)) {
+    if (entry && (entry.measuredAt < startedAt || entry.measuredAt > 8.64e15 ||
+      (entry.total !== undefined && entry.measuredAt > endsAt + RACE_DAY))) invalid(path, "ölçüm zamanı geçersiz");
+  }
+};
+
 const schema: Fields = {
   version: number(1, true),
   personalDatesVersion: number(0, true),
@@ -197,6 +212,9 @@ const schema: Fields = {
         invalid(`${path}.${key}.monthKey`, "kayıt anahtarıyla aynı ay olmalı");
     }
   },
+  scoreSeasons: array(object({
+    id: nonemptyText, scores: object({ adil: score, sevgi: score }), updatedAt: number(1, true, 8.64e15), resetBy: partner,
+  }), true),
   challenges: array(
     object({
       ...entity,
@@ -205,6 +223,9 @@ const schema: Fields = {
       icon: nonemptyText,
       scores: object({ adil: score, sevgi: score }),
       targetScore: number(1, true),
+      scoreResetAt: optional(timestamp),
+      scoreChangedAt: optional(map(timestamp, isPartner)),
+      stepRace: optional(validateStepRace),
       createdBy: partner,
     }),
     true,

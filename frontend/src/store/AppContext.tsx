@@ -9,6 +9,7 @@ import React, {
 } from "react";
 import type {
   CoupleAppState,
+  ChallengeItem,
   FoodCategory,
   MoodType,
   MovieMediaType,
@@ -20,6 +21,8 @@ import type {
 import { APP_STATE_VERSION, createInitialAppState } from "@shared/constants";
 import type { TabId } from "@/constants/navigation";
 import { createId } from "@/utils/id";
+import { adjustChallenge, createStepRace, currentSeason, resetChallenge, resetScores, shareSteps } from "@/utils/gameScores";
+import { quizDraftError, REFLEX_WINDOW_MS } from "@/utils/miniGameRules";
 import { planActivity, type ActivityDraft } from "@/utils/activityIdeas";
 import { getTodayCalendarDate } from "@/utils/calendar";
 import { parseAppStateBackup } from "@/utils/validateBackup";
@@ -130,8 +133,12 @@ interface AppContextValue {
     delta: number,
   ) => void;
   deleteChallenge: (id: string) => void;
+  resetGameScores: () => void;
+  resetChallengeScore: (id: string) => void;
+  startStepRace: (days: number) => void;
+  updateStepRace: (id: string, total: number | undefined, measuredAt: number) => void;
+  finishStepRace: (id: string) => void;
   recordReflexScore: (ms: number) => boolean;
-  addBonusPoints: (partner: PartnerId, points: number) => void;
   createQuizRound: (input: {
     question: string;
     options: string[];
@@ -854,6 +861,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       icon: string;
       targetScore: number;
     }) => {
+      if (!input.title.trim() || !Number.isSafeInteger(input.targetScore) || input.targetScore < 1 || input.targetScore > 1_000_000) return;
       const now = Date.now();
       mutateState((prev) => ({
         ...prev,
@@ -864,7 +872,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             description: input.description.trim(),
             icon: input.icon,
             scores: { adil: 0, sevgi: 0 },
-            targetScore: Math.max(1, Math.round(input.targetScore)),
+            targetScore: input.targetScore,
+            scoreResetAt: currentSeason(prev) || undefined,
             createdBy: currentPartner,
             updatedAt: now,
           },
@@ -876,40 +885,58 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentPartner, mutateState, notify],
   );
 
-  const incrementChallengeScore = useCallback(
-    (id: string, partner: PartnerId, delta: number) => {
-      const now = Date.now();
-      mutateState((prev) => ({
-        ...prev,
-        challenges: prev.challenges.map((c) => {
-          if (c.id !== id) return c;
-          const nextScore = Math.max(0, c.scores[partner] + delta);
-          return {
-            ...c,
-            scores: { ...c.scores, [partner]: nextScore },
-            updatedAt: now,
-          };
-        }),
-      }));
-    },
-    [mutateState],
-  );
+  const editChallenge = useCallback((id: string, change: (item: ChallengeItem) => ChallengeItem) => {
+    const current = stateRef.current.challenges.find(c => c.id === id);
+    if (!current || current.deleted) return;
+    const next = change(current);
+    if (next === current) return;
+    mutateState(prev => ({ ...prev, challenges: prev.challenges.map(item => item.id === id ? next : item) }));
+  }, [mutateState]);
 
-  const deleteChallenge = useCallback(
-    (id: string) => {
-      const now = Date.now();
-      mutateState((prev) => ({
-        ...prev,
-        challenges: prev.challenges.map((c) =>
-          c.id === id ? { ...c, deleted: true, updatedAt: now } : c,
-        ),
-      }));
-    },
-    [mutateState],
-  );
+  const incrementChallengeScore = useCallback((id: string, partner: PartnerId, delta: number) => {
+    editChallenge(id, item => adjustChallenge(item, partner, delta, Date.now()));
+  }, [editChallenge]);
+
+  const deleteChallenge = useCallback((id: string) => {
+    editChallenge(id, item => ({
+      ...item, deleted: true, updatedAt: Math.max(item.updatedAt + 1, Date.now()),
+      stepRace: item.stepRace ? { ...item.stepRace, entries: {} } : undefined,
+    }));
+  }, [editChallenge]);
+
+  const resetChallengeScore = useCallback((id: string) => {
+    editChallenge(id, item => resetChallenge(item, Date.now()));
+    notify("Bu yarışın puanları sıfırlandı.", "success");
+  }, [editChallenge, notify]);
+
+  const resetGameScores = useCallback(() => {
+    mutateState(prev => resetScores(prev, currentPartner, Date.now()));
+    notify("Yeni tur başladı. İkiniz de sıfırdasınız.", "success");
+  }, [currentPartner, mutateState, notify]);
+
+  const startStepRace = useCallback((days: number) => {
+    const item = createStepRace(stateRef.current, currentPartner, days, Date.now());
+    if (!item) return;
+    mutateState(prev => ({ ...prev, challenges: [item, ...prev.challenges] }));
+    notify("Yarış başladı. Adımlarını bağlayabilirsin.", "success");
+  }, [currentPartner, mutateState, notify]);
+
+  const updateStepRace = useCallback((id: string, total: number | undefined, measuredAt: number) => {
+    editChallenge(id, item => shareSteps(item, currentPartner, total, measuredAt, Date.now()));
+  }, [currentPartner, editChallenge]);
+
+  const finishStepRace = useCallback((id: string) => {
+    const now = Date.now();
+    editChallenge(id, item => {
+      if (!item.stepRace || item.stepRace.closedAt) return item;
+      return { ...item, updatedAt: Math.max(item.updatedAt + 1, now),
+        stepRace: { ...item.stepRace, closedAt: Math.max(item.stepRace.startedAt, now) } };
+    });
+  }, [editChallenge]);
 
   const recordReflexScore = useCallback(
     (ms: number): boolean => {
+      if (!Number.isInteger(ms) || ms < 80 || ms > REFLEX_WINDOW_MS) return false;
       const prevRec = stateRef.current.reflexRecords[currentPartner];
       const isNewRecord = !prevRec || ms < prevRec.bestMs;
       const now = Date.now();
@@ -940,22 +967,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentPartner, mutateState, notify],
   );
 
-  const addBonusPoints = useCallback(
-    (partner: PartnerId, points: number) => {
-      mutateState((prev) => ({
-        ...prev,
-        bonusPoints: {
-          ...prev.bonusPoints,
-          [partner]: Math.max(0, (prev.bonusPoints[partner] ?? 0) + points),
-        },
-      }));
-    },
-    [mutateState],
-  );
-
   const createQuizRound = useCallback(
     (input: { question: string; options: string[]; secretAnswer: string }) => {
       const now = Date.now();
+      const pending = stateRef.current.quizRounds.filter(q => q.author === currentPartner && q.guessedAnswer === undefined);
+      if (!input.options.includes(input.secretAnswer) || quizDraftError(input.question, input.options, pending)) return;
       const round: QuizRound = {
         id: createId("qz"),
         question: input.question.trim(),
@@ -968,7 +984,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         ...prev,
         quizRounds: [round, ...prev.quizRounds],
       }));
-      notify("Quiz sorusu hazır! Karşı taraf tahmin edebilir.", "success");
+      notify("Sorun hazır. Şimdi tahmin sırası onda!", "success");
     },
     [currentPartner, mutateState, notify],
   );
@@ -976,9 +992,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const answerQuizRound = useCallback(
     (id: string, guess: string): boolean => {
       const target = stateRef.current.quizRounds.find((q) => q.id === id);
-      if (!target) return false;
+      if (!target || target.author === currentPartner || target.guessedBy || target.guessedAnswer !== undefined ||
+          !target.options.includes(guess)) return false;
       const isCorrect = target.secretAnswer === guess;
-      const now = Date.now();
+      const now = Math.max(Date.now(), target.updatedAt + 1);
 
       mutateState((prev) => ({
         ...prev,
@@ -1458,8 +1475,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addChallenge,
       incrementChallengeScore,
       deleteChallenge,
+      resetGameScores, resetChallengeScore, startStepRace, updateStepRace, finishStepRace,
       recordReflexScore,
-      addBonusPoints,
       createQuizRound,
       answerQuizRound,
       addPlace,
@@ -1522,8 +1539,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addChallenge,
       incrementChallengeScore,
       deleteChallenge,
+      resetGameScores, resetChallengeScore, startStepRace, updateStepRace, finishStepRace,
       recordReflexScore,
-      addBonusPoints,
       createQuizRound,
       answerQuizRound,
       addPlace,

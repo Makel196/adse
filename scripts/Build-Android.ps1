@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$VersionName = '2.13.0',
-    [ValidateRange(1, 2100000000)][int]$VersionCode = 16,
+    [string]$VersionName = '2.14.0',
+    [ValidateRange(1, 2100000000)][int]$VersionCode = 17,
     [ValidateSet('direct', 'play')][string]$Distribution = 'direct',
     [string]$JdkPath = 'C:\Program Files\Android\Android Studio\jbr',
     [string]$SdkPath = (Join-Path $env:LOCALAPPDATA 'Android\Sdk'),
@@ -75,6 +75,8 @@ try {
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.UpdatePolicyChecks')
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.SiteWatchChecks')
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.FullscreenControlsChecks')
+    Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-classpath', $classes, '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\StepBridgePolicy.java'), (Join-Path $androidDir 'tests\StepBridgeChecks.java'))
+    Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.StepBridgeChecks')
     Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-classpath', $classes, '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\PlayerQuietPolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\PlayerQuietState.java'), (Join-Path $androidDir 'tests\PlayerQuietChecks.java'))
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.PlayerQuietChecks')
     Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-classpath', $classes, '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\SiteCastPolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\CastLease.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\CastPlaybackFilter.java'), (Join-Path $androidDir 'tests\SiteCastChecks.java'))

@@ -76,6 +76,7 @@ public final class MainActivity extends Activity {
     private boolean tokenRequestInFlight;
     private SharedPreferences pushPreferences;
     private NativeUpdateManager updater;
+    private NativeSteps steps;
     private VideoFullscreen fullscreen;
     private SiteWatchController siteWatch;
     private NativeSiteCast siteCast;
@@ -88,6 +89,17 @@ public final class MainActivity extends Activity {
         setTheme(isSystemDark() ? R.style.AppThemeDark : R.style.AppTheme);
         super.onCreate(state);
         PlayerQuietState.LIVE.reset();
+        steps = new NativeSteps(this, new NativeSteps.Listener() {
+            @Override public boolean current(int generation, String nonce) {
+                return canContinuePageAction(generation, nonce);
+            }
+            @Override public boolean canPrompt() {
+                return !microphonePromptOpen && !notificationPromptOpen;
+            }
+            @Override public void result(JSONObject detail, int generation) {
+                publishPushEvent("adse-steps-result", detail.toString(), generation, null);
+            }
+        });
         updater = new NativeUpdateManager(this, new NativeUpdateManager.Listener() {
             @Override public boolean canContinue(int generation, String nonce) { return canContinueNativeUpdate(generation, nonce); }
             @Override public void status(JSONObject detail, int generation) { publishPushEvent("adse-update-status", detail.toString(), generation, null); }
@@ -125,7 +137,7 @@ public final class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.13.0" +
+        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.14.0" +
             (!BuildConfig.SELF_UPDATE_ENABLED || NativeUpdateManager.isStoreDistribution(this) ? " ADSEDistribution/Play" : ""));
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -145,7 +157,7 @@ public final class MainActivity extends Activity {
         root.addView(webView, new FrameLayout.LayoutParams(-1, -1));
         createMessage(root);
         siteWatch = new SiteWatchController(this, root, webView, fullscreen, siteCast, new SiteWatchController.Listener() {
-            @Override public boolean current(int generation, String nonce) { return canContinueSiteWatch(generation, nonce); }
+            @Override public boolean current(int generation, String nonce) { return canContinuePageAction(generation, nonce); }
             @Override public void event(String type, JSONObject detail, int generation) { publishPushEvent(type, detail.toString(), generation, null); }
             @Override public boolean quiet() { return PlayerQuietState.LIVE.suppress(); }
             @Override public void toggleQuiet() { togglePlayerQuiet(); }
@@ -154,13 +166,13 @@ public final class MainActivity extends Activity {
             WebViewCompat.addWebMessageListener(webView,"adseSiteLayout",Collections.singleton("https://makel196.github.io"),(browser,payload,origin,mainFrame,reply)->{
                 if(browser!=webView || !mainFrame || !"https://makel196.github.io".equals(origin.toString()) || payload.getType()!=WebMessageCompat.TYPE_STRING) return;
                 String nonce=introSession.currentToken(pageGeneration);
-                if(canContinueSiteWatch(pageGeneration,nonce)) siteWatch.layout(payload.getData(),pageGeneration,nonce);
+                if(canContinuePageAction(pageGeneration,nonce)) siteWatch.layout(payload.getData(),pageGeneration,nonce);
             });
         }
         webView.setWebChromeClient(new WebChromeClient() {
             @Override public void onShowCustomView(View custom, CustomViewCallback callback) {
                 WebView owner = webView; int generation = pageGeneration; String nonce = introSession.currentToken(pageGeneration);
-                fullscreen.show(owner, custom, callback, () -> owner == webView && canContinueSiteWatch(generation, nonce));
+                fullscreen.show(owner, custom, callback, () -> owner == webView && canContinuePageAction(generation, nonce));
             }
             @Override public void onHideCustomView() { fullscreen.hide(webView); }
             @Override public void onPermissionRequest(PermissionRequest request) {
@@ -175,6 +187,14 @@ public final class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl().toString();
+                if ("adse".equalsIgnoreCase(request.getUrl().getScheme()) && "steps".equalsIgnoreCase(request.getUrl().getHost())) {
+                    String nonce = introSession.currentToken(pageGeneration);
+                    StepBridgePolicy.Request step = StepBridgePolicy.parse(url, view.getUrl(), request.isForMainFrame(),
+                        request.getMethod(), request.isRedirect(), view == webView && canContinuePageAction(pageGeneration, nonce),
+                        request.hasGesture(), nonce);
+                    if (step != null) steps.handle(step, pageGeneration, nonce);
+                    return true;
+                }
                 if ("adse".equalsIgnoreCase(request.getUrl().getScheme()) && "player-quiet".equalsIgnoreCase(request.getUrl().getHost())) {
                     Boolean enabled = PlayerQuietPolicy.parse(url, view.getUrl(), request.isForMainFrame(), request.getMethod(), request.isRedirect(),
                         foreground && !failedNavigation && !rendererGone && !isFinishing() && !isDestroyed(), introSession.currentToken(pageGeneration));
@@ -222,7 +242,7 @@ public final class MainActivity extends Activity {
                 }
                 if (isTrusted(url)) return false;
                 if (TrustedNavigation.isAllowedVideoFrame(url, view.getUrl(), request.isForMainFrame())) return false;
-                if (request.isForMainFrame()) { introSound.stop(); introSession.invalidate(); updater.contextLost(); fullscreen.hide(view); siteWatch.close(false); }
+                if (request.isForMainFrame()) { introSound.stop(); introSession.invalidate(); updater.contextLost(); steps.contextLost(); fullscreen.hide(view); siteWatch.close(false); }
                 String invitation = invitationTarget(request.getUrl());
                 if (request.isForMainFrame() && invitation != null) { view.loadUrl(invitation); return true; }
                 if (request.isForMainFrame() && request.hasGesture()) openExternal(request.getUrl());
@@ -231,6 +251,7 @@ public final class MainActivity extends Activity {
             @Override public void onPageStarted(WebView view, String url, android.graphics.Bitmap icon) {
                 PlayerQuietState.LIVE.reset();
                 pageGeneration++;
+                steps.contextLost();
                 fullscreen.hide(view); siteWatch.close(false);
                 updater.contextLost();
                 pushReadyGeneration = -1;
@@ -315,7 +336,7 @@ public final class MainActivity extends Activity {
             TrustedNavigation.canUseMicrophone(request.getOrigin().toString(), webView.getUrl());
     }
     private void requestMicrophone(PermissionRequest request) {
-        if (!foreground || !isTrustedAudioRequest(request) || pendingMicrophoneRequest != null || microphonePromptOpen) {
+        if (!foreground || !isTrustedAudioRequest(request) || pendingMicrophoneRequest != null || microphonePromptOpen || steps.promptOpen()) {
             request.deny();
             return;
         }
@@ -342,8 +363,16 @@ public final class MainActivity extends Activity {
         pendingMicrophoneRequest = null;
         if (request != null) request.deny();
     }
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == NativeSteps.PERMISSION_REQUEST) steps.permissionReturned();
+    }
     @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == NativeSteps.PERMISSION_REQUEST) {
+            steps.permissionReturned();
+            return;
+        }
         if (requestCode == NOTIFICATIONS_PERMISSION) {
             notificationPromptOpen = false;
             publishPushStatus();
@@ -398,6 +427,7 @@ public final class MainActivity extends Activity {
         if (fullscreen != null) fullscreen.exit();
         if (siteWatch != null) siteWatch.close(false);
         if (updater != null) updater.contextLost();
+        if (steps != null) steps.contextLost();
         introSound.stop();
         introSession.invalidate();
         pushReadyGeneration = -1;
@@ -471,12 +501,12 @@ public final class MainActivity extends Activity {
             !isFinishing() && !isDestroyed() && expectedGeneration == pageGeneration && isTrusted(webView.getUrl()) &&
             nonce != null && nonce.equals(introSession.currentToken(pageGeneration));
     }
-    private boolean canContinueSiteWatch(int expectedGeneration, String nonce) {
+    private boolean canContinuePageAction(int expectedGeneration, String nonce) {
         return foreground && webView != null && !rendererGone && !failedNavigation && !isFinishing() && !isDestroyed() &&
             expectedGeneration == pageGeneration && isTrusted(webView.getUrl()) && nonce != null && nonce.equals(introSession.currentToken(pageGeneration));
     }
     private void togglePlayerQuiet() {
-        if(!canContinueSiteWatch(pageGeneration,introSession.currentToken(pageGeneration))) return;
+        if(!canContinuePageAction(pageGeneration,introSession.currentToken(pageGeneration))) return;
         boolean quiet=!PlayerQuietState.LIVE.suppress();
         if(!PlayerQuietState.LIVE.set(quiet)) return;
         if(siteWatch!=null) siteWatch.quietChanged();
@@ -519,7 +549,7 @@ public final class MainActivity extends Activity {
                 return;
             }
             if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                if (notificationPromptOpen || microphonePromptOpen) { publishPushStatus(); return; }
+                if (notificationPromptOpen || microphonePromptOpen || steps.promptOpen()) { publishPushStatus(); return; }
                 notificationPromptOpen = true;
                 pushPreferences.edit().putBoolean("permission_asked", true).apply();
                 requestPermissions(new String[] { Manifest.permission.POST_NOTIFICATIONS }, NOTIFICATIONS_PERMISSION);
@@ -608,6 +638,7 @@ public final class MainActivity extends Activity {
         if (fullscreen != null) fullscreen.exit();
         if (siteWatch != null) siteWatch.onPause();
         foreground = false;
+        if (steps != null) steps.onPause();
         if (updater != null) updater.onPause();
         introSound.stop();
         if (!microphonePromptOpen && !notificationPromptOpen) { denyPendingMicrophone(); notifyAppHidden(); }
@@ -627,6 +658,7 @@ public final class MainActivity extends Activity {
         resolvePendingMicrophone();
         refreshSystemTheme();
         if (webView != null) publishIntroToken(webView, webView.getUrl(), false);
+        if (steps != null) steps.onResume();
         if (updater != null) updater.onResume();
         if (siteWatch != null) siteWatch.onResume();
         deliverNotificationTap();
@@ -644,6 +676,7 @@ public final class MainActivity extends Activity {
         if (siteWatch != null) siteWatch.close(false);
         if (siteCast != null) siteCast.destroy();
         if (updater != null) updater.destroy();
+        if (steps != null) steps.destroy();
         introSound.stop(); introSession.invalidate(); denyPendingMicrophone();
         if (pushPreferences != null) pushPreferences.unregisterOnSharedPreferenceChangeListener(pushPreferenceListener);
         if (webView != null) { webView.stopLoading(); webView.destroy(); webView = null; }

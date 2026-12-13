@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "TV’ye yalnızca video gönderilir. Desteklenen siteler ADSE’de, YouTube videoları kendi oynatıcısında açılır. Keşfet’te 24 fikirden dilediğinizi seçin, kendi planınızı ekleyin ve yaptıklarınızı işaretleyin. Android 2.13.0 güncellemesini kurun.",
+          "Samsung Health ile adım yarışı, puanları sıfırlama ve önceki turlar geldi. Beni Tanı, Refleks ve Görev Çarkı yenilendi. Adım paylaşımı için iki telefonda da Android 2.14.0 güncellemesini kurun.",
       },
       null,
       2,

@@ -93,6 +93,17 @@ export function renderSoftIcon(name: IconName, tint?: string): React.ReactNode {
         </>
       );
 
+    case "steps":
+      return <>
+        <g className="ip ip-step-left">
+          <path d="M4.1 16.7c-.7-1.4-2.1-3.7-1.5-6.3.6-2.7 3.6-4.3 5.7-2.7 2.8 2 1.1 5.4.8 8.1-.1.7-.5 1-1.2 1.1l-2.6.5c-.5.1-1-.1-1.2-.7Z" fill={c("#F58AA4")} />
+          <path d="m5.3 18.9 3.1-.6c.8-.1 1.2.4 1.3 1 .4 3.5-4.2 4.1-5 1.1-.2-.9 0-1.3.6-1.5Z" fill={c("#DB638C")} />
+        </g>
+        <g className="ip ip-step-right">
+          <path d="M20 11c.8-1.6 2-3.8 1.2-6.2-.9-2.9-3.6-4.2-5.8-2.5-2.6 2.1-1 5.3-.6 8 .1.6.4.9 1.1 1l2.7.5c.6.1 1.1-.2 1.4-.8Z" fill={c("#A694EA")} />
+          <path d="m15.5 12.8 3.1.6c.8.2 1.1.6.9 1.4-.8 3.2-5.6 2.3-5.1-1 0-.7.4-1.2 1.1-1Z" fill={c("#8267CB")} />
+        </g>
+      </>;
     case "trophy":
       return (
         <>

@@ -1,5 +1,5 @@
-import { getPartners } from "@/utils/partners";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import type { QuizRound } from "@shared/types";
 import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
@@ -9,161 +9,120 @@ import { QUIZ_TEMPLATES } from "@/constants/quizQuestions";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 import { notificationTargetId } from "@/hooks/useNotificationTarget";
+import { availableQuestions } from "@/utils/miniGameRules";
+import { getPartners } from "@/utils/partners";
+import { CustomQuestion, QuizChoices } from "./QuizChoices";
 
-/**
- * Birbirini Ne Kadar Tanıyorsun? — Asenkron online çift quiz oyunu.
- * Path: src/components/organisms/CoupleQuizGame/CoupleQuizGame.tsx
- */
+const stack = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: 12 };
+const caption = { margin: 0, fontSize: 13, lineHeight: 1.55, color: colors.textSecondary };
+
+function QuizResult({ round }: { round: QuizRound }) {
+  const { state, activePartner } = useAppStore();
+  const me = activePartner ?? "adil";
+  const guesser = round.guessedBy ?? (round.author === "adil" ? "sevgi" : "adil");
+  const otherName = getPartners(state)[guesser].name;
+  const summary = round.isCorrect
+    ? guesser === me ? "Bildin! +5 puan" : `${otherName} bildi! +5 puan`
+    : guesser === me ? "Bu kez olmadı" : `${otherName} bu kez bilemedi`;
+  return (
+    <Squircle id={notificationTargetId("games", round.id)} radius={radii.md}
+      background={round.isCorrect ? colors.mintSoft : colors.coralSoft} style={{ ...stack, gap: 5, padding: 14 }}>
+      <strong style={{ fontSize: 13, color: round.isCorrect ? colors.green : colors.ink }}>{summary}</strong>
+      <span style={{ fontSize: 14, fontWeight: 700 }}>{round.question}</span>
+      <span style={caption}>{guesser === me ? "Tahminin" : "Tahmini"} · {round.guessedAnswer}</span>
+      {!round.isCorrect && <span style={caption}>Doğru cevap · {round.secretAnswer}</span>}
+    </Squircle>
+  );
+}
+
 export function CoupleQuizGame() {
   const { state, activePartner, createQuizRound, answerQuizRound, notificationDestination } = useAppStore();
   const me = activePartner ?? "adil";
-  const partners = getPartners(state);
-  const partnerName = partners[me === "adil" ? "sevgi" : "adil"].name;
+  const partnerName = getPartners(state)[me === "adil" ? "sevgi" : "adil"].name;
+  const [customOpen, setCustomOpen] = useState(false);
+  const [templateId, setTemplateId] = useState<string | null>(null);
+  const [justAnswered, setJustAnswered] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
 
-  const [templateIndex, setTemplateIndex] = useState(0);
-  const template = QUIZ_TEMPLATES[templateIndex % QUIZ_TEMPLATES.length];
-
-  const targetRound = notificationDestination?.category === "games"
-    ? state.quizRounds.find((round) => round.id === notificationDestination.entityId) : undefined;
-  const pendingForMe = state.quizRounds.filter(
-    (q) => q.author !== me && !q.guessedAnswer,
-  );
-  if (targetRound && pendingForMe.includes(targetRound)) pendingForMe.sort((a, b) => Number(b.id === targetRound.id) - Number(a.id === targetRound.id));
-  const recentAnswered = state.quizRounds.filter((q) => Boolean(q.guessedAnswer)).slice(0, 4);
-  if (targetRound?.guessedAnswer && !recentAnswered.includes(targetRound)) recentAnswered.unshift(targetRound);
+  const targetId = notificationDestination?.category === "games" ? notificationDestination.entityId : null;
+  const rounds = useMemo(() => [...state.quizRounds].sort((a, b) =>
+    Number(b.id === targetId) - Number(a.id === targetId) || b.updatedAt - a.updatedAt), [state.quizRounds, targetId]);
+  const incoming = rounds.filter(round => round.author !== me && !round.guessedAnswer);
+  const pending = rounds.filter(round => round.author === me && !round.guessedAnswer);
+  const history = rounds.filter(round => !!round.guessedAnswer);
+  const latest = history.find(round => round.id === justAnswered);
+  const recent = history.filter(round => round !== latest).slice(0, 4);
+  const deck = useMemo(() => availableQuestions(QUIZ_TEMPLATES, state.quizRounds, me), [state.quizRounds, me]);
+  const template = deck.find(item => item.id === templateId) ?? deck[0];
+  const next = incoming[0];
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      {targetRound && targetRound.author === me && !targetRound.guessedAnswer && <Surface id={notificationTargetId("games", targetRound.id)} padding={18}>
-        <strong style={{ fontSize: 15, color: colors.ink }}>{targetRound.question}</strong>
-        <p style={{ fontSize: 12, color: colors.textSecondary, margin: "8px 0 0" }}>{partnerName} henüz cevaplamadı.</p>
+    <div style={{ ...stack, overflowWrap: "anywhere" }}>
+      {latest && <div role="status"><QuizResult round={latest} /></div>}
+
+      {next && <Surface id={notificationTargetId("games", next.id)} background={colors.mintSoft} padding={16}>
+        <div style={stack}>
+          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <Badge label={`${partnerName} sana sordu`} background={colors.surfaceRaised} color={colors.green} />
+            <span style={{ ...caption, marginLeft: "auto" }}>{incoming.length} soru bekliyor</span>
+          </div>
+          <strong style={{ fontSize: 16 }}>{next.question}</strong>
+          <QuizChoices key={next.id} options={next.options} label="Tahminimi gönder" onSubmit={guess => {
+            answerQuizRound(next.id, guess);
+            setJustAnswered(next.id);
+          }} />
+        </div>
       </Surface>}
-      {pendingForMe.length > 0 && (
-        <Surface id={notificationTargetId("games", pendingForMe[0].id)} background={colors.mintSoft} radius={radii.card} padding={18}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <div style={{ minWidth: 0 }}>
-                <Badge label={`${partnerName} sana sordu! (+5 Puan)`} background={colors.surfaceRaised} color={colors.green} />
-              </div>
-              <Icon name="spark" size={20} />
-            </div>
-            <span style={{ fontSize: 16, fontWeight: 800, color: colors.ink }}>
-              {pendingForMe[0].question}
-            </span>
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-              {pendingForMe[0].options.map((opt) => (
-                <Squircle
-                  key={opt}
-                  as="button"
-                  onClick={() => answerQuizRound(pendingForMe[0].id, opt)}
-                  radius={radii.md}
-                  background={colors.surface}
-                  borderColor={colors.border}
-                  borderWidth={1}
-                  style={{
-                    minHeight: 44,
-                    padding: "12px 10px",
-                    fontSize: 12,
-                    fontWeight: 700,
-                    color: colors.ink,
-                    textAlign: "center",
-                  }}
-                >
-                  {opt}
-                </Squircle>
-              ))}
-            </div>
-          </div>
-        </Surface>
-      )}
 
-      <Surface radius={radii.card} padding={18}>
-        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <span style={{ fontSize: 16, fontWeight: 800, color: colors.ink }}>
-                Bir soru gönder
+      <Surface padding={16}>
+        <div style={stack}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+            <h2 style={{ margin: 0, fontSize: 17 }}>Soru sırası sende</h2>
+            <Badge label="Doğru tahmin +5" background={colors.goldSoft} color={colors.gold} />
+          </div>
+          {template ? <>
+            <p style={caption}>Kendi cevabını seç, {partnerName} tahmin etsin.</p>
+            <Squircle radius={radii.md} background={colors.lavenderSoft}
+              style={{ padding: 12, display: "flex", alignItems: "center", gap: 10 }}>
+              <span aria-live="polite" style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 800, lineHeight: 1.45 }}>
+                {template.question}
               </span>
-            </div>
-            <Button
-              variant="secondary"
-              size="sm"
-              icon="shuffle"
-              style={{ flexShrink: 0 }}
-              onClick={() => setTemplateIndex((i) => (i + 1) % QUIZ_TEMPLATES.length)}
-            >
-              Değiştir
-            </Button>
-          </div>
-          <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: colors.textSecondary }}>
-            Kendi cevabını seç, {partnerName} tahmin etsin!
-          </p>
-
-          <Squircle radius={radii.md} background={colors.surfaceAlt} style={{ padding: 14 }}>
-            <span style={{ fontSize: 14, fontWeight: 800, color: colors.ink }}>
-              {template.question}
-            </span>
-          </Squircle>
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-            {template.options.map((option) => (
-              <Squircle
-                key={option}
-                as="button"
-                onClick={() => {
-                  createQuizRound({
-                    question: template.question,
-                    options: template.options,
-                    secretAnswer: option,
-                  });
-                  setTemplateIndex((i) => (i + 1) % QUIZ_TEMPLATES.length);
-                }}
-                radius={radii.md}
-                background={colors.primarySoft}
-                style={{
-                  minHeight: 44,
-                  padding: "12px 10px",
-                  fontSize: 12,
-                  fontWeight: 700,
-                  color: colors.primary,
-                  textAlign: "center",
-                }}
-              >
-                {option}
-              </Squircle>
-            ))}
-          </div>
+              {deck.length > 1 && <Squircle as="button" radius={radii.button} background={colors.surface}
+                aria-label="Başka bir soru seç" className="icon-button"
+                onClick={() => setTemplateId(deck[(deck.indexOf(template) + 1) % deck.length].id)}>
+                <Icon name="shuffle" size={24} />
+              </Squircle>}
+            </Squircle>
+            <QuizChoices key={template.id} options={template.options} label="Soruyu gönder" onSubmit={secretAnswer => {
+              createQuizRound({ question: template.question, options: template.options, secretAnswer });
+              setTemplateId(null);
+            }} />
+          </> : <p style={caption}>Hazır soruların hepsi cevap bekliyor. İstersen kendi sorunu yazabilirsin.</p>}
+          <Button variant="secondary" fullWidth icon="edit" onClick={() => setCustomOpen(true)}>Kendi sorunu yaz</Button>
         </div>
       </Surface>
 
-      {recentAnswered.length > 0 && (
-        <Surface radius={radii.card} padding={16}>
-          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-            <span style={{ fontSize: 14, fontWeight: 800, color: colors.ink }}>
-              Son Quiz Sonuçları
-            </span>
-            {recentAnswered.map((round) => (
-              <Squircle
-                key={round.id}
-                id={notificationTargetId("games", round.id)}
-                radius={radii.md}
-                background={round.isCorrect ? colors.mintSoft : colors.coralSoft}
-                style={{ padding: 12 }}
-              >
-                <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: colors.ink }}>
-                    {round.question}
-                  </span>
-                  <span style={{ fontSize: 11, fontWeight: 600, color: colors.textSecondary }}>
-                    Tahmin: {round.guessedAnswer} · Doğru Cevap: {round.secretAnswer}{" "}
-                    {round.isCorrect ? "(Bildin! +5p)" : "(Kaçtı!)"}
-                  </span>
-                </div>
-              </Squircle>
-            ))}
-          </div>
-        </Surface>
-      )}
+      {pending.length > 0 && <Surface padding={16}>
+        <div style={stack}>
+          <strong style={{ fontSize: 15 }}>Cevap bekleyen soruların · {pending.length}</strong>
+          {pending.slice(0, expanded ? pending.length : 2).map(round => <Squircle key={round.id}
+            id={notificationTargetId("games", round.id)} radius={radii.button} background={colors.surfaceAlt}
+            style={{ fontSize: 13, padding: 12, lineHeight: 1.55 }}>
+            {round.question}
+          </Squircle>)}
+          {pending.length > 2 && <Button variant="ghost" onClick={() => setExpanded(value => !value)}>
+            {expanded ? "Daha az göster" : "Tümünü göster"}
+          </Button>}
+        </div>
+      </Surface>}
+
+      {recent.length > 0 && <Surface padding={16}>
+        <div style={stack}>
+          <strong style={{ fontSize: 15 }}>Son tahminlerimiz</strong>
+          {recent.map(round => <QuizResult key={round.id} round={round} />)}
+        </div>
+      </Surface>}
+      <CustomQuestion open={customOpen} pending={pending} onSubmit={createQuizRound} onClose={() => setCustomOpen(false)} />
     </div>
   );
 }

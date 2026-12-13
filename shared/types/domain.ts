@@ -48,12 +48,32 @@ export interface MonthlyTarget {
   updatedAt: number;
 }
 
+export type GameScores = Record<PartnerId, number>;
+
+export interface ScoreSeason {
+  id: string;
+  updatedAt: number;
+  resetBy: PartnerId;
+  scores: GameScores;
+}
+
+export interface StepRace {
+  startedAt: number;
+  endsAt: number;
+  closedAt?: number;
+  // A missing total marks a withdrawn contribution. No health records are stored.
+  entries: Partial<Record<PartnerId, { total?: number; measuredAt: number }>>;
+}
+
 export interface ChallengeItem {
   id: string;
   title: string;
   description: string;
   icon: string;
-  scores: Record<PartnerId, number>;
+  scores: GameScores;
+  scoreResetAt?: number;
+  scoreChangedAt?: Partial<Record<PartnerId, number>>;
+  stepRace?: StepRace;
   targetScore: number;
   createdBy: PartnerId;
   updatedAt: number;
@@ -164,6 +184,7 @@ export interface CoupleAppState {
   savingGoals: SavingGoal[];
   monthlyTargets: Record<string, MonthlyTarget>;
   challenges: ChallengeItem[];
+  scoreSeasons?: ScoreSeason[];
   reflexRecords: Partial<Record<PartnerId, ReflexRecord>>;
   quizRounds: QuizRound[];
   bonusPoints: Record<PartnerId, number>;

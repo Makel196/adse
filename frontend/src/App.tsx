@@ -17,6 +17,7 @@ import { SavingsScreen } from "@/components/screens/SavingsScreen";
 import { MobileAppLayout } from "@/components/templates/MobileAppLayout";
 import { useAppStore } from "@/hooks/useAppStore";
 import { AppProvider } from "@/store/AppContext";
+import { StepSync } from "@/store/StepSync";
 import { CloudProvider } from "@/store/CloudContext";
 import { useSoundInteractions } from "@/hooks/useSoundInteractions";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
@@ -121,13 +122,15 @@ export function AppShell() {
                 <OfflineAccess knownWorld={knownWorld} loading={cloud.loading} onRetry={cloud.refresh} />
               ) : <CloudAccess returning={knownWorld} />
             ) : activePartner ? (
-              <MobileAppLayout>
-                {activeTab === "home" && <HomeScreen />}
-                {activeTab === "movies" && <MoviesScreen />}
-                {activeTab === "savings" && <SavingsScreen />}
-                {activeTab === "games" && <GamesScreen />}
-                {activeTab === "explore" && <ExploreScreen />}
-              </MobileAppLayout>
+              <StepSync key={entryKey} identity={entryKey ?? "local"}>
+                <MobileAppLayout>
+                  {activeTab === "home" && <HomeScreen />}
+                  {activeTab === "movies" && <MoviesScreen />}
+                  {activeTab === "savings" && <SavingsScreen />}
+                  {activeTab === "games" && <GamesScreen />}
+                  {activeTab === "explore" && <ExploreScreen />}
+                </MobileAppLayout>
+              </StepSync>
             ) : (
               <OnboardingScreen />
             )}

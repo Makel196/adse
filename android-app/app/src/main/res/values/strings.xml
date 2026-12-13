@@ -1,2 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources><string name="app_name">ADSE</string></resources>
+<resources>
+    <string name="app_name">ADSE</string>
+    <string name="steps_privacy_title">ADSE · Adım verilerinin gizliliği</string>
+    <string name="steps_privacy_why">Adım yarışına katılmayı seçtiğinde ADSE, Health Connect üzerinden yalnızca Samsung Health’in yarış süresi için kaydettiği toplam adım sayısını okur. Konum, rota, nabız ve diğer sağlık verilerine erişmez. Health Connect’e veri yazmaz.</string>
+    <string name="steps_privacy_share">Ortak dünyanızda ne görünür?</string>
+    <string name="steps_privacy_details">Yarış puanın için adım toplamın ve ne zaman güncellendiği ortak dünyanıza kaydedilir. Yarıştaki diğer kişi bu bilgileri görür. Tek tek adım kayıtları aktarılmaz. ADSE, uygulama arka plandayken adım okumaz.</string>
+    <string name="steps_privacy_choice">Karar senin</string>
+    <string name="steps_privacy_stop">Adım paylaşımını yarış ekranından durdurabilirsin. Okuma iznini kaldırmak için Health Connect’te Uygulama izinleri → ADSE bölümüne git. İzni kaldırmak daha önce paylaştığın sonuçları silmez.</string>
+    <string name="steps_privacy_close">Kapat</string>
+</resources>

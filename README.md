@@ -4,7 +4,7 @@ ADSE; her çiftin kendi özel dünyasını kurup ortak film listesi, aylık biri
 
 ## Şu anki durum
 
-[GitHub deposu](https://github.com/Makel196/adse) ve Supabase bağlantısı hazır. GitHub Pages, `codex/pages` dalının kökünü kullanır. [Web uygulaması](https://makel196.github.io/adse/), [kurulum sayfası](https://makel196.github.io/adse/kur.html) ve [Android paketi](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) **2.13.0** sürümündedir. Android sürüm kodu 16. Kurulu ADSE’de **Ayarlar → Güncellemeler → Güncellemeyi kontrol et** yolunu kullanın.
+[GitHub deposu](https://github.com/Makel196/adse) ve Supabase bağlantısı hazır. GitHub Pages, `codex/pages` dalının kökünü kullanır. [Web uygulaması](https://makel196.github.io/adse/), [kurulum sayfası](https://makel196.github.io/adse/kur.html) ve [Android paketi](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) **2.14.0** sürümündedir. Android sürüm kodu 17. Kurulu ADSE’de **Ayarlar → Güncellemeler → Güncellemeyi kontrol et** yolunu kullanın.
 
 Ortak bildirim geçmişi ve uygulama içinden Android güncellemesi yayımlanmıştır. **Telefon bildirimi sunucusu bağlandı:** Supabase özel değerleri kullanıcı tarafından kaydedildi, sunucu yapılandırması ve Google gönderim yetkisi doğrulandı. Her telefonda güncel Android paketi, bildirim izni ve cihaz bağlantısı gerekir. 2.8.1 sürümünde bir cihaz için FCM gönderimi başarılı oldu; fiziksel telefonda görünme testi henüz tamamlanmadı. Deneysel film penceresi tüm katalog desteği anlamına gelmez; iki gerçek telefonda site/YouTube tam ekran ve eşzamanlı ses doğrulaması ayrıca gerekir.
 
@@ -19,7 +19,7 @@ ADSE'nin ayrı Supabase projesi `kyohigqvchetmnijjpuh` hazırlanmış, özel oda
 | Biz         | Birlikte geçen gün, hikâyenizin tarihleri, karşılıklı çevrimiçi/son görülme, ruh hali ve küçük notlar |
 | İzle        | Ortak film listesi, kişisel puanlar, eşitlenen YouTube/video ve sesli sohbet odası |
 | Kumbara     | Aylık birikim, kişi katkıları, geçmiş aylar ve ortak hayaller                                         |
-| Yarış       | Meydan okumalar, refleks oyunu, çift quizi ve görev çarkı                                             |
+| Yarış       | Samsung Health adım yarışı, özel yarışmalar, Refleks, Beni Tanı, Görev Çarkı ve tur skorları |
 | Keşfet      | 24 aktivite önerisi, ortak planlar, gezilecek yerler, yemekler, özel günler ve notlar |
 | Şiir köşesi | Başlık, dizeler ve isteğe bağlı şair adıyla ortak şiir defteri; mevcut şiirleri düzenleme |
 | Müziklerimiz | Keşfet'te ortak şarkı listesi; sanatçı, dinleme bağlantısı ve size özel notlar |
@@ -47,6 +47,16 @@ Uygulamanın telefon ölçeği sabittir; iki parmakla ve çift dokunarak yakınl
 Film notlarındaki `https://…` ve `www.…` adresleri hem film kartında hem de rastgele seçim panelinde dokunulabilir. Webde yeni sekmede, Android uygulamasında sistem tarayıcısında açılır. Notun metni, satır sonları ve kayıtları korunur.
 
 **Keşfet → Müziklerimiz** bölümüne sevdiğiniz şarkıları ekleyin. Şarkı adı zorunludur; sanatçı, HTTPS dinleme bağlantısı ve size özel not isteğe bağlıdır. İki kişi aynı listeyi görür, düzenleyebilir veya şarkıyı kaldırabilir. **Dinle**, kaydettiğiniz bağlantıyı açar; şarkı dosyası indirilmez ve otomatik oynatma yapılmaz. Yeni dünyalar boş başlar. Kayıtlar mevcut özel dünya eşitlemesi ve çevrimdışı saklama akışını kullanır; eski web sürümlerinin yedek/eşitleme biçimi korunur. Yeni arayüzde şarkılar aşk notlarından ayrı gösterilir.
+
+## Yarış ve adımlar
+
+1. İki telefonda da ADSE Android 2.14.0 veya daha yeni bir paketi kurun. Samsung Health → Ayarlar → Health Connect bölümünden Samsung Health için adım yazmayı açın. Android 13 ve önceki uyumlu sürümlerde Health Connect'i ayrıca yüklemek gerekebilir. [Samsung Health bağlantı rehberi](https://developer.samsung.com/health/health-connect-faq.html)
+2. Biriniz **Yarış → Adım yarışı** bölümünden 24 saat, 3 gün veya 7 gün seçip yarışı başlatsın. Her yarışta iki kişi de kendi telefonunda **Samsung Health’i bağla ve paylaş** düğmesiyle katılır ve istenirse adım okuma izni verir. Web sürümünde sonuçları görebilirsiniz.
+3. Yalnızca başlangıçtan itibaren Samsung Health’in kaydettiği adımlar sayılır. En çok adımı atan kazanır. Her yarışta tamamlanan her 1.000 adım genel skora 1 puan katar. ADSE açıkken yaklaşık iki dakikada bir kontrol eder. Gecikme varsa önce Samsung Health’i açıp eşitleyin, sonra **Adımlarımı yenile** düğmesine dokunun. Yeni yarış başlamadıysa, süre bittikten sonraki 24 saat içinde yarışın son verilerini yenileyebilirsiniz.
+4. Ortak kayıtta yalnız yarış toplamı ve güncellenme saati yer alır. **Paylaşımı durdur** yeni okumaları durdurur. **Adımlarımı kaldır** o yarıştaki adım toplamınızı ve kazandırdığı puanları kaldırır. Samsung Health kayıtları değişmez.
+5. **Sıfırla → Sıfırla ve yeni tura başla** ikinizin puanlarını sıfırlar ve devam eden adım yarışını kapatır. Son 10 turun skorlarını **Önceki turlar** bölümünde görebilirsiniz. Kişisel refleks rekorları ve soru geçmişi korunur. Tek bir özel yarışmayı yeniden başlatmak için kartın ayarlarından **Bu yarışı sıfırla** seçeneğini kullanın.
+
+Şiir, fotoğraf ve müzik yarışlarını düzenleyebilir ya da kendi yarışmanızı oluşturabilirsiniz. Beni Tanı’da hazır veya özel bir sorunun doğru cevabı 5 puan, Refleks’te yeni bir kişisel rekor 3 puan kazandırır. Görev Çarkı önerileri ancak **Planlarımıza ekle** ile Keşfet’e kaydedilir.
 
 ## Aktivite planları
 

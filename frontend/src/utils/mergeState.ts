@@ -1,3 +1,4 @@
+import { mergeGameScores } from "./gameScores";
 import type { CoupleAppState, PartnerId, PartnerProfile } from "@shared/types";
 import {
   DEFAULT_ACTIVITIES,
@@ -297,18 +298,11 @@ export function mergeAppState(
   for (const partner of partners) {
     const lRec = local.reflexRecords?.[partner];
     const rRec = remote.reflexRecords?.[partner];
-    if (rRec && (!lRec || rRec.updatedAt > lRec.updatedAt)) {
+    if (rRec && (!lRec || rRec.bestMs < lRec.bestMs ||
+      (rRec.bestMs === lRec.bestMs && rRec.updatedAt > lRec.updatedAt))) {
       reflexRecords[partner] = rRec;
     }
   }
-
-  const bonusPoints: Record<PartnerId, number> = {
-    adil: Math.max(local.bonusPoints?.adil ?? 0, remote.bonusPoints?.adil ?? 0),
-    sevgi: Math.max(
-      local.bonusPoints?.sevgi ?? 0,
-      remote.bonusPoints?.sevgi ?? 0,
-    ),
-  };
 
   const localDatesVersion = local.personalDatesVersion ?? 0;
   const remoteDatesVersion = remote.personalDatesVersion ?? 0;
@@ -345,13 +339,12 @@ export function mergeAppState(
       remote.savingGoals ?? [],
     ),
     monthlyTargets,
-    challenges: mergeCollectionById(local.challenges, remote.challenges ?? []),
+    ...mergeGameScores(local, remote),
     reflexRecords,
     quizRounds: mergeCollectionById(
       local.quizRounds ?? [],
       remote.quizRounds ?? [],
     ),
-    bonusPoints,
     places: mergeCollectionById(local.places, remote.places ?? []),
     foods: mergeCollectionById(local.foods, remote.foods ?? []),
     activities: mergeCollectionById(local.activities, remote.activities ?? []),

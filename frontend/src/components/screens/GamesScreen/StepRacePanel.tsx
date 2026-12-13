@@ -1,0 +1,216 @@
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import type { PartnerId, StepRace } from "@shared/types";
+import { Button } from "@/components/atoms/Button";
+import { Icon } from "@/components/atoms/Icon";
+import { ProgressBar } from "@/components/atoms/ProgressBar";
+import { Squircle } from "@/components/atoms/Squircle";
+import { Surface } from "@/components/atoms/Surface";
+import { BottomSheet } from "@/components/molecules/BottomSheet";
+import { colors, radii } from "@/constants/theme";
+import { useAppStore } from "@/hooks/useAppStore";
+import { notificationTargetId } from "@/hooks/useNotificationTarget";
+import { hasStepReader, type StepResult } from "@/services/stepReader";
+import { orderedWalks, useStepControls, type Walk } from "@/store/StepSync";
+import { canRefreshRace, isRunning, RACE_DAYS, STEPS_PER_POINT } from "@/utils/gameScores";
+import { INSTALL_PAGE_URL } from "@/utils/installLinks";
+import { getPartners } from "@/utils/partners";
+
+const number = new Intl.NumberFormat("tr-TR");
+const date = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const stack: CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12 };
+const row: CSSProperties = { display: "flex", alignItems: "center", gap: 9, minWidth: 0 };
+const hint: CSSProperties = { margin: 0, fontSize: 12, lineHeight: 1.6, color: colors.textSecondary };
+const feedback: Record<StepResult["status"], string> = {
+  ok: "Adımlar güncel",
+  "no-data": "Samsung Health henüz bu yarış için adım göndermedi. Samsung Health’i açıp eşitle, ardından tekrar dene.",
+  permission: "Adım okuma izni verilmedi. Health Connect’te ADSE’nin adım iznini kontrol et.",
+  unsupported: "Bu cihazda Health Connect kullanılamıyor. Desteklenen bir Android telefondan bağlanabilirsin.",
+  unavailable: "Health Connect’i yükle veya güncelle, ardından tekrar bağlan.",
+  error: "Adım sayısı okunamadı. Samsung Health ile Health Connect bağlantısını kontrol et.",
+  busy: "Başka bir izin işlemi sürüyor. Birazdan tekrar dene.",
+  cancelled: "Okuma iptal edildi. Tekrar deneyebilirsin.",
+  disconnected: "Bu telefonda adım paylaşımı durdu.",
+  settings: "İzinleri kontrol ettikten sonra Samsung Health’i bağla.",
+  update: "Adımları bağlamak için güncel Android uygulamasını kur.",
+  timeout: "Telefondan yanıt alınamadı. İzinleri kontrol edip yeniden dene.",
+};
+
+function remaining(ms: number) {
+  const minutes = Math.max(1, Math.ceil(ms / 60_000));
+  const hours = Math.floor(minutes / 60);
+  if (hours >= 24) return Math.floor(hours / 24) + " gün" + (hours % 24 ? " " + hours % 24 + " saat" : "");
+  if (!hours) return minutes + " dk";
+  return hours + " saat" + (minutes % 60 ? " " + minutes % 60 + " dk" : "");
+}
+
+function StepSetup() {
+  const { updates } = useAppStore();
+  if (!hasStepReader()) return <Squircle background={colors.goldSoft} radius={radii.md} style={{ ...stack, padding: 12 }}>
+    <p style={hint}>Adım sayını paylaşmak için ADSE’nin Android 2.14 veya üzeri sürümünü kullan. Yarışın sonuçlarını burada da görebilirsin.</p>
+    {updates?.nativeSupported
+      ? <Button fullWidth size="sm" variant="ghost" onClick={() => updates.setDialogOpen(true)}>Güncellemeleri aç</Button>
+      : <a href={INSTALL_PAGE_URL} target="_blank" rel="noopener noreferrer" style={{ ...row, fontSize: 13, minHeight: 44, fontWeight: 800, color: colors.primary }}>Android’e kur</a>}
+  </Squircle>;
+  return <details>
+    <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700, paddingBlock: 13 }}>Samsung Health nasıl bağlanır?</summary>
+    <ol style={{ ...hint, paddingInlineStart: 18 }}>
+      <li>Samsung Health’te Ayarlar → Health Connect bölümünü aç.</li>
+      <li>Uygulama izinlerinde Samsung Health’in adım yazmasına izin ver.</li>
+      <li>Yarışta bağlan düğmesine dokun ve ADSE’ye adım okuma izni ver. İkiniz de kendi telefonunuzda bu adımları uygulayın.</li>
+    </ol>
+  </details>;
+}
+
+function NewWalk({ onStart }: { onStart: (days: number) => void }) {
+  const [days, setDays] = useState<number>(1);
+  return <Surface padding={16}>
+    <div style={stack}>
+      <div style={row}>
+        <Squircle as="span" radius={radii.md} background={colors.lavenderSoft}
+          style={{ display: "grid", placeItems: "center", width: 50, height: 50, flexShrink: 0 }}>
+          <Icon name="steps" size={32} trigger={days} />
+        </Squircle>
+        <div>
+          <strong style={{ fontSize: 17 }}>Kim daha çok yürüyecek?</strong>
+          <p style={hint}>Her 1.000 adım genel skora 1 puan katar.</p>
+        </div>
+      </div>
+      <div role="group" aria-label="Yarış süresi" style={{ ...row, gap: 6 }}>
+        {RACE_DAYS.map(n => <Squircle key={n} as="button" radius={radii.button} aria-pressed={days === n}
+          background={days === n ? colors.primarySoft : colors.surfaceAlt} onClick={() => setDays(n)}
+          style={{ flex: 1, padding: "10px 2px", minHeight: 44, fontSize: 13, fontWeight: 800, color: days === n ? colors.primary : colors.ink }}>
+          {n === 1 ? "24 saat" : n + " gün"}
+        </Squircle>)}
+      </div>
+      <p style={hint}>Yarış başladığı andan itibaren attığınız adımlar sayılır. Her yarışta ikiniz de kendi telefonunuzdan paylaşımı açın.</p>
+      {hasStepReader() && <Button fullWidth icon="steps" onClick={() => onStart(days)}>Adım yarışını başlat</Button>}
+      <StepSetup />
+    </div>
+  </Surface>;
+}
+
+function Standings({ race, running }: { race: StepRace; running: boolean }) {
+  const { state, activePartner } = useAppStore();
+  const partners = getPartners(state);
+  const a = race.entries.adil?.total, b = race.entries.sevgi?.total;
+  const peak = Math.max(1, a ?? 0, b ?? 0);
+  const lead = a === undefined || b === undefined ? null : a === b ? "Adımlar eşit"
+    : partners[a > b ? "adil" : "sevgi"].name + " " + number.format(Math.abs(a - b)) + " adım " + (running ? "önde" : "farkla kazandı");
+  return <>
+    <div role="status" style={{ ...row, fontSize: 14, fontWeight: 800 }}>
+      <Icon name={lead && a !== b ? "crown" : "steps"} size={24} />
+      <span>{lead ?? (a === undefined && b === undefined
+        ? running ? "İlk adımlarınızı bekliyoruz" : "Bu yarışta adım paylaşılmadı"
+        : partners[a === undefined ? "adil" : "sevgi"].name + (running ? " henüz adım paylaşmadı" : " adım paylaşmadı"))}</span>
+    </div>
+    {(["adil", "sevgi"] as const).map(seat => {
+      const entry = race.entries[seat], count = entry?.total;
+      return <div key={seat} style={{ ...stack, gap: 6 }}>
+        <div style={{ ...row, justifyContent: "space-between", flexWrap: "wrap" }}>
+          <strong style={{ fontSize: 13 }}>{partners[seat].name}{activePartner === seat ? " · sen" : ""}</strong>
+          <span style={{ fontSize: count === undefined ? 12 : 17, fontWeight: 800, fontVariantNumeric: "tabular-nums" }}>
+            {count === undefined ? "Paylaşılmadı" : number.format(count) + " adım"}
+          </span>
+        </div>
+        <ProgressBar value={count ?? 0} max={peak} color={seat === "adil" ? colors.lavender : colors.rose}
+          trackColor={colors.surfaceAlt} height={9} />
+        {count !== undefined && entry && <span style={{ ...hint, fontSize: 11 }}>
+          {number.format(Math.floor(count / STEPS_PER_POINT))} puan · Son değişim {date.format(entry.measuredAt)}
+        </span>}
+      </div>;
+    })}
+  </>;
+}
+
+function Reader() {
+  const controls = useStepControls();
+  if (!hasStepReader() || !controls) return <StepSetup />;
+  const { busy, linked, run, status, checkedAt } = controls;
+  return <div style={{ ...stack, gap: 6 }}>
+    {!linked && <p style={hint}>Health Connect’ten yalnız Samsung Health adım toplamın ve güncelleme saatin alınır. Bağlandığında bu yarış için ortak dünyanızda ikiniz de görürsünüz.</p>}
+    {linked && <p style={hint}>ADSE açıkken yaklaşık 2 dakikada bir kontrol edilir. Samsung Health verileri gecikmeli gönderebilir.</p>}
+    {status && <p role="status" style={{ ...hint, color: status === "ok" ? colors.green : colors.textSecondary }}>
+      {feedback[status]}{status === "ok" && !!checkedAt && " · " + date.format(checkedAt)}
+    </p>}
+    <Button fullWidth disabled={busy} icon={linked ? "sync" : "steps"} onClick={() => run(linked ? "read" : "connect")}>
+      {busy ? "Health Connect bekleniyor…" : linked ? "Adımlarımı yenile" : "Samsung Health’i bağla ve paylaş"}
+    </Button>
+    {status && !["ok", "disconnected", "unsupported"].includes(status) &&
+      <Button size="sm" variant="secondary" fullWidth disabled={busy} onClick={() => run("settings")}>
+        {status === "unavailable" ? "Health Connect’i yükle" : "Health Connect’i aç"}
+      </Button>}
+    <StepSetup />
+  </div>;
+}
+
+function RaceCard({ item, latest, now, me }: { item: Walk; latest: boolean; now: number; me: PartnerId }) {
+  const { updateStepRace, finishStepRace, deleteChallenge } = useAppStore();
+  const controls = useStepControls();
+  const [confirm, setConfirm] = useState<"close" | "clear" | "delete" | null>(null);
+  const race = item.stepRace;
+  const running = isRunning(race, now);
+  const refresh = latest && canRefreshRace(race, now);
+  const hasData = race.entries[me]?.total !== undefined;
+  const linked = latest && controls?.linked;
+  const stop = () => { if (linked || latest && controls?.busy) controls?.run("disconnect"); };
+  const actions = {
+    close: { label: "Yarışı bitir", text: "Yarış ikiniz için de son paylaşılan adımlarla bitecek. Kazandığınız puanlar bu turda kalacak.",
+      apply: () => { stop(); finishStepRace(item.id); } },
+    clear: { label: "Adımlarımı kaldır", text: "Paylaşım duracak. Bu yarıştaki adım toplamın ve kazandırdığı puanlar ortak kayıttan kaldırılacak. Samsung Health kayıtların korunur.",
+      apply: () => { stop(); updateStepRace(item.id, undefined, Date.now()); } },
+    delete: { label: "Yarışı sil", text: "Bu yarışın sonuçları ikinizin listesinden kaldırılacak. Bu turdaki yarış puanları da silinecek.",
+      apply: () => { stop(); deleteChallenge(item.id); } },
+  };
+  return <Surface id={notificationTargetId("games", item.id)} padding={16} style={{ scrollMarginTop: 12 }}>
+    <div style={stack}>
+      <div style={{ ...row, justifyContent: "space-between", flexWrap: "wrap" }}>
+        <strong style={{ fontSize: 16 }}>{item.title}</strong>
+        <Squircle as="span" radius={radii.xs} background={running ? colors.mintSoft : colors.lavenderSoft}
+          style={{ padding: "5px 9px", fontSize: 12, fontWeight: 800 }}>
+          {running ? remaining(race.endsAt - now) + " kaldı" : "Bitti"}
+        </Squircle>
+      </div>
+      <p style={hint}>{date.format(race.startedAt)} – {date.format(Math.min(race.endsAt, race.closedAt ?? Infinity))}</p>
+      <Standings race={race} running={running} />
+      {running && now < race.startedAt && <p style={hint}>Telefonun henüz başlangıç saatine gelmedi. Gerekirse iki telefonda da otomatik tarih ve saati açın.</p>}
+      {refresh && !running && <p style={hint}>Süre doldu. Yeni bir yarış başlatana kadar, en fazla 24 saat içinde geciken adımları yenileyebilirsin. Yalnız yarış süresi sayılır.</p>}
+      {refresh && <Reader />}
+      <div style={{ ...row, gap: 6, flexWrap: "wrap" }}>
+        {running && <Button size="sm" variant="secondary" onClick={() => setConfirm("close")}>Yarışı bitir</Button>}
+        {linked && refresh && <Button size="sm" variant="link" onClick={stop}>Paylaşımı durdur</Button>}
+        {hasData && <Button size="sm" variant="link" onClick={() => setConfirm("clear")}>Adımlarımı kaldır</Button>}
+        {!running && <Button size="sm" variant="danger" onClick={() => setConfirm("delete")}>Yarışı sil</Button>}
+      </div>
+    </div>
+    {confirm && <BottomSheet open title={actions[confirm].label} onClose={() => setConfirm(null)}>
+      <p style={{ ...hint, fontSize: 14 }}>{actions[confirm].text}</p>
+      <Button fullWidth onClick={() => { actions[confirm].apply(); setConfirm(null); }}>{actions[confirm].label}</Button>
+      <Button fullWidth variant="secondary" onClick={() => setConfirm(null)}>Vazgeç</Button>
+    </BottomSheet>}
+  </Surface>;
+}
+
+export function StepRacePanel() {
+  const { state, activePartner, startStepRace } = useAppStore();
+  const panel = useRef<HTMLDivElement>(null);
+  const [, refreshClock] = useState(0);
+  const now = Date.now();
+  const walks = orderedWalks(state.challenges);
+  const running = walks.some(item => isRunning(item.stepRace, now));
+  const trackTime = running || (!!walks[0] && canRefreshRace(walks[0].stepRace, now));
+  useEffect(() => {
+    if (!trackTime) return;
+    const tick = () => refreshClock(value => value + 1);
+    const timer = window.setInterval(tick, 15_000);
+    document.addEventListener("visibilitychange", tick);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
+  }, [trackTime]);
+  function start(days: number) {
+    startStepRace(days);
+    window.requestAnimationFrame(() => panel.current?.scrollIntoView({ block: "start" }));
+  }
+  return <div ref={panel} style={{ ...stack, scrollMarginTop: 10 }}>
+    {!running && <NewWalk onStart={start} />}
+    {walks.map((walk, index) => <RaceCard key={walk.id} item={walk} now={now} latest={!index} me={activePartner ?? "adil"} />)}
+  </div>;
+}
