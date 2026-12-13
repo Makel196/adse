@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from shared/player-glyphs.json. Run node frontend/scripts/generate-player-glyphs.mjs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M4 8a9 9 0 1 1-1 8M4 3.5v2.8A1.7 1.7 0 0 0 5.7 8H8.5" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M8.679 16V10.852L7.464 11.599V10.249L8.679 9.52H9.93V16ZM14.043 16.135Q13.323 16.135 12.783 15.8335Q12.243 15.532 11.9415 14.992Q11.64 14.452 11.64 13.732V11.788Q11.64 11.068 11.9415 10.528Q12.243 9.988 12.783 9.6865Q13.323 9.385 14.043 9.385Q14.763 9.385 15.303 9.6865Q15.843 9.988 16.1445 10.528Q16.446 11.068 16.446 11.788V13.732Q16.446 14.452 16.1445 14.992Q15.843 15.532 15.303 15.8335Q14.763 16.135 14.043 16.135ZM14.043 14.974Q14.367 14.974 14.628 14.821Q14.889 14.668 15.042 14.407Q15.195 14.146 15.195 13.822V11.689Q15.195 11.365 15.042 11.104Q14.889 10.843 14.628 10.69Q14.367 10.537 14.043 10.537Q13.719 10.537 13.458 10.69Q13.197 10.843 13.044 11.104Q12.891 11.365 12.891 11.689V13.822Q12.891 14.146 13.044 14.407Q13.197 14.668 13.458 14.821Q13.719 14.974 14.043 14.974Z" />
+</vector>

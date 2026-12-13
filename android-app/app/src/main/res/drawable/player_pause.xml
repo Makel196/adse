@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Generated from shared/player-glyphs.json. Run node frontend/scripts/generate-player-glyphs.mjs. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M7.9 4.5A2.4 2.4 0 0 1 10.3 6.9V17.1A2.4 2.4 0 0 1 7.9 19.5A2.4 2.4 0 0 1 5.5 17.1V6.9A2.4 2.4 0 0 1 7.9 4.5Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M16.1 4.5A2.4 2.4 0 0 1 18.5 6.9V17.1A2.4 2.4 0 0 1 16.1 19.5A2.4 2.4 0 0 1 13.7 17.1V6.9A2.4 2.4 0 0 1 16.1 4.5Z" />
+</vector>

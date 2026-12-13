@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$VersionName = '2.12.1',
-    [ValidateRange(1, 2100000000)][int]$VersionCode = 14,
+    [string]$VersionName = '2.12.2',
+    [ValidateRange(1, 2100000000)][int]$VersionCode = 15,
     [ValidateSet('direct', 'play')][string]$Distribution = 'direct',
     [string]$JdkPath = 'C:\Program Files\Android\Android Studio\jbr',
     [string]$SdkPath = (Join-Path $env:LOCALAPPDATA 'Android\Sdk'),
@@ -83,6 +83,7 @@ try {
     Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-classpath', $classes, '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\PlayerChromeMetrics.java'), (Join-Path $androidDir 'tests\PlayerChromeMetricsChecks.java'))
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.PlayerChromeMetricsChecks')
     Invoke-AndroidTool (Get-Command node.exe -ErrorAction Stop).Source @('--test', (Join-Path $androidDir 'tests\site-watch-observer.test.cjs'))
+    Invoke-AndroidTool (Get-Command node.exe -ErrorAction Stop).Source @((Join-Path $projectDir 'frontend\scripts\generate-player-glyphs.mjs'), '--check')
     $javaHomeArgument = '-Dorg.gradle.java.home=' + $JdkPath
     $wrapperJar = Join-Path $androidDir 'gradle\wrapper\gradle-wrapper.jar'
     if (Test-Path -LiteralPath $wrapperJar -PathType Leaf) {

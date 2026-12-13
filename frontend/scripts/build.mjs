@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Tam ekran simgeleri ortalandı ve adse. yazısı büyütüldü. Boş alana dokunarak kontrolleri açıp gizleyebilirsin; hız seçimindeki tik kaldırıldı. Android 2.12.1 güncellemesini kurun.",
+          "Küçük ve tam ekran oynatıcı ikonları aynı çizimlerle eşlendi; Ses, Hız, Eşitle ve Gizli düğmeleri hizalandı. YouTube videoları yalnız resmi YouTube oynatıcısında açılır. Android 2.12.2 güncellemesini kurun.",
       },
       null,
       2,

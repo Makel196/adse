@@ -28,7 +28,7 @@ function render(url: string, userAgent = "Android ADSEAndroid/2.7", canControl =
 }
 
 describe("shared player source isolation and full screen", () => {
-  it("uses ADSE controls for direct video but keeps its YouTube chrome outside the untouched official iframe", () => {
+  it("uses ADSE controls for direct video and only the official YouTube player for YouTube sources", () => {
     const chrome: SharedPlayerChrome = { playing: false, position: 0, duration: 300, volume: 60, rate: 1, quiet: false, ready: true, canSync: true, localPlaybackRequired: false,
       onTogglePlayback() {}, onSeek() {}, onVolumeChange() {}, onSync() {}, onEnableLocalPlayback() {}, onCast() {}, onRateChange() {}, onQuietChange() {} };
     const direct = render("https://media.example.invalid/movie.mp4", undefined, true, chrome);
@@ -38,8 +38,16 @@ describe("shared player source isolation and full screen", () => {
     const youtube = render("https://youtu.be/M7lc1UVf-VE", undefined, true, chrome);
     assert.match(youtube, /[?&](?:amp;)?controls=1(?:&|"|$)/);
     assert.match(youtube, /allowfullscreen=""/i);
-    assert.ok(youtube.indexOf("data-watch-player-chrome") > youtube.indexOf("</iframe>"));
+    assert.ok(!youtube.includes("data-watch-player-chrome"));
     assert.ok(!youtube.includes("data-player-overlay"));
+    assert.ok(!youtube.includes('aria-label="10 saniye geri"'));
+    assert.ok(!youtube.includes('aria-label="Video zamanı"'));
+    const viewer = render("https://youtu.be/M7lc1UVf-VE", undefined, false, chrome);
+    assert.match(viewer, /[?&](?:amp;)?controls=0(?:&|"|$)/);
+    assert.ok(!viewer.includes("data-watch-player-chrome"));
+    assert.ok(viewer.includes("Bu telefonda tam ekran"));
+    const localStart = render("https://youtu.be/M7lc1UVf-VE", undefined, false, { ...chrome, localPlaybackRequired: true });
+    assert.ok(localStart.includes("Bu telefonda izlemeyi etkinleştir"));
   });
   it("keeps official YouTube embeds inside the shared player with full-screen permission", () => {
     const html = render("https://youtu.be/M7lc1UVf-VE");

@@ -18,6 +18,7 @@ import android.os.Handler;
 import android.os.Build;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -44,7 +45,7 @@ final class SiteWatchChrome {
     private SeekBar volume;
     private TextView menuTitle;
     private final FrameLayout pageClose;
-    private final Typeface font;
+    private final Typeface font, strongFont;
     private final Runnable toggle;
     private final DoubleConsumer seekTo, changeVolume, changeRate;
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -65,6 +66,9 @@ final class SiteWatchChrome {
         try { local=Typeface.createFromAsset(activity.getAssets(), "Manrope_600SemiBold.ttf"); }
         catch (RuntimeException ignored) { local=Typeface.DEFAULT; }
         font=local;
+        try { local=Typeface.createFromAsset(activity.getAssets(), "Manrope_800ExtraBold.ttf"); }
+        catch (RuntimeException ignored) { local=Typeface.create(font,Typeface.BOLD); }
+        strongFont=local;
         page=new LinearLayout(activity); page.setOrientation(LinearLayout.VERTICAL); page.setPadding(dp(16),dp(8),dp(12),dp(8));
         LinearLayout row=new LinearLayout(activity); row.setGravity(Gravity.CENTER_VERTICAL);
         ImageView icon=new ImageView(activity); icon.setImageResource(R.mipmap.ic_launcher); icon.setContentDescription("ADSE");
@@ -81,8 +85,7 @@ final class SiteWatchChrome {
         ((TextView)fullscreenExit.getChildAt(0)).setText("↙");
         fullscreenTop=new LinearLayout(activity); fullscreenTop.setGravity(Gravity.CENTER_VERTICAL); fullscreenTop.setPadding(dp(16),dp(8),dp(8),dp(20));
         cinemaTitle=text("adse.",16); cinemaTitle.setLetterSpacing(0);
-        try { cinemaTitle.setTypeface(Typeface.createFromAsset(activity.getAssets(),"Manrope_800ExtraBold.ttf")); }
-        catch(RuntimeException ignored) { cinemaTitle.setTypeface(font,Typeface.BOLD); }
+        cinemaTitle.setTypeface(strongFont);
         fullscreenTop.addView(cinemaTitle,new LinearLayout.LayoutParams(0,dp(44),1)); cinemaTitle.setGravity(Gravity.CENTER_VERTICAL);
         tv=button("Filmi TV’ye gönder",()->{ reveal(); displaySettings.run(); });
         iconButton(tv,"cast",0xFFF8F1F5); iconButton((TextView)fullscreenExit.getChildAt(0),"collapse",0xFFF8F1F5);
@@ -103,7 +106,7 @@ final class SiteWatchChrome {
         fullscreenPanel.addView(seek,new LinearLayout.LayoutParams(-1,dp(44)));
         LinearLayout audio=new SecondaryRow(activity); audio.setGravity(Gravity.CENTER_VERTICAL);
         volumeButton=button("Ses",()->showMenu("volume")); secondary(volumeButton,"volume",0xFFC5B9C8);
-        speed=button("1×\nHız",()->showMenu("speed")); speed.setTextSize(12);
+        speed=button("1×\nHız",()->showMenu("speed")); speed.setTextColor(0xFFC5B9C8); ((CenteredGlyphTextView)speed).stackText(strongFont);
         sync=button("Eşitle",()->{ reveal(); syncPlayback.run(); }); secondary(sync,"sync",0xFFC5B9C8);
         quiet=button("Bildirim",()->{ reveal(); toggleQuiet.run(); }); secondary(quiet,"bell",0xFFC5B9C8);
         for(TextView item:new TextView[]{volumeButton,speed,sync,quiet}) {
@@ -133,7 +136,7 @@ final class SiteWatchChrome {
         fullscreenPanel.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{0x00100D16,0xEB100D16}));
         for(TextView item:new TextView[]{caption,title,subtitle}) item.setTextColor(ink);
         retry.setTextColor(ink); retry.setBackground(new SoftDrawable(soft,dp(12))); paintClose(pageClose);
-        for(TextView item:new TextView[]{clock,durationClock,viewer,cinemaTitle,backTen,forwardTen,tv,speed,quiet,volumeButton,sync}) item.setTextColor(0xFFF8F1F5);
+        for(TextView item:new TextView[]{clock,durationClock,viewer,cinemaTitle,backTen,forwardTen,tv}) item.setTextColor(0xFFF8F1F5);
         android.text.SpannableString brand=new android.text.SpannableString("adse.");
         brand.setSpan(new android.text.style.ForegroundColorSpan(dark?0xFFF198B1:0xFFB83F60),4,5,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE); cinemaTitle.setText(brand);
         play.setTextColor(0xFF301620); play.setTextSize(22); play.setBackground(new SoftDrawable(0xFFF6A0BC,dp(12)));
@@ -148,7 +151,7 @@ final class SiteWatchChrome {
         iconButton(play,playing?"pause":"play",0xFF301620); play.setContentDescription(playing?"Duraklat":"Oynat"); viewer.setVisibility(canControl?View.GONE:View.VISIBLE);
         fullscreenTransport.setVisibility(controls.active()&&controls.visible()&&canControl?View.VISIBLE:View.GONE);
         seek.setEnabled(canControl&&duration>0); backTen.setEnabled(canControl&&duration>0); forwardTen.setEnabled(canControl&&duration>0);
-        speed.setText(PlayerChromeMetrics.rate(rate)+"\n"+(canControl?"Hız":"Yönetici")); speed.setEnabled(canControl); speed.setContentDescription(canControl?"Video hızını seç":"Video hızı: "+PlayerChromeMetrics.rate(rate)+", yöneticiyi takip ediyor");
+        speed.setText(PlayerChromeMetrics.rate(rate)+"\n"+(canControl?"Hız":"Hız · yönetici")); speed.setEnabled(canControl); speed.setContentDescription(canControl?"Video hızını seç":"Video hızı: "+PlayerChromeMetrics.rate(rate)+", yöneticiyi takip ediyor");
         if(!canControl&&"speed".equals(menuKind)) dismissMenu();
         quiet.setText(quietEnabled?"Gizli":"Bildirim"); secondary(quiet,"bell",quietEnabled?0xFFF6A0BC:0xFFC5B9C8); quiet.setContentDescription(quietEnabled?"ADSE bildirimlerini göster":"İzlerken ADSE bildirimlerini gizle");
         if(!trackingSeek) { seek.setProgress(duration>0?(int)Math.round(Math.min(1,position/duration)*1000):0); clock.setText(time(position)); durationClock.setText(time(duration)); }
@@ -244,8 +247,8 @@ final class SiteWatchChrome {
     }
     private void dismissMenu() { if(playerMenu!=null) playerMenu.dismiss(); }
     private void tintSeek(SeekBar item) { item.setProgressTintList(ColorStateList.valueOf(0xFFF6A0BC)); item.setThumbTintList(ColorStateList.valueOf(0xFFF6A0BC)); item.setProgressBackgroundTintList(ColorStateList.valueOf(0x665B4B61)); }
-    private void iconButton(TextView item,String glyph,int color) { ((CenteredGlyphTextView)item).glyph(new PlayerGlyph(glyph,color,dp(22))); }
-    private void secondary(TextView item,String glyph,int color) { ((CenteredGlyphTextView)item).glyph(null); item.setTextSize(10); item.setTextColor(color); item.setPadding(dp(4),dp(4),dp(4),dp(4)); item.setCompoundDrawablePadding(dp(3)); item.setCompoundDrawablesWithIntrinsicBounds(null,new PlayerGlyph(glyph,color,dp(22)),null,null); }
+    private void iconButton(TextView item,String glyph,int color) { ((CenteredGlyphTextView)item).icon(glyph,color,dp(22)); }
+    private void secondary(TextView item,String glyph,int color) { item.setTextColor(color); ((CenteredGlyphTextView)item).stackIcon(glyph,color,dp(22)); }
     void dispose() { handler.removeCallbacks(hideControls); controls.deactivate(); dismissMenu(); }
     private TextView text(String value,int size) { TextView item=new CenteredGlyphTextView(activity); item.setText(value); item.setTextSize(size); item.setTypeface(font); return item; }
     private TextView button(String label,Runnable action) { TextView item=text(label,12); item.setGravity(Gravity.CENTER); item.setPadding(dp(12),0,dp(12),0); item.setContentDescription(label); item.setClickable(true); item.setFocusable(true); item.setOnClickListener(v->action.run()); return item; }
@@ -260,14 +263,58 @@ final class SiteWatchChrome {
 
     private static final class CenteredGlyphTextView extends TextView {
         private Drawable glyph;
+        private String glyphName;
+        private int glyphColor,glyphSize;
+        private boolean stacked,textTop;
+        private Typeface strongFont;
+        private final android.text.TextPaint stackPaint=new android.text.TextPaint(Paint.ANTI_ALIAS_FLAG);
         CenteredGlyphTextView(Activity activity) { super(activity); }
-        void glyph(Drawable value) { if(glyph!=null) glyph.setCallback(null); glyph=value; if(value!=null) { value.setCallback(this); setCompoundDrawables(null,null,null,null); setText(""); } invalidate(); }
+        private void useGlyph(String name,int color,int size) {
+            if(glyph==null||!name.equals(glyphName)||size!=glyphSize) {
+                if(glyph!=null) glyph.setCallback(null);
+                glyph=new PlayerGlyph(getContext(),name,color,size); glyph.setCallback(this); glyphName=name; glyphSize=size;
+            } else if(color!=glyphColor) glyph.setTint(color);
+            glyphColor=color; setCompoundDrawables(null,null,null,null);
+        }
+        void icon(String name,int color,int size) { useGlyph(name,color,size); stacked=false; textTop=false; setText(""); invalidate(); }
+        private void stackPadding() { int padding=Math.round(4*getResources().getDisplayMetrics().density); setPadding(padding,padding,padding,padding); }
+        void stackIcon(String name,int color,int size) { useGlyph(name,color,size); stacked=true; textTop=false; setTextSize(10); stackPadding(); invalidate(); }
+        void stackText(Typeface strong) {
+            if(glyph!=null) glyph.setCallback(null);
+            glyph=null; glyphName=null; stacked=true; textTop=true; strongFont=strong;
+            setCompoundDrawables(null,null,null,null); setTextSize(10); invalidate();
+        }
         @Override protected boolean verifyDrawable(Drawable value) { return value==glyph||super.verifyDrawable(value); }
+        @Override protected void drawableStateChanged() { super.drawableStateChanged(); if(glyph!=null) glyph.setState(getDrawableState()); }
         @Override protected void onDraw(Canvas canvas) {
+            if(stacked) { drawStack(canvas); return; }
             if(glyph==null) { super.onDraw(canvas); return; }
             int width=Math.min(getWidth(),glyph.getIntrinsicWidth()),height=Math.min(getHeight(),glyph.getIntrinsicHeight());
             int save=canvas.save(); canvas.translate((getWidth()-width)/2f,(getHeight()-height)/2f);
             glyph.setAlpha(isEnabled()?255:100); glyph.setBounds(0,0,width,height); glyph.draw(canvas); canvas.restoreToCount(save);
+        }
+        private void drawStack(Canvas canvas) {
+            float density=getResources().getDisplayMetrics().density,scaled=getResources().getDisplayMetrics().scaledDensity;
+            float topHeight=textTop?22*scaled:22*density,gap=3*density,line=15*scaled;
+            float top=(getHeight()-topHeight-gap-line)/2f;
+            String value=getText().toString(),caption=value;
+            if(textTop) {
+                int split=value.indexOf('\n'); String headline=split<0?value:value.substring(0,split); caption=split<0?"":value.substring(split+1);
+                drawLine(canvas,headline,top,topHeight,16*scaled,strongFont);
+            } else if(glyph!=null) {
+                int width=Math.min(getWidth(),glyph.getIntrinsicWidth()),height=Math.min(Math.round(topHeight),glyph.getIntrinsicHeight());
+                int save=canvas.save(); canvas.translate((getWidth()-width)/2f,top+(topHeight-height)/2f);
+                glyph.setAlpha(isEnabled()?255:100); glyph.setBounds(0,0,width,height); glyph.draw(canvas); canvas.restoreToCount(save);
+            }
+            drawLine(canvas,caption,top+topHeight+gap,line,10*scaled,getTypeface());
+        }
+        private void drawLine(Canvas canvas,String value,float top,float height,float size,Typeface typeface) {
+            stackPaint.setTypeface(typeface); stackPaint.setTextSize(size); stackPaint.setTextAlign(Paint.Align.CENTER); stackPaint.setColor(getCurrentTextColor());
+            // A viewer's rate is readonly information, matching the undimmed web speed label.
+            stackPaint.setAlpha(Math.round(Color.alpha(getCurrentTextColor())*(isEnabled()||textTop?1f:.4f)));
+            CharSequence label=TextUtils.ellipsize(value,stackPaint,Math.max(0,getWidth()-getPaddingLeft()-getPaddingRight()),TextUtils.TruncateAt.END);
+            Paint.FontMetrics metrics=stackPaint.getFontMetrics();
+            canvas.drawText(label.toString(),getWidth()/2f,top+(height-metrics.descent-metrics.ascent)/2f,stackPaint);
         }
     }
     private static final class SecondaryRow extends LinearLayout {

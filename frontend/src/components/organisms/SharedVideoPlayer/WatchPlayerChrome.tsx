@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Squircle } from "@/components/atoms/Squircle";
 import type { SharedPlayerChrome } from "./SharedVideoPlayer.types";
 import { PLAYER_ROSE, PLAYER_TEXT, playerChromeStyles as styles } from "./WatchPlayerChrome.styles";
+import { PlayerGlyph as Glyph, type PlayerGlyphName } from "./PlayerGlyph";
 
 export interface WatchPlayerChromeProps {
   chrome: SharedPlayerChrome;
@@ -21,24 +22,6 @@ function clock(value: number) {
   const hours = Math.floor(seconds / 3600);
   return `${hours ? `${hours}:` : ""}${String(Math.floor(seconds / 60) % 60).padStart(hours ? 2 : 1, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
-type Glyph = "play" | "pause" | "back" | "forward" | "volume" | "sync" | "cast" | "expand" | "collapse" | "bell" | "close";
-function Glyph({ name }: { name: Glyph }) {
-  const paths: Partial<Record<Glyph, ReactNode>> = {
-    play: <path d="M7.5 5.7c0-1.4 1.5-2.3 2.7-1.5l9.1 6.3c1 .7 1 2.3 0 3l-9.1 6.3c-1.2.8-2.7-.1-2.7-1.5Z" fill="currentColor" stroke="none" />,
-    pause: <><rect x="5.5" y="4.5" width="4.8" height="15" rx="2.4" fill="currentColor" stroke="none" /><rect x="13.7" y="4.5" width="4.8" height="15" rx="2.4" fill="currentColor" stroke="none" /></>,
-    volume: <><path d="M10.5 5.1c0-.9-1-1.4-1.7-.9L5 7H3.8C2.8 7 2 7.8 2 8.8v6.4c0 1 .8 1.8 1.8 1.8H5l3.8 2.8c.7.5 1.7 0 1.7-.9Z" /><path d="M14.5 8.5a5 5 0 0 1 0 7m3-10a9 9 0 0 1 0 13" /></>,
-    sync: <><path d="M20 10a8 8 0 0 0-13.7-4.7L3.5 8M3.5 3.5v2.8A1.7 1.7 0 0 0 5.2 8H8M4 14a8 8 0 0 0 13.7 4.7l2.8-2.7m0 4.5v-2.8a1.7 1.7 0 0 0-1.7-1.7H16" /></>,
-    cast: <><path d="M3.5 8V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v11a3 3 0 0 1-3 3H16M3 12a9 9 0 0 1 9 9M3 16.5A4.5 4.5 0 0 1 7.5 21" /><circle cx="3" cy="21" r="1.4" fill="currentColor" stroke="none" /></>,
-    expand: <path d="M8 3.5H5.5a2 2 0 0 0-2 2V8M16 3.5h2.5a2 2 0 0 1 2 2V8M3.5 16v2.5a2 2 0 0 0 2 2H8m8 0h2.5a2 2 0 0 0 2-2V16" />,
-    collapse: <path d="M3.5 8H6a2 2 0 0 0 2-2V3.5m8 0V6a2 2 0 0 0 2 2h2.5M8 20.5V18a2 2 0 0 0-2-2H3.5m17 0H18a2 2 0 0 0-2 2v2.5" />,
-    bell: <><path d="M17.5 8a5.5 5.5 0 0 0-11 0c0 4.5-.9 5.7-1.9 7.1-.6.8-.1 1.9 1 1.9h12.8c1.1 0 1.6-1.1 1-1.9-1-1.4-1.9-2.6-1.9-7.1M10 20.5a2.5 2.5 0 0 0 4 0" /></>,
-    close: <path d="m6 6 12 12M18 6 6 18" />,
-  };
-  return <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
-    {name === "back" || name === "forward" ? <><path d={name === "back" ? "M4 8a9 9 0 1 1-1 8M4 3.5v2.8A1.7 1.7 0 0 0 5.7 8H8.5" : "M20 8a9 9 0 1 0 1 8m-1-12.5v2.8A1.7 1.7 0 0 1 18.3 8h-2.8"} /><text x="12" y="16" textAnchor="middle" fontSize="9" fontWeight="800" fill="currentColor" stroke="none">10</text></> : paths[name]}
-  </svg>;
-}
-
 export function WatchPlayerChrome({ chrome, canControl = true, connected = true, fullscreen = false, onFullscreen, visible = true, overlay = false, onMenuOpenChange, castLabel = "TV’ye ekranı yansıt" }: WatchPlayerChromeProps) {
   const [menu, setMenu] = useState<"speed" | "volume" | null>(null);
   const root = useRef<HTMLDivElement | null>(null);
@@ -92,7 +75,7 @@ export function WatchPlayerChrome({ chrome, canControl = true, connected = true,
     view?.addEventListener("blur", blurred);
     return () => { document.removeEventListener("pointerdown", outside, true); view?.removeEventListener("keydown", key, true); view?.removeEventListener("blur", blurred); };
   }, [activeMenu, overlay]);
-  const button = (label: string, glyph: Glyph, onClick: () => void, disabled = false, primary = false, pressed?: boolean) => <Squircle
+  const button = (label: string, glyph: PlayerGlyphName, onClick: () => void, disabled = false, primary = false, pressed?: boolean) => <Squircle
     as="button" radius={12} background={primary ? PLAYER_ROSE : "rgba(255,255,255,0.09)"} aria-label={label} title={label}
     aria-pressed={pressed} disabled={disabled || !visible} onClick={onClick} style={{ ...styles.button, ...(primary ? styles.primary : {}), ...(pressed ? { color: PLAYER_ROSE } : {}), opacity: disabled ? 0.4 : 1 }}>
     <Glyph name={glyph} />
@@ -114,7 +97,7 @@ export function WatchPlayerChrome({ chrome, canControl = true, connected = true,
     onKeyDown={event => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); event.stopPropagation(); trigger.current = event.currentTarget; setMenu(kind); } }} style={{ ...styles.secondaryButton, opacity: disabled ? 0.4 : 1 }}>
     {content}<span>{caption}</span>
   </Squircle>;
-  const secondaryButton = (label: string, glyph: Glyph, caption: string, onClick: () => void, disabled = false, pressed?: boolean) => <Squircle as="button" radius={12}
+  const secondaryButton = (label: string, glyph: PlayerGlyphName, caption: string, onClick: () => void, disabled = false, pressed?: boolean) => <Squircle as="button" radius={12}
     background="rgba(255,255,255,0.05)" aria-label={label} aria-pressed={pressed} disabled={!visible || disabled} onClick={onClick}
     style={{ ...styles.secondaryButton, ...(pressed ? { color: PLAYER_ROSE } : {}), opacity: disabled ? 0.4 : 1 }}><Glyph name={glyph} /><span>{caption}</span></Squircle>;
   return <div ref={root} data-watch-player-chrome data-player-overlay={overlay || undefined} role="group" aria-label="ADSE oynatıcı kontrolleri"

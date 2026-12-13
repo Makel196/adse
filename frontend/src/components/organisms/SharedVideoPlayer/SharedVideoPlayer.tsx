@@ -306,10 +306,10 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
     };
   }, [sourceKey]);
   useEffect(() => {
-    const interactiveFullscreen = Boolean(props.chrome && fullscreen && props.chrome.ready &&
+    const interactiveFullscreen = Boolean(source.kind === "video" && props.chrome && fullscreen && props.chrome.ready &&
       !props.chrome.localPlaybackRequired && !loading && !error);
     chromeVisibility.current?.update(interactiveFullscreen && Boolean(props.chrome?.playing), interactiveFullscreen);
-  }, [sourceKey, fullscreen, props.chrome?.playing, props.chrome?.ready, props.chrome?.localPlaybackRequired, loading, error]);
+  }, [sourceKey, source.kind, fullscreen, props.chrome?.playing, props.chrome?.ready, props.chrome?.localPlaybackRequired, loading, error]);
 
   function toggleFullscreen() {
     setFullscreenError(null);
@@ -329,8 +329,9 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
     catch { /* The shared source parser normally rejects this before rendering. */ }
   }
   const chrome = props.chrome;
-  const modern = Boolean(chrome);
-  const directChrome = modern && source.kind === "video";
+  const modern = Boolean(chrome) && source.kind === "video";
+  const directChrome = modern;
+  const fillPlayer = fullscreen && (modern || source.kind === "youtube");
   const blankTarget = (target: EventTarget | null) => {
     const element = target as Element | null;
     return Boolean(element && typeof element.closest === "function" &&
@@ -373,7 +374,7 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
     onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) chromeVisibility.current?.release("focus"); }}
     onKeyDown={() => chromeVisibility.current?.reveal()}
     style={{ width: "100%", minWidth: 0, display: "flex", flexDirection: "column", justifyContent: fullscreen ? "center" : undefined, gap: modern ? 0 : 8, flexShrink: 0, height: fullscreen ? "100%" : undefined, background: fullscreen || modern ? "#101014" : undefined, overflowY: fullscreen ? "auto" : undefined }}>
-    <Squircle radius={fullscreen ? 0 : radii.media} background="#101014" clip style={{ width: "100%", minWidth: 200, minHeight: fullscreen && modern ? source.kind === "youtube" ? 200 : 0 : directChrome ? 280 : 200, maxHeight: fullscreen && !modern ? "calc(100dvh - 110px)" : undefined, aspectRatio: fullscreen && modern ? undefined : "16 / 9", position: "relative", flexShrink: fullscreen && modern ? 1 : 0, flexGrow: fullscreen && modern ? 1 : undefined, overflow: "hidden" }}>
+    <Squircle radius={fullscreen ? 0 : radii.media} background="#101014" clip style={{ width: "100%", minWidth: 200, minHeight: fillPlayer ? source.kind === "youtube" ? 200 : 0 : directChrome ? 280 : 200, maxHeight: fullscreen && !fillPlayer ? "calc(100dvh - 110px)" : undefined, aspectRatio: fillPlayer ? undefined : "16 / 9", position: "relative", flexShrink: fillPlayer ? 1 : 0, flexGrow: fillPlayer ? 1 : undefined, overflow: "hidden" }}>
       {source.kind === "youtube" ? embed ? <iframe
         key={sourceKey}
         ref={iframe}
@@ -415,15 +416,7 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
       />}
       {directChrome && chrome && <WatchPlayerChrome key={sourceKey} chrome={chrome} canControl={canControl} connected={props.connected} fullscreen={fullscreen} onFullscreen={toggleFullscreen} visible={chromeVisible} onMenuOpenChange={open => open ? chromeVisibility.current?.hold("menu") : chromeVisibility.current?.release("menu")} overlay />}
     </Squircle>
-    {chrome && source.kind === "youtube" && <>
-      <div style={{ display: chromeVisible ? "block" : "none", flexShrink: 0 }}>
-        <WatchPlayerChrome key={sourceKey} chrome={chrome} canControl={canControl} connected={props.connected} fullscreen={fullscreen} onFullscreen={toggleFullscreen} visible={chromeVisible} onMenuOpenChange={open => open ? chromeVisibility.current?.hold("menu") : chromeVisibility.current?.release("menu")} />
-      </div>
-      {fullscreen && !chromeVisible && <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "4px 12px", flexShrink: 0, background: "#19141e" }}>
-        <Button size="sm" variant="secondary" onClick={() => chromeVisibility.current?.reveal()}>Kontrolleri göster</Button>
-        <Button size="sm" variant="ghost" onClick={toggleFullscreen}>Tam ekrandan çık</Button>
-      </div>}
-    </>}
+    {source.kind === "youtube" && chrome?.localPlaybackRequired && <Button fullWidth disabled={props.connected === false} onClick={chrome.onEnableLocalPlayback}>Bu telefonda izlemeyi etkinleştir</Button>}
     {!modern && !canControl && <>
       <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: fullscreen ? "#fff" : colors.textSecondary }}>Oynatmayı odanın yöneticisi kontrol ediyor. Ses seviyesi ve tam ekran sana özel.</p>
       <Button fullWidth variant="secondary" onClick={toggleFullscreen}>{fullscreen ? "Tam ekrandan çık" : "Bu telefonda tam ekran"}</Button>
