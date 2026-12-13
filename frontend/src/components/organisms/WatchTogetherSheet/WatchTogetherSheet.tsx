@@ -13,7 +13,7 @@ import { parseWatchSource, watchPosition } from "@/utils/watchTogether";
 import { APK_DOWNLOAD_URL } from "@/utils/installLinks";
 import { newPresenceInstanceId } from "@/utils/cloudEpoch";
 import { colors } from "@/constants/theme";
-import { getRoomVoiceIceServers, isWatchTransportError } from "@/services/cloudService";
+import { isWatchTransportError } from "@/services/cloudService";
 import { inviteWatch, watchInviteScopeKey, type WatchInviteRequest } from "@/services/watchInviteService";
 import { acquirePlayerQuiet, usePlayerQuiet } from "@/services/playerQuietService";
 
@@ -24,9 +24,18 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
   const watch = useWatchTogether({ enabled, roomId: cloud.room?.id ?? null, userId: cloud.user?.id ?? null, partner: cloud.room?.partner ?? null });
   const other = cloud.room?.partner === "sevgi" ? "adil" : "sevgi";
   const partnerName = state.partnerProfiles?.[other]?.name || "Sevgilin";
-  const peer = watch.peers.find(person => person.userId !== cloud.user?.id && cloud.room?.members.some(member => member.userId === person.userId));
+  const peers = watch.peers.filter(person => person.userId !== cloud.user?.id && cloud.room?.members.some(member => member.userId === person.userId));
+  const peer = peers.find(person => person.instanceId === watch.snapshot?.hostId)
+    ?? peers.sort((a, b) => b.lastSeen - a.lastSeen)[0];
   const connected = watch.connection === "connected";
-  const voice = useWatchVoice({ enabled, roomId: cloud.room?.id ?? null, userId: cloud.user?.id ?? null, instanceId: watch.instanceId, peerInstanceId: peer?.instanceId ?? null, transportConnected: connected, getIceServers: () => getRoomVoiceIceServers(cloud.room!.id) });
+  const voice = useWatchVoice({
+    enabled,
+    roomId: cloud.room?.id ?? null,
+    userId: cloud.user?.id ?? null,
+    instanceId: watch.instanceId,
+    peerInstanceId: peer?.instanceId ?? null,
+    transportConnected: connected,
+  });
   const [url, setUrl] = useState(initialUrl);
   const [urlError, setUrlError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -182,6 +191,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
   }, []);
   function playback(playing: boolean, position: number, rate?: number) {
     if (!connected || document.visibilityState !== "visible") return;
+    if (playing) setNeedsPlay(false);
     const expected = suppress.current;
     const snapshot = latest.current;
     const sameRate = rate === undefined || snapshot?.rate === rate;
@@ -241,7 +251,12 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     if (!connected || document.visibilityState !== "visible") return;
     const media = player.current;
     const snapshot = latest.current;
-    if (!media || !snapshot) return;
+    if (!media || !snapshot || !playerReady.current) return;
+    if (!watch.isHost && (!snapshot.playing || !watch.hostPresent)) {
+      setNeedsPlay(false);
+      followSnapshot();
+      return;
+    }
     media.seek(watchPosition(snapshot));
     void media.play().then(() => {
       if (latest.current?.sessionId !== snapshot.sessionId || player.current !== media) return;
@@ -311,11 +326,11 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
         </Surface>
         <SharedVideoPlayer key={playerIdentity} ref={player} source={source} sessionId={watch.snapshot!.sessionId}
           scopeKey={watch.scope} connected={connected} canControl={watch.isHost} chrome={playerChrome}
-          onReady={() => { playerReady.current = true; setReady(true); player.current?.setVolume(volume / 100); }}
+          onReady={() => { playerReady.current = true; setReady(true); setNeedsPlay(false); player.current?.setVolume(volume / 100); }}
           onReadyChange={value => { playerReady.current = value; setReady(value); }}
           onClosed={handleMediaClosed} onPlayback={playback} onAutoplayBlocked={() => setNeedsPlay(true)}
           onError={() => { cancelPendingSeek(); playerReady.current = false; setReady(false); }} />
-        {watch.canShare && <details key={playerIdentity}><summary style={{ minHeight: 44, display: "flex", alignItems: "center", fontSize: 12, color: colors.primary, cursor: "pointer" }}>Başka bir video seç</summary>{sourceForm}</details>}
+        {watch.canShare && <details key={"source-form:" + playerIdentity}><summary style={{ minHeight: 44, display: "flex", alignItems: "center", fontSize: 12, color: colors.primary, cursor: "pointer" }}>Başka bir video seç</summary>{sourceForm}</details>}
         <a href={source.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" style={{ fontSize: 12, minHeight: 44, display: "inline-flex", alignItems: "center", color: colors.primary }}>Videoyu kendi sitesinde aç</a>
       </>}
       <p style={{ fontSize: 11, lineHeight: 1.7, color: colors.textSecondary, margin: 0 }}>YouTube kendi oynatıcısında açılır. Android’de video sayfasını veya doğrudan video bağlantısını ekleyebilirsin. TV düğmesi yalnızca videoyu gönderir. Bazı siteler ortak oynatmaya veya TV’de izlemeye izin vermeyebilir.</p>
@@ -324,7 +339,11 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
         {voice.status === "ringing" ? <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}><Button fullWidth icon="phone" onClick={() => void voice.accept()}>Kabul et</Button><Button fullWidth variant="secondary" onClick={voice.decline}>Reddet</Button></div> : voiceActive ? <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}><Button fullWidth variant="secondary" icon="mic" disabled={voice.status !== "connected"} onClick={voice.toggleMute}>{voice.muted ? "Mikrofonu aç" : "Mikrofonu kapat"}</Button><Button fullWidth variant="danger" icon="phone" onClick={voice.hangUp}>Görüşmeyi bitir</Button></div> : <Button fullWidth icon="phone" disabled={!peer || !connected || !enabled} onClick={() => void voice.call()}>Sesli ara</Button>}
         {voice.needsAudioTap && <Button fullWidth variant="secondary" onClick={() => void voice.resumeAudio()}>Karşı tarafın sesini aç</Button>}
         {voice.error && <p role="alert" style={{ margin: "10px 0 0", fontSize: 12, color: colors.danger, lineHeight: 1.7 }}>{voice.error}</p>}
-        <p style={{ margin: "10px 0 0", fontSize: 11, color: colors.textSecondary, lineHeight: 1.7 }}>Sesli görüşme için ikinizin de bu odada olması gerekir. Kulaklık film sesinin konuşmaya karışmasını azaltır. Odadan çıkınca görüşme biter.</p>
+        <p style={{ margin: "10px 0 0", fontSize: 12, color: colors.textSecondary, lineHeight: 1.6 }}>
+          {!peer && "Sesli görüşme için ikiniz de bu odaya katılın. "}
+          {voiceActive ? "Kulaklık film sesinin konuşmaya karışmasını azaltır. Odadan çıkınca görüşme biter."
+            : "WhatsApp görüşmesi mikrofonu meşgul edebilir. ADSE’den aramadan önce diğer görüşmeyi bitirin."}
+        </p>
       </Surface>
     </>}
     {(error || watch.error) && <p role="alert" style={{ fontSize: 12, color: colors.danger, lineHeight: 1.7, margin: 0 }}>{error || watch.error}</p>}

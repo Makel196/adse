@@ -1,4 +1,8 @@
 export const VOICE_TYPES = ["voice-invite", "voice-accept", "voice-offer", "voice-answer", "voice-ice", "voice-end", "voice-decline", "voice-busy"] as const;
+export const DEFAULT_VOICE_ICE_SERVERS: RTCIceServer[] = [
+  { urls: "stun:stun.l.google.com:19302" },
+  { urls: "stun:stun.cloudflare.com:3478" },
+];
 export type VoiceType = (typeof VOICE_TYPES)[number];
 interface VoiceBase { v: 1; type: VoiceType; callId: string; from: string; to: string; sequence: number }
 export type VoiceSignal = VoiceBase & { sdp?: string; candidate?: RTCIceCandidateInit };
@@ -33,11 +37,21 @@ export function shouldKeepOutgoingCall(outgoingId: string, incomingId: string): 
 
 /** A small replay window is scoped to a peer and call, never to an account claim. */
 export function createVoiceReplayGuard() {
-  const seen = new Map<string, number>();
+  // Trickle ICE and the SDP offer can arrive in a different order. A candidate
+  // must not advance the control watermark and hide the only offer or answer.
+  const seen = new Map<string, { control: number; ice: Set<number>; newest: number }>();
   return (signal: VoiceSignal): boolean => {
     const key = `${signal.from}:${signal.callId}`;
-    if (signal.sequence <= (seen.get(key) ?? 0)) return false;
-    seen.set(key, signal.sequence);
+    const state = seen.get(key) ?? { control: 0, ice: new Set<number>(), newest: 0 };
+    const seq = signal.sequence;
+    if (seq <= state.control || state.ice.has(seq)) return false;
+    if (signal.type === "voice-ice") {
+      if (seq <= state.newest - 64) return false;
+      state.ice.add(seq);
+      state.newest = Math.max(state.newest, seq);
+      for (const n of state.ice) if (n <= state.newest - 64) state.ice.delete(n);
+    } else state.control = seq;
+    seen.set(key, state);
     if (seen.size > 128) seen.delete(seen.keys().next().value!);
     return true;
   };
@@ -46,6 +60,8 @@ export function createVoiceReplayGuard() {
 export function stopVoiceStream(stream: MediaStream | null | undefined): void {
   for (const track of stream?.getTracks() ?? []) {
     track.onended = null;
+    track.onmute = null;
+    track.onunmute = null;
     track.stop();
   }
 }

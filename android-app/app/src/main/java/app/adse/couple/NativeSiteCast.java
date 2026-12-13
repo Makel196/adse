@@ -47,7 +47,6 @@ final class NativeSiteCast {
     private CastContext context;
     private SessionManager sessions;
     private MediaRouter router;
-    private MediaRouteSelector selector;
     private Attempt attempt;
     private boolean destroyed,initFailed;
     private final List<Attempt> retiring=new ArrayList<>();
@@ -59,15 +58,20 @@ final class NativeSiteCast {
         final CastPlaybackFilter filter=new CastPlaybackFilter();
         final long capturedAt=SystemClock.elapsedRealtime();
         String route,deviceId;
-        CastSession session;
+        CastSession session,previousOtherSession;
+        MediaRouteSelector selector;
         RemoteMediaClient media;
         AlertDialog picker;
         LinearLayout choices;
-        boolean selected,loadSent,loadComplete,handedOff,closing,returning,applied,stopConfirmed,detached;
+        boolean selected,loadSent,loadComplete,loadRejected,handedOff,closing,returning,applied,stopConfirmed,detached,searching;
         long commandAt;
         double commandedPosition,commandedRate=1;
         boolean commandedPlaying;
-        final Runnable timeout=()->fail(this,"TV isteği zaman aşımına uğradı. Telefonda devam edebilirsin.");
+        final Runnable timeout=()->fail(this,loadSent
+            ?"TV filmi açamadı. Bağlantı TV’de desteklenmiyor olabilir. Telefonda devam edebilirsin."
+            :"TV bağlantısı zaman aşımına uğradı. Aynı Wi-Fi ağında tekrar deneyebilirsin.");
+        final Runnable retryConnection=()->resolveSession(this);
+        final Runnable stopScan=()->stopScanning(this);
         final Runnable cleanup=()->{ lease.cleanupExpired(); detach(this); };
         final MediaRouter.Callback discovery=new MediaRouter.Callback() {
             @Override public void onRouteAdded(MediaRouter r,MediaRouter.RouteInfo route) { refreshRoutes(Attempt.this); }
@@ -87,7 +91,7 @@ final class NativeSiteCast {
             CastContext.getSharedInstance(activity,executor).addOnSuccessListener(main,value->{
                 if(destroyed) return;
                 context=value; sessions=value.getSessionManager(); sessions.addSessionManagerListener(sessionListener,CastSession.class);
-                router=MediaRouter.getInstance(activity); selector=value.getMergedSelector();
+                router=MediaRouter.getInstance(activity);
                 if(attempt!=null&&current(attempt)) showPicker(attempt);
             }).addOnFailureListener(main,error->{ if(destroyed) return; initFailed=true; if(attempt!=null) fail(attempt,"Google Play hizmetleri Cast’i başlatamadı. Hizmetleri güncelleyip yeniden deneyebilirsin."); });
         } catch(RuntimeException ignored) { initFailed=true; }
@@ -105,17 +109,59 @@ final class NativeSiteCast {
         else if(context!=null) showPicker(a);
     }
     private void showPicker(Attempt a) {
-        if(!current(a)||a.picker!=null||router==null||selector==null) return;
+        if(!current(a)||a.picker!=null||router==null) return;
+        handler.removeCallbacks(a.timeout);
         LinearLayout panel=panel();
         TextView heading=label("Filmi TV’ye gönder"); heading.setTextSize(16); panel.addView(heading);
         TextView caption=label("Yalnızca video TV’de oynar. Aynı Wi-Fi’deki Google Cast cihazını seç."); panel.addView(caption);
         a.choices=new LinearLayout(activity); a.choices.setOrientation(LinearLayout.VERTICAL);
         panel.addView(a.choices,new LinearLayout.LayoutParams(-1,-2));
+        TextView retry=label("TV’leri yeniden ara"); retry.setGravity(android.view.Gravity.CENTER); retry.setMinHeight(dp(48));
+        retry.setTextColor(0xFFF6A0BC); retry.setFocusable(true);
+        retry.setOnClickListener(v->scan(a)); panel.addView(retry);
         TextView cancel=label("Vazgeç"); cancel.setGravity(android.view.Gravity.CENTER); cancel.setMinHeight(dp(44)); cancel.setBackground(new SiteWatchChrome.SoftDrawable(0xFF382E40,dp(12))); cancel.setOnClickListener(v->{ if(a.picker!=null) a.picker.dismiss(); }); cancel.setClickable(true); cancel.setFocusable(true); panel.addView(cancel,new LinearLayout.LayoutParams(-1,dp(44)));
         a.picker=SiteWatchChrome.panelDialog(activity, panel, dp(18));
-        a.picker.setOnDismissListener(dialog->{ a.picker=null; if(router!=null) router.removeCallback(a.discovery); if(!a.selected&&current(a)) finish(a,"disconnected","TV seçimi iptal edildi; telefonda devam edebilirsin.",false); });
-        router.addCallback(selector,a.discovery,MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN);
-        refreshRoutes(a); a.picker.show(); style(a.picker);
+        a.picker.setOnDismissListener(dialog->{ a.picker=null; stopScanning(a); if(!a.selected&&current(a)) finish(a,"disconnected","TV seçimi iptal edildi. Telefonda devam edebilirsin.",false); });
+        a.picker.show(); style(a.picker);
+        scan(a);
+    }
+    private void scan(Attempt a) {
+        if(!current(a)||a.selected||a.picker==null) return;
+        stopScanning(a);
+        // Use the latest framework selector and explicitly request the default
+        // receiver. The selector can still be empty during Cast initialization.
+        MediaRouteSelector.Builder routes=new MediaRouteSelector.Builder().addControlCategory(
+            CastMediaControlIntent.categoryForCast(CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID));
+        MediaRouteSelector merged=context.getMergedSelector();
+        if(merged!=null) routes.addSelector(merged);
+        a.selector=routes.build();
+        a.searching=true;
+        router.addCallback(a.selector,a.discovery,MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN|
+            MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY);
+        handler.postDelayed(a.stopScan,30000);
+        refreshRoutes(a);
+    }
+    private void stopScanning(Attempt a) {
+        handler.removeCallbacks(a.stopScan);
+        if(!a.searching) return;
+        a.searching=false;
+        if(router!=null) router.removeCallback(a.discovery);
+        if(current(a)&&a.picker!=null&&!a.selected) refreshRoutes(a);
+    }
+    private static CastDevice castDevice(MediaRouter.RouteInfo route) {
+        return route.getExtras()==null?null:CastDevice.getFromBundle(route.getExtras());
+    }
+    private static String deviceId(CastDevice device) {
+        return device==null||device.getDeviceId()==null||device.getDeviceId().isEmpty()?null:device.getDeviceId();
+    }
+    private static boolean eligible(Attempt a,MediaRouter.RouteInfo route,CastDevice device) {
+        boolean video=device!=null&&device.hasCapability(CastDevice.CAPABILITY_VIDEO_OUT);
+        boolean audioOnly=device!=null&&!video&&(device.hasCapability(CastDevice.CAPABILITY_AUDIO_OUT)
+            ||device.hasCapability(CastDevice.CAPABILITY_MULTIZONE_GROUP));
+        return SiteCastPolicy.videoRoute(route.matchesSelector(a.selector),
+            route.isEnabled()&&!route.isDefault()&&!route.isBluetooth(),
+            route.getDeviceType()==MediaRouter.RouteInfo.DEVICE_TYPE_TV,
+            route.getDeviceType()!=MediaRouter.RouteInfo.DEVICE_TYPE_REMOTE_SPEAKER,video,audioOnly);
     }
     private LinearLayout panel() { LinearLayout panel=new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL); panel.setPadding(dp(18),dp(12),dp(18),dp(14)); return panel; }
     private void style(AlertDialog dialog) { if(dialog.getWindow()!=null) { dialog.getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT)); dialog.getWindow().setLayout(Math.min(dp(360),activity.getResources().getDisplayMetrics().widthPixels-dp(32)),-2); } }
@@ -124,8 +170,8 @@ final class NativeSiteCast {
         if(!current(a)||a.choices==null||a.selected) return;
         a.choices.removeAllViews(); int count=0;
         for(MediaRouter.RouteInfo route:router.getRoutes()) {
-            CastDevice device=CastDevice.getFromBundle(route.getExtras());
-            if(!route.isEnabled()||route.isDefault()||!route.matchesSelector(selector)||device==null||!device.hasCapability(CastDevice.CAPABILITY_VIDEO_OUT)) continue;
+            CastDevice device=castDevice(route);
+            if(!eligible(a,route,device)) continue;
             if(++count>32) break;
             String name=String.valueOf(route.getName()).replaceAll("[\\p{Cc}\\p{Cf}]",""); if(name.length()>80) name=name.substring(0,80);
             TextView row=label(name.isEmpty()?"Google Cast TV":name); row.setTextSize(14); row.setMinHeight(dp(48)); row.setClickable(true); row.setFocusable(true);
@@ -133,14 +179,32 @@ final class NativeSiteCast {
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
             LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(-1,-2);
             item.bottomMargin=dp(8);
-            row.setOnClickListener(view->{ if(!current(a)||a.selected||!route.isEnabled()||!router.getRoutes().contains(route)) return;
-                a.selected=true; a.route=route.getId(); a.deviceId=device.getDeviceId(); if(a.picker!=null) a.picker.dismiss();
-                a.listener.status("opening","Seçtiğin TV’ye bağlanılıyor…");
-                try { router.selectRoute(route); CastSession existing=sessions.getCurrentCastSession(); if(existing!=null&&existing.isConnected()) connected(a,existing); }
-                catch(RuntimeException ignored) { fail(a,"TV bağlantısı açılamadı. Telefonda oynatma devam ediyor."); }
-            }); a.choices.addView(row,item);
+            row.setOnClickListener(view->select(a,route)); a.choices.addView(row,item);
         }
-        if(count==0) a.choices.addView(label("Henüz TV bulunamadı. Telefon ve TV aynı Wi-Fi’de olmalı; TV’de Google Cast açık olmalı."));
+        if(count==0) a.choices.addView(label(a.searching?"Google Cast TV’ler aranıyor…"
+            :"TV bulunamadı. Telefonun ve TV’nin aynı Wi-Fi ağında olduğunu ve Google Cast’in açık olduğunu kontrol et."));
+    }
+    private void select(Attempt a,MediaRouter.RouteInfo route) {
+        if(!current(a)||a.selected||!router.getRoutes().contains(route)) return;
+        CastDevice device=castDevice(route);
+        if(!eligible(a,route,device)) { refreshRoutes(a); return; }
+        a.selected=true; a.route=route.getId(); a.deviceId=deviceId(device);
+        if(!routeMatches(a)) a.previousOtherSession=sessions.getCurrentCastSession();
+        if(a.picker!=null) a.picker.dismiss();
+        a.listener.status("opening","Seçtiğin TV’ye bağlanılıyor…");
+        handler.postDelayed(a.timeout,30000);
+        try {
+            router.selectRoute(route);
+            resolveSession(a);
+        } catch(RuntimeException ignored) { fail(a,"TV bağlantısı açılamadı. Telefonda oynatma devam ediyor."); }
+    }
+    private void resolveSession(Attempt a) {
+        if(!current(a)||!a.selected||a.loadSent) return;
+        CastSession session=sessions.getCurrentCastSession();
+        if(session!=null&&session.isConnected()) connected(a,session);
+        // Route, app metadata and remote client may arrive in different callbacks.
+        // Only retry binding the chosen route, never issue a second media load.
+        if(current(a)&&!a.loadSent) handler.postDelayed(a.retryConnection,350);
     }
     private final SessionManagerListener<CastSession> sessionListener=new SessionManagerListener<CastSession>() {
         @Override public void onSessionStarting(CastSession session) { Attempt a=attempt; if(a!=null&&current(a)&&a.selected&&routeMatches(a)&&deviceMatches(a,session)) a.session=session; }
@@ -153,33 +217,53 @@ final class NativeSiteCast {
         @Override public void onSessionEnding(CastSession session) {}
         @Override public void onSessionResuming(CastSession session,String id) {}
     };
-    private boolean routeMatches(Attempt a) { return a.route!=null&&router!=null&&a.route.equals(router.getSelectedRoute().getId()); }
+    private boolean routeMatches(Attempt a) {
+        if(a.route==null||router==null) return false;
+        MediaRouter.RouteInfo selected=router.getSelectedRoute();
+        return SiteCastPolicy.routeMatches(a.route,selected.getId(),a.deviceId,deviceId(castDevice(selected)));
+    }
     private boolean deviceMatches(Attempt a,CastSession session) { CastDevice device=session==null?null:session.getCastDevice(); return device!=null&&a.deviceId!=null&&a.deviceId.equals(device.getDeviceId()); }
     private boolean sameReceiver(Attempt a) { return a.session!=null&&SiteCastPolicy.receiver(a.deviceId,a.session.getCastDevice()==null?null:a.session.getCastDevice().getDeviceId(),CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID,a.session.getApplicationMetadata()==null?null:a.session.getApplicationMetadata().getApplicationId(),a.session.isConnected(),sessions!=null&&sessions.getCurrentCastSession()==a.session); }
     private void connected(Attempt a,CastSession session) {
-        if(!current(a)||!a.selected||!routeMatches(a)||!deviceMatches(a,session)||a.loadSent||!session.isConnected()) return;
-        a.session=session; if(!sameReceiver(a)) return;
-        a.media=session.getRemoteMediaClient(); if(a.media==null) { fail(a,"TV oynatıcısı hazırlanamadı. Telefonda devam edebilirsin."); return; }
+        if(!current(a)||!a.selected||a.loadSent||!session.isConnected()||sessions.getCurrentCastSession()!=session) return;
+        String actual=deviceId(session.getCastDevice());
+        String expected=a.deviceId!=null?a.deviceId:deviceId(castDevice(router.getSelectedRoute()));
+        if(!SiteCastPolicy.mayBindDevice(expected,actual,routeMatches(a),a.previousOtherSession==session)) return;
+        a.session=session; a.deviceId=actual;
+        if(!sameReceiver(a)) return;
+        a.media=session.getRemoteMediaClient(); if(a.media==null) return;
+        handler.removeCallbacks(a.retryConnection);
+        handler.removeCallbacks(a.timeout); handler.postDelayed(a.timeout,35000);
         a.media.registerCallback(a.callback); a.media.addProgressListener(a.progress,1000);
         try {
             JSONObject tag=new JSONObject().put(TAG,a.lease.tag);
-            MediaInfo info=new MediaInfo.Builder(a.source.url).setContentType(a.source.mime).setStreamType(MediaInfo.STREAM_TYPE_BUFFERED).setStreamDuration((long)(a.source.duration*1000)).setCustomData(tag).build();
+            MediaInfo info=new MediaInfo.Builder(a.lease.contentId()).setContentUrl(a.source.url)
+                .setContentType(a.source.mime).setStreamType(MediaInfo.STREAM_TYPE_BUFFERED)
+                .setStreamDuration((long)(a.source.duration*1000)).setCustomData(tag).build();
             a.loadSent=true;
             a.listener.status("opening","Film TV’de hazırlanıyor; telefonda oynatma henüz değişmedi.");
             double cursor=Math.min(a.source.duration,a.source.position+(a.source.playing?Math.max(0,SystemClock.elapsedRealtime()-a.capturedAt)/1000.0*a.source.rate:0));
             a.media.load(new MediaLoadRequestData.Builder().setMediaInfo(info).setAutoplay(false).setCurrentTime((long)(cursor*1000)).build()).setResultCallback(result->{
                 if(a.loadComplete) return;
                 a.loadComplete=true;
+                a.loadRejected=!result.getStatus().isSuccess();
                 if(!current(a)) { lateCleanup(a); return; }
-                if(!a.lease.acknowledge(a.listener.current(),result.getStatus().isSuccess())) { fail(a,"TV filmi yükleyemedi. Bu bağlantı TV’de desteklenmiyor olabilir; telefonda devam edebilirsin."); return; }
+                if(!a.lease.acknowledge(a.listener.current(),!a.loadRejected)) { fail(a,"TV filmi yükleyemedi. Bu bağlantı TV’de desteklenmiyor olabilir. Telefonda devam edebilirsin."); return; }
                 observed(a);
             });
-        } catch(Exception ignored) { fail(a,"Film TV’ye gönderilemedi. Telefonda oynatma devam ediyor."); }
+        } catch(Exception ignored) { a.loadRejected=true; fail(a,"Film TV’ye gönderilemedi. Telefonda oynatma devam ediyor."); }
     }
-    private String tag(Attempt a) { MediaInfo info=a.media==null?null:a.media.getMediaInfo(); JSONObject value=info==null?null:info.getCustomData(); return value==null?null:value.optString(TAG,null); }
+    private String tag(Attempt a) {
+        MediaInfo info=a.media==null?null:a.media.getMediaInfo();
+        if(info==null) return null;
+        JSONObject value=info.getCustomData();
+        return a.lease.mediaTag(value==null?null:value.optString(TAG,null),info.getContentId());
+    }
     private boolean owned(Attempt a) { return sameReceiver(a)&&routeMatches(a)&&a.lease.owns(tag(a)); }
     private void observed(Attempt a) {
         if(!current(a)) { cleanupRetired(a); return; }
+        // The receiver may clear its metadata before the STOP result arrives.
+        if(a.returning&&a.media.getMediaInfo()==null) return;
         if(!owned(a)) { if(a.handedOff) finish(a,"disconnected","TV başka bir içeriğe geçti; ADSE’nin TV kontrolü kapandı.",true); return; }
         MediaStatus media=a.media.getMediaStatus(); if(media==null) return;
         if(media.getPlayerState()==MediaStatus.PLAYER_STATE_IDLE&&media.getIdleReason()==MediaStatus.IDLE_REASON_ERROR) { fail(a,"TV oynatımı kesildi. Bağlantıyı yeniden deneyebilirsin."); return; }
@@ -191,6 +275,11 @@ final class NativeSiteCast {
             return;
         }
         boolean terminal=media.getPlayerState()==MediaStatus.PLAYER_STATE_IDLE&&media.getIdleReason()==MediaStatus.IDLE_REASON_FINISHED;
+        CastPlaybackFilter.Sample queued=a.filter.takeQueued(SystemClock.elapsedRealtime(),media.getPlayerState(),terminal);
+        if(queued!=null) {
+            apply(queued.playing,Math.min(queued.position,a.source.duration),queued.rate);
+            return;
+        }
         CastPlaybackFilter.Sample sample=a.filter.sample(SystemClock.elapsedRealtime(),media.getPlayerState(),a.media.getApproximateStreamPosition()/1000.0,media.getPlaybackRate(),terminal);
         MediaInfo info=a.media.getMediaInfo(); double duration=info==null?a.source.duration:info.getStreamDuration()/1000.0,volume=media.getStreamVolume();
         if(!Double.isFinite(duration)||duration<=0||duration>86400) duration=a.source.duration;
@@ -204,11 +293,17 @@ final class NativeSiteCast {
     void apply(boolean playing,double position,double rate) {
         Attempt a=attempt; if(a==null||!active()||!a.lease.canCommand(a.listener.current())||!owned(a)||!SiteWatchPolicy.playback(position,rate)) return;
         long now=SystemClock.elapsedRealtime();
+        MediaStatus status=a.media.getMediaStatus(); if(status==null) return;
+        if(status.getPlayerState()==MediaStatus.PLAYER_STATE_BUFFERING) {
+            a.filter.queue(now,playing,position,rate);
+            a.applied=false;
+            return;
+        }
+        a.filter.clearQueued();
         double estimated=a.commandedPosition+(a.commandedPlaying?Math.max(0,now-a.commandAt)/1000.0*a.commandedRate:0);
         if(a.applied&&now-a.commandAt<3000&&a.commandedPlaying==playing&&Math.abs(a.commandedRate-rate)<.01&&Math.abs(position-estimated)<1.5) return;
-        MediaStatus status=a.media.getMediaStatus(); if(status==null) return;
         boolean seek=Math.abs(a.media.getApproximateStreamPosition()/1000.0-position)>1.5;
-        boolean speed=Math.abs(status.getPlaybackRate()-rate)>.01;
+        boolean speed=CastPlaybackFilter.changeSpeed(status.getPlayerState(),status.getPlaybackRate(),a.commandedRate,rate);
         boolean transport=(status.getPlayerState()==MediaStatus.PLAYER_STATE_PLAYING||status.getPlayerState()==MediaStatus.PLAYER_STATE_PAUSED)&&a.media.isPlaying()!=playing;
         if(!a.applied||seek||speed||transport) a.filter.apply(now,playing,position,rate);
         a.applied=true;
@@ -240,7 +335,8 @@ final class NativeSiteCast {
     private void fail(Attempt a,String message) { if(current(a)) finish(a,"error",message,a.handedOff); }
     private void finish(Attempt a,String status,String message,boolean ended) {
         boolean notify=current(a); a.closing=true; a.lease.retire(); if(attempt==a) attempt=null; handler.removeCallbacks(a.timeout);
-        if(a.picker!=null) a.picker.dismiss(); if(router!=null) router.removeCallback(a.discovery);
+        handler.removeCallbacks(a.retryConnection); stopScanning(a);
+        if(a.picker!=null) a.picker.dismiss();
         retire(a);
         if(notify) { a.listener.status(status,message); if(ended) a.listener.ended(); }
     }
@@ -255,7 +351,7 @@ final class NativeSiteCast {
         boolean newer=attempt!=null&&attempt.session==a.session;
         if(a.lease.canStop(tag(a),sameReceiver(a),newer)) {
             sessions.endCurrentSession(true); detach(a);
-        } else if(a.stopConfirmed||!a.loadSent||a.session==null||sessions==null||sessions.getCurrentCastSession()!=a.session||!a.session.isConnected()||!deviceMatches(a,a.session)||a.session.getApplicationMetadata()!=null&&!CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID.equals(a.session.getApplicationMetadata().getApplicationId())) detach(a);
+        } else if(a.stopConfirmed||!a.loadSent||a.loadRejected||a.session==null||sessions==null||sessions.getCurrentCastSession()!=a.session||!a.session.isConnected()||!deviceMatches(a,a.session)||a.session.getApplicationMetadata()!=null&&!CastMediaControlIntent.DEFAULT_MEDIA_RECEIVER_APPLICATION_ID.equals(a.session.getApplicationMetadata().getApplicationId())) detach(a);
     }
     private void lateCleanup(Attempt a) {
         if(a.detached&&a.lease.rearmCleanup(sameReceiver(a),attempt!=null)) {

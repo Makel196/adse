@@ -122,6 +122,7 @@ function harness() {
     client.connection = (status: string) => { client.connected = status === "connected"; client.subscription.connection(status); flush(); };
     client.visibility = (visible: boolean) => { client.document.visibilityState = visible ? "visible" : "hidden"; docListeners.get("visibilitychange")?.(); flush(); };
     client.background = () => { windowListeners.get("adse-app-hidden")?.(); flush(); };
+      client.resume = () => { windowListeners.get("adse-app-resumed")?.(); flush(); };
     client.defer = () => { client.deferSends = true; client.pendingSends = []; };
     client.switchRoom = (roomId: string, userId = id) => { client.options = { ...client.options, roomId, userId }; dirty = true; flush(); };
     client.unmount = () => { mounted = false; for (const slot of slots) if (slot?.effect) slot.cleanup?.(); };
@@ -245,6 +246,22 @@ describe("host-led two-peer watch sessions", () => {
     host.visibility(true); h.deliver();
     assert.equal(viewer.value.hostPresent, true); assert.equal(viewer.value.snapshot.playing, false);
     await host.value.updatePlayback(true, 22); h.deliver();
+    assert.equal(viewer.value.snapshot.playing, true);
+  });
+
+  it("recovers from a native pause without a browser visibility event, without replaying the film", async () => {
+    const h = harness(), host = h.peer(first, "adil"), viewer = h.peer(second, "sevgi");
+    h.deliver(); h.advance(1200); await host.value.shareSource(video); h.deliver();
+    await host.value.updatePlayback(true, 16); h.deliver();
+    host.background(); h.deliver();
+    assert.equal(viewer.value.hostPresent, false);
+    host.resume(); h.deliver();
+    assert.equal(viewer.value.hostPresent, true);
+    assert.equal(viewer.value.snapshot.playing, false);
+    const count = h.sent.length;
+    host.resume(); h.deliver();
+    assert.equal(h.sent.length, count);
+    await host.value.updatePlayback(true, 17); h.deliver();
     assert.equal(viewer.value.snapshot.playing, true);
   });
 

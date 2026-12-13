@@ -380,9 +380,15 @@ export function createNativeSiteWatchController(options: SiteWatchOptions, depen
       } catch { ended(false); options.onStatus("error", "Film penceresi açılamadı. Yeniden dene."); return false; }
     },
     apply(next: SitePlayback): boolean {
-      if (!ready || !validPlayback(next as unknown as Record<string, unknown>)) return false;
-      // Remote commands can seek/pause, but the site's first Play belongs to this phone's user.
-      const playing = next.playing && locallyStarted;
+      if (!ready || !validPage() || !validPlayback(next as unknown as Record<string, unknown>)) return false;
+      // Seeking or pausing a metadata-only player can strand a guest on a black frame.
+      // Hold the target locally. A genuine Play follows the latest snapshot, not this stale offset.
+      if (!locallyStarted) {
+        applied = true;
+        playback = { ...next, playing: false, at: environment.now() };
+        return true;
+      }
+      const playing = next.playing;
       if (!request("apply", `&playing=${playing ? 1 : 0}&position=${next.position.toFixed(3)}&rate=${next.rate.toFixed(6)}`)) return false;
       applied = true;
       playback = { ...next, playing, at: environment.now() };

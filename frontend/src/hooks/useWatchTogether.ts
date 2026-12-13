@@ -191,7 +191,11 @@ export function useWatchTogether({ enabled, roomId, userId, partner }: WatchOpti
       void send(run, envelope(run, "watch-request")).catch(() => {});
       if (owns(run)) shareSnapshot(run);
     };
+    // Android can temporarily pause a WebView without changing document.visibilityState.
+    const resumed = () => { if (hiddenAnnounced && document.visibilityState === "visible") visible(); };
     document.addEventListener("visibilitychange", visible);
+    window.addEventListener("adse-app-resumed", resumed);
+    window.addEventListener("pageshow", resumed);
     window.addEventListener("adse-app-hidden", hidden);
     window.addEventListener("pagehide", hidden);
     return () => {
@@ -200,6 +204,8 @@ export function useWatchTogether({ enabled, roomId, userId, partner }: WatchOpti
       window.clearInterval(timer);
       if (discoveryTimer !== null) clearTimeout(discoveryTimer);
       document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("adse-app-resumed", resumed);
+      window.removeEventListener("pageshow", resumed);
       window.removeEventListener("adse-app-hidden", hidden);
       window.removeEventListener("pagehide", hidden);
       unsubscribe();

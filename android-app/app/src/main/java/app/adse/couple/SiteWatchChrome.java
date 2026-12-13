@@ -168,7 +168,7 @@ final class SiteWatchChrome {
             LinearLayout panel=new LinearLayout(activity); panel.setOrientation(LinearLayout.VERTICAL);
             panel.setPadding(dp(16),dp(16),dp(16),dp(16));
             TextView heading=text("Oynatıcı seç",16); heading.setTextColor(0xFFFFF5F8); panel.addView(heading);
-            TextView hint=text("Sayfa yeniden açılır. Seçtiğin oynatıcıda videoyu başlat.",12);
+            TextView hint=text("Yalnızca seçtiğin oynatıcı yenilenir. Açıldığında Oynat’a dokun.",12);
             hint.setTextColor(0xFFE6D9E6); hint.setPadding(0,dp(6),0,dp(8)); panel.addView(hint);
             for (String origin : origins) {
                 TextView option=button(origin.substring("https://".length()),()->{

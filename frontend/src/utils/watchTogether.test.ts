@@ -349,11 +349,23 @@ describe("room-scoped voice ICE credentials", () => {
     model.voiceIce = { data: { iceServers: [{ urls: ["turns:relay.example.org:443?transport=tcp", "turn:relay.example.org:3478?transport=udp"], username: "temporary-user", credential: "temporary-password" }] }, error: null };
     const servers = await api.getRoomVoiceIceServers(room.id);
     assert.equal(model.invoked[0].name, "voice-ice");
+    assert.equal(model.invoked[0].options.timeout, 6500);
     assert.equal(servers[0].urls.length, 2);
     assert.equal(servers[0].username, "temporary-user");
     assert.equal(servers[0].credential, "temporary-password");
   });
-  it("falls back only for missing/unconfigured relay and rejects auth/provider errors", async () => {
+  it("uses direct discovery if preflight fails without a response, but never on explicit denials", async () => {
+    const { api, model, room } = await brokerFixture();
+    model.voiceIce = { data: null, error: { name: "FunctionsFetchError", context: new TypeError("fetch failed") } };
+    const direct = await api.getRoomVoiceIceServers(room.id);
+    assert.equal(direct.length, 2);
+    assert.ok(direct.every((server: RTCIceServer) => typeof server.urls === "string" && server.urls.startsWith("stun:") && !server.credential));
+    for (const error of [{ name: "FunctionsFetchError", context: { status: 403 } }, { name: "FunctionsHttpError" }]) {
+      model.voiceIce = { data: null, error };
+      await assert.rejects(api.getRoomVoiceIceServers(room.id), /sunucusuna ulaşılamadı/);
+    }
+  });
+  it("falls back for missing/unconfigured relay and rejects auth/provider errors", async () => {
     const { api, model, room } = await brokerFixture();
     for (const status of [404, 503]) {
       model.voiceIce = { data: null, error: { context: { status }, message: "private-provider-detail" } };

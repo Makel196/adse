@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { sendRoomWatch, subscribeRoomWatch } from "@/services/cloudService";
-import { DEFAULT_VOICE_ICE_SERVERS, WatchVoiceSession, type VoiceView } from "@/services/watchVoiceSession";
+import { WatchVoiceSession, type VoiceView } from "@/services/watchVoiceSession";
 
 interface WatchVoiceOptions {
   enabled: boolean;
@@ -9,7 +9,6 @@ interface WatchVoiceOptions {
   instanceId: string;
   peerInstanceId: string | null;
   transportConnected: boolean;
-  getIceServers?: () => Promise<RTCIceServer[]>;
 }
 const IDLE: VoiceView = { status: "idle", muted: false, error: null };
 
@@ -40,7 +39,6 @@ export function useWatchVoice(options: WatchVoiceOptions) {
       },
       createPeer: configuration => new RTCPeerConnection(configuration),
       send: signal => sendRoomWatch(roomId, signal),
-      getIceServers: () => latest.current.getIceServers ? latest.current.getIceServers() : Promise.resolve(DEFAULT_VOICE_ICE_SERVERS),
       onChange: next => { if (alive) setView(next); },
       onRemoteStream: stream => {
         const audio = remoteAudioRef.current;
@@ -53,9 +51,24 @@ export function useWatchVoice(options: WatchVoiceOptions) {
     });
     session.current = controller;
     setView(IDLE);
-    const unsubscribe = subscribeRoomWatch(roomId, payload => controller.receive(payload), connection => {
-      if (connection !== "connected") controller.hangUp();
-    });
+    let unsubscribe: () => void;
+    try {
+      unsubscribe = subscribeRoomWatch(roomId, payload => controller.receive(payload), connection => {
+        if (connection !== "connected") controller.hangUp();
+      });
+    } catch {
+      alive = false;
+      controller.dispose();
+      session.current = null;
+      setView({ ...IDLE, status: "error", error: "Sesli görüşme başlatılamadı. İzleme odasını yeniden aç." });
+      return;
+    }
+    const audio = remoteAudioRef.current;
+    const checkPlayback = () => {
+      if (alive && audio?.srcObject) setNeedsAudioTap(audio.paused);
+    };
+    audio?.addEventListener("pause", checkPlayback);
+    audio?.addEventListener("playing", checkPlayback);
     const onHidden = () => { if (!visible()) controller.visibilityHidden(); };
     const onNativeHidden = () => controller.hangUp();
     const onPageHide = () => controller.hangUp();
@@ -68,9 +81,10 @@ export function useWatchVoice(options: WatchVoiceOptions) {
       document.removeEventListener("visibilitychange", onHidden);
       window.removeEventListener("adse-app-hidden", onNativeHidden);
       window.removeEventListener("pagehide", onPageHide);
+      audio?.removeEventListener("pause", checkPlayback);
+      audio?.removeEventListener("playing", checkPlayback);
       controller.dispose();
       if (session.current === controller) session.current = null;
-      const audio = remoteAudioRef.current;
       if (audio) { audio.pause(); audio.srcObject = null; }
     };
   }, [enabled, roomId, userId, instanceId, transportConnected]);

@@ -70,6 +70,7 @@ describe("shared player source isolation and full screen", () => {
     assert.match(html, /allow="[^"]*fullscreen/);
     assert.match(html, /allowfullscreen=""/i);
     assert.match(html, /[?&](?:amp;)?fs=1(?:&|"|$)/);
+    assert.ok(html.includes("YouTube’u yeniden yükle"));
     assert.ok(!html.includes("Film penceresi · Deneysel"));
   });
   it("keeps direct videos inline until users choose native full screen", () => {
@@ -112,7 +113,8 @@ describe("shared player source isolation and full screen", () => {
     const url = "https://www.hdfilmcehennemi.nl/the-thing-sey-1-hd-hdf-hdf-7/";
     const inline = render(url, "Android ADSEAndroid/2.9", false);
     assert.ok(inline.includes("data-native-site-slot"));
-    assert.ok(inline.includes("Filmimiz burada oynayacak"));
+    assert.ok(inline.includes("İzleme odasına katıldın"));
+    assert.ok(inline.includes("Bu telefonda da filmi aç"));
     assert.ok(inline.includes("Filmi bu telefonda aç"));
     assert.ok(!inline.includes("<video"));
     assert.ok(!inline.includes("<iframe"));
@@ -292,7 +294,7 @@ it("site presentation and metadata changes do not rerun the parent's readiness o
   const f = mountedPlayer("https://www.hdfilmcehennemi.nl/the-thing-sey-1-hd-hdf-hdf-7/");
   f.openSite();
   f.nativeStatus("ready", "page", { duration: 7200, volume: 0.25 });
-  assert.equal(f.readyCount(), 1);
+  assert.equal(f.readyCount(), 0, "metadata does not unlock a viewer or trigger an early room seek");
   f.nativeStatus("ready", "player", { duration: 7200, volume: 0.4 });
   f.nativeStatus("ready", "player", { duration: 7200, volume: 0.5 });
   f.nativeStatus("ready", "fullscreen", { duration: 7200, volume: 0.6 });

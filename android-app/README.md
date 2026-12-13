@@ -16,7 +16,7 @@ APK'nın oturumu Chrome'dan ayrıdır; Chrome'da giriş yapılmış olması APK'
 
 Paket web görünümüyle birlikte pencere arka planını, yükleme/hata alanını, yeniden deneme düğmesini ve sistem çubuğu simgelerini de temaya uyarlar. Açık/koyu tercihi sonraki açılışlarda korunur. Sistem seçeneği Android’in gece modunu izler; özel tema tercihi sistem değişince değiştirilmez. Normal APK güncellemesinde eşleşme ve uygulama verisi korunur.
 
-Yeni doğrudan native sürüm ADSEAndroid/2.14.0 işaretini gönderir. Güvenilir ADSE sayfasının üst çerçevesinden gelen adse://theme mesajı yalnızca üç tercih ve iki renk modu kabul eder; dış intent filtresine kayıtlı değildir. Yanlış kaynak, alt çerçeve, ilave/tekrarlanan parametreler ve tutarsız tercihler reddedilir. JavaScript–Java nesne köprüsü eklenmez. Android’in gerçek sistem modu, güvenilir sayfaya yalnızca sabit bir boolean DOM olayıyla bildirilir; böylece WebView’ın Activity temasına bağlı renk modu sinyali sistem tercihini yanlış yönlendirmez. Otomatik renk ters çevirme kullanılmaz.
+Yeni doğrudan native sürüm ADSEAndroid/2.15.0 işaretini gönderir. Güvenilir ADSE sayfasının üst çerçevesinden gelen adse://theme mesajı yalnızca üç tercih ve iki renk modu kabul eder; dış intent filtresine kayıtlı değildir. Yanlış kaynak, alt çerçeve, ilave/tekrarlanan parametreler ve tutarsız tercihler reddedilir. JavaScript–Java nesne köprüsü eklenmez. Android’in gerçek sistem modu, güvenilir sayfaya yalnızca sabit bir boolean DOM olayıyla bildirilir; böylece WebView’ın Activity temasına bağlı renk modu sinyali sistem tercihini yanlış yönlendirmez. Otomatik renk ters çevirme kullanılmaz.
 
 ## Açılış melodisi
 
@@ -42,7 +42,7 @@ Sunucu HTTP v1 **yalnız data** mesajı göndermelidir: `type=adse-new-changes`,
 
 ## Uygulama içinden Android güncellemesi
 
-2.14.0 / versionCode 17 doğrudan APK sürümü `ADSEAndroid/2.14.0` işaretini gönderir; 2.6 ile eklenen uygulama içi güncelleyiciyi içerir. Kullanıcının **Güncellemeyi kontrol et** dokunuşu, sabit Pages manifestini kontrol eder, daha yeni APK'yı uygulamanın özel önbelleğine indirir ve sayfa hâlâ güvenilir/öndeyse Android'in kurulum onayını açar. APK'yı dosya yöneticisinde aramak veya tarayıcıya göndermek gerekmez. İlk kurulum veya bu yeteneği taşımayan eski bir APK'dan geçiş yine bir kez APK kurulmasını gerektirir.
+2.15.0 / versionCode 18 doğrudan APK sürümü `ADSEAndroid/2.15.0` işaretini gönderir; 2.6 ile eklenen uygulama içi güncelleyiciyi içerir. Kullanıcının **Güncellemeyi kontrol et** dokunuşu, sabit Pages manifestini kontrol eder, daha yeni APK'yı uygulamanın özel önbelleğine indirir ve sayfa hâlâ güvenilir/öndeyse Android'in kurulum onayını açar. APK'yı dosya yöneticisinde aramak veya tarayıcıya göndermek gerekmez. İlk kurulum veya bu yeteneği taşımayan eski bir APK'dan geçiş yine bir kez APK kurulmasını gerektirir.
 
 Manifestin `android` nesnesi `version`, `versionCode`, küçük harf SHA-256 `sha256`, byte cinsinden `size` ve `url` alanlarını taşır. Tek kabul edilen başlangıç adresi `https://github.com/Makel196/adse/releases/download/v<version>/ADSE.apk` biçimidir; `latest` veya başka depo/dosya kabul edilmez. En fazla dört yönlendirme, yalnız resmî GitHub release CDN alanlarına ve HTTPS üzerinden izlenir. İndirme en fazla 80 MiB'dır; ağ bağlantısı/okuma zaman aşımı ve işlem süresi sınırlıdır. Dosya uzunluğu, hash, gerçek APK paket adı, manifestle aynı ve kurulu olandan büyük versionCode, sürüm adı ve kurulu APK'nın mevcut imzalayan sertifikaları ayrı ayrı doğrulanır. Manifestte yazılı bir sertifika kimliği güven kaynağı sayılmaz.
 
@@ -58,7 +58,7 @@ Ana ADSE sayfasındaki izinli YouTube oynatıcısının ve normal HTML videonun 
 
 Android 2.13.0, kullanıcının seçtiği herkese açık HTTPS video sayfasını ayrı bir WebView içinde açar. Site, ADSE ana sayfasının yerini almaz. Geri tuşu önce tam ekrandan çıkar. Oynatıcıyı kapatmak veya uygulamayı arka plana almak o cihazın izleme oturumunu bitirir.
 
-Desteklenen kaynaklar arasında MP4, M4V, WebM, OGG, OGV ve M3U8 bağlantıları ile görünür bir HTML5 video sunan sayfalar bulunur. Gerçek oynatma WebView ve kodek desteğine bağlıdır. Ana sayfada ve açık Shadow DOM içinde tek, görünür, süre ve arama bilgisi hazır bir video aranır. Gömülü oynatıcı için kullanıcı **Oynatıcı seç** üzerinden doğrudan alt çerçevenin kaynağını seçer. Sayfa yeniden açılır. Kapalı bileşenler, belirsiz videolar ve korumalı içerik sınırlıdır. YouTube yalnız resmî oynatıcıya gider.
+Desteklenen kaynaklar arasında MP4, M4V, WebM, OGG, OGV ve M3U8 bağlantıları ile görünür bir HTML5 video sunan sayfalar bulunur. Gerçek oynatma WebView ve kodek desteğine bağlıdır. Ana sayfada ve açık Shadow DOM içinde tek, görünür, süre ve arama bilgisi hazır bir video aranır. Gömülü oynatıcı için kullanıcı **Oynatıcı seç** üzerinden görünür alt çerçevenin kaynağını seçer. Seçim gerektiğinde sayfa yeniden açılır. Kapalı bileşenler, belirsiz videolar ve korumalı içerik sınırlıdır. YouTube yalnız resmî oynatıcıya gider.
 
 AndroidX WebKit 1.18.0 kullanılır; Google Maven AAR metadata'sı `minCompileSdk=33` olduğundan SDK 36 ile uyumludur. Çalışma anında `MULTI_PROFILE`, `DOCUMENT_START_SCRIPT` ve `WEB_MESSAGE_LISTENER` zorunludur. Film görünümü başka ayar/gezinti yapılmadan `ADSESiteWatch` adlı ayrı Profile'a bağlanır; varsayılan ADSE profiline fallback yoktur. Site kendi profil verisini kullanır; ana ADSE çerezi, WebStorage veya Supabase oturumu siteye aktarılmaz. [Resmî Profile API](https://developer.android.com/reference/androidx/webkit/Profile), [document-start/message API](https://developer.android.com/reference/androidx/webkit/WebViewCompat).
 
@@ -72,7 +72,7 @@ Yayımlanmış ADSE başka bir sayfanın çerçevesinde başlatılmaz; tema ve k
 
 ## Birlikte izleme ve sesli görüşme
 
-Güvenilir ADSE ana sayfası içinde yalnızca resmî `www.youtube.com/embed/<video-id>` ve `www.youtube-nocookie.com/embed/<video-id>` HTTPS oynatıcı alt çerçeveleri açılabilir. YouTube sayfası uygulamanın ana oturum sayfasının yerini alamaz. Diğer video sayfaları için genel iframe izni verilmez. Oynatıcı kullanıcı dokunuşunu bekler; satır içinde veya kullanıcının seçtiği tam ekran görünümünde çalışır.
+Güvenilir ADSE ana sayfası içinde yalnızca resmî `www.youtube.com/embed/<video-id>` ve `www.youtube-nocookie.com/embed/<video-id>` HTTPS oynatıcı alt çerçeveleri açılabilir. YouTube sayfası uygulamanın ana oturum sayfasının yerini alamaz. Diğer video sayfaları için genel iframe izni verilmez. Yönetici videoyu başlattığında diğer telefondaki oynatıcı otomatik olarak takip edebilir. Cihaz bir dokunuş gerektirirse kullanıcıya yerel başlatma seçeneği sunulur.
 
 Sesli görüşmede yalnızca ADSE'nin tam HTTPS kökeninden, güvenilir ADSE ana sayfası açıkken gelen ses yakalama isteği kabul edilir. Android mikrofon izni verilmemişse işletim sistemi izni sorar; yalnızca ses kaynağı yetkilendirilir. Kamera, bilinmeyen kaynaklar ve üçüncü taraf oynatıcı mikrofon istekleri reddedilir. İstekler sayfa değişiminde, iptalde veya uygulama kapanışında bırakılır. Başka uygulamaya geçmek veya ekranı kilitlemek görüşmeyi durdurur; arka planda arama/servis yoktur. Native kabuk bu geçişte `adse-app-hidden` olayını gönderir; web katmanı mikrofon izlerini ve bağlantıyı kapatır. Android'in ilk izin penceresi bu kapatma olayını kendi başına tetiklemez.
 
@@ -98,7 +98,7 @@ Süre ve ses seviyesi yalnız yerel okunur bilgidir. Sonlu volume komutu sistem 
 
 ## Film için Google Cast hedefi
 
-Android 2.13.0, uygun HTML5 film videosunu aynı Wi-Fi’deki Google Cast / Android TV’ye göndermek için uygulama içi cihaz listesi ekler. CAF22.3.1 ve Default Media Receiver kullanılır; ayrı domain/receiver kaydı gerekmez. İlk derlemede resmî Maven bağımlılıkları için `-Online` gerekebilir; Android36 ve mevcut AGP korunur. Kaydedilmiş Cast oturumu devamı, yeniden bağlama servisi ve SDK medya oturumu kapalıdır.
+Android 2.13.0, uygun HTML5 film videosunu aynı Wi-Fi’deki Google Cast / Android TV’ye göndermek için uygulama içi cihaz listesi ekler. CAF22.3.1 ve Default Media Receiver kullanılır; ayrı domain/receiver kaydı gerekmez. İlk derlemede resmî Maven bağımlılıkları için `-Online` gerekebilir; Android36 ve mevcut AGP korunur. Kaydedilmiş Cast oturumu devamı, yeniden bağlama servisi ve SDK medya oturumu kapalıdır. 2.15.0 sürümünde Cast sağlayıcısı Android paket sorgularına eklendi. Arama, liste açıldığında başlar. Henüz yetenek bildirmeyen cihazların bilgileri geldikçe liste yenilenir.
 
 TV seçimi yalnız gerçek kullanıcı işlemi, güncel ana sayfa/nonce ve bu telefondaki ilk gerçek oynatma sonrasında açılır. Seçilen normal HTML5 adresi yalnız bu aktarım isteğinde native belleğe alınır. Blob/DRM/doğrulama veya belirsiz kaynak reddedilir; çerez, başlık, proxy veya trafik yakalama kullanılmaz. Medya adresi ortak veri/ana WebView/durum olayına girmez. TV yükleme ve yerel duraklatma onayından sonra oynatma hedefi TV olur; mevcut ortak yönetici kontrolü ve izleyici düzeltmesi devam eder. Telemetri ayrı olayla gerçek TV zamanını ölçer. Oda/kaynak değişimi veya arka plan bu uygulamanın etiketlenmiş TV oturumunu sona erdirir; başka uygulamanın medya oturumu durdurulmaz.
 
@@ -109,10 +109,10 @@ Fiziksel TV testi ayrıca gerekir. [Google Cast sender rehberi](https://develope
 Windows için JDK ve Android SDK kurulu olmalıdır. Bu bilgisayardaki Android Studio JBR 21, SDK 36 / Build Tools 35.0.0, Android Gradle Plugin 8.12.0 ve Gradle 8.13 kullanılmıştır. Resmî Gradle wrapper dosyaları projededir; dağıtımın SHA-256 özeti sabitlenmiştir. İlk kullanımda Gradle önbellekte yoksa resmî dağıtım indirilir ve özeti doğrulanır. Yeni SDK lisansları otomatik kabul edilmez.
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Android.ps1 -VersionName 2.14.0 -VersionCode 17
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/Build-Android.ps1 -VersionName 2.15.0 -VersionCode 18
 ```
 
-APK'lar `android-app/artifacts/ADSE-2.14.0.apk` ve `android-app/artifacts/ADSE.apk` olarak hazırlanır. Script yerel URL/davet, açılış, bildirim ve güncelleme istek politikası, dokunuş sırası, imza eşleme ve PCM kontrollerini, release derlemesini ve lint'i çalıştırır; APK imzasını, hizalamasını ve manifest bilgisini doğrular. `build-info.json` dosyasında APK'nın SHA-256 özeti, byte uzunluğu ve değişmez sürüm indirme adresi bulunur. Native sürüm varsayılanı web sürümünden bağımsızdır. Eksik önbellek bağımlılıklarını resmî Maven depolarından almak gerekirse `-Online` kullanılabilir; SDK paketi indirme kapalıdır. Farklı kurulumlarda `-JdkPath` ve `-SdkPath` verilebilir.
+APK'lar `android-app/artifacts/ADSE-2.15.0.apk` ve `android-app/artifacts/ADSE.apk` olarak hazırlanır. Script yerel URL/davet, açılış, bildirim ve güncelleme istek politikası, dokunuş sırası, imza eşleme ve PCM kontrollerini, release derlemesini ve lint'i çalıştırır; APK imzasını, hizalamasını ve manifest bilgisini doğrular. `build-info.json` dosyasında APK'nın SHA-256 özeti, byte uzunluğu ve değişmez sürüm indirme adresi bulunur. Native sürüm varsayılanı web sürümünden bağımsızdır. Eksik önbellek bağımlılıklarını resmî Maven depolarından almak gerekirse `-Online` kullanılabilir; SDK paketi indirme kapalıdır. Farklı kurulumlarda `-JdkPath` ve `-SdkPath` verilebilir.
 
 `google-services.json` eksikken release scripti durur. Yalnız yerel Java derleme/lint kontrolü için `-AllowUnconfiguredPush` kullanılabilir; bu seçenek release imzasını okumaz, APK hazırlamaz ve `artifacts` dosyalarını değiştirmez. Google Services eklentisi yalnız istemci dosyası mevcutken uygulanır; Firebase SDK bağımlılıkları dosya olmadan da derlenebilir.
 

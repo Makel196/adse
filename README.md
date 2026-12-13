@@ -4,7 +4,7 @@ ADSE; her çiftin kendi özel dünyasını kurup ortak film listesi, aylık biri
 
 ## Şu anki durum
 
-[GitHub deposu](https://github.com/Makel196/adse) ve Supabase bağlantısı hazır. GitHub Pages, `codex/pages` dalının kökünü kullanır. [Web uygulaması](https://makel196.github.io/adse/), [kurulum sayfası](https://makel196.github.io/adse/kur.html) ve [Android paketi](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) **2.14.0** sürümündedir. Android sürüm kodu 17. Kurulu ADSE’de **Ayarlar → Güncellemeler → Güncellemeyi kontrol et** yolunu kullanın.
+[GitHub deposu](https://github.com/Makel196/adse) ve Supabase bağlantısı hazır. GitHub Pages, `codex/pages` dalının kökünü kullanır. [Web uygulaması](https://makel196.github.io/adse/), [kurulum sayfası](https://makel196.github.io/adse/kur.html) ve [Android paketi](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) **2.15.0** sürümündedir. Android sürüm kodu 18. Kurulu ADSE’de **Ayarlar → Güncellemeler → Güncellemeyi kontrol et** yolunu kullanın.
 
 Ortak bildirim geçmişi ve uygulama içinden Android güncellemesi yayımlanmıştır. **Telefon bildirimi sunucusu bağlandı:** Supabase özel değerleri kullanıcı tarafından kaydedildi, sunucu yapılandırması ve Google gönderim yetkisi doğrulandı. Her telefonda güncel Android paketi, bildirim izni ve cihaz bağlantısı gerekir. 2.8.1 sürümünde bir cihaz için FCM gönderimi başarılı oldu; fiziksel telefonda görünme testi henüz tamamlanmadı. Deneysel film penceresi tüm katalog desteği anlamına gelmez; iki gerçek telefonda site/YouTube tam ekran ve eşzamanlı ses doğrulaması ayrıca gerekir.
 
@@ -68,12 +68,12 @@ Yaptığınız aktivitede **Yaptık** düğmesine dokunun. Kart tamamlanma tarih
 
 1. **İzle → İzleme odasına gir** ile odayı açın. Bir film notundaki bağlantıyı da **Birlikte izle** ile forma taşıyabilirsiniz. Partneriniz henüz odada değilse **Birlikte izlemeye davet et** düğmesi görünür. Davet on dakika geçerlidir. **Katıl** odayı açar. Mikrofon ve video için ayrıca dokunmanız gerekir.
 2. **Videoyu odaya getir** düğmesine basan kişi yönetici olur. Oynatmayı, duraklatmayı, zamanı, hızı ve video değişimini yalnız yönetici kontrol eder. Diğer telefon yöneticiyi takip eder. İkiniz de **Eşitle** ile aynı ana dönebilirsiniz. Yönetici ayrılırsa video duraklar. Yeni bir video açana kadar yönetim kendiliğinden değişmez.
-3. YouTube bağlantıları kendi resmî oynatıcısında açılır. Android 2.13.0’da HTTPS video sayfaları ve desteklenen doğrudan video bağlantıları için her telefonda **Filmi bu telefonda aç** düğmesine, ardından **Oynat** düğmesine dokunun. Oynatıcı ayrı bir çerçevedeyse **Oynatıcı seç** ile kaynağı seçip tekrar başlatın. Desteklenen video ADSE alanına yerleşir.
+3. YouTube bağlantıları kendi resmî oynatıcısında açılır. Gerekirse odadan ayrılmadan **YouTube’u yeniden yükle** ile tekrar deneyin. Android 2.15.0’da HTTPS video sayfaları ve desteklenen doğrudan video bağlantıları için her telefonda **Filmi bu telefonda aç** düğmesine, ardından **Oynat** düğmesine dokunun. Başka bir gömülü oynatıcı için **Oynatıcı seç** ile kaynağı seçip tekrar başlatın. Yükleme tamamlandığında izleyici yöneticiye eşitlenir.
 4. ADSE oynatıcısında yönetici ±10 saniye ve 0,75×–2× hız seçeneklerini kullanabilir. Ses, tam ekran ve izleme sırasındaki bildirim tercihi her telefona özeldir. Tam ekranda boş bir yere dokunmak kontrolleri gizler veya gösterir. Oynatma sırasında kontroller üç saniye sonra kendiliğinden gizlenir.
 
 ### Videoyu televizyona gönderme
 
-Videoyu telefonda başlatın. **Filmi TV’ye gönder** simgesine dokunup telefonla aynı Wi-Fi ağındaki Google Cast destekli TV’yi seçin. Yalnızca video aktarılır. TV hazır olunca o telefondaki oynatma TV’ye geçer. Oda yöneticisi değişmez. İki telefon farklı ağlarda olabilir. İzlerken ADSE’yi açık tutun. Odadan çıkmak veya uygulamayı arka plana almak bu aktarımı bitirir.
+Videoyu telefonda başlatın. **Filmi TV’ye gönder** simgesine dokunup telefonla aynı Wi-Fi ağındaki Google Cast destekli TV’yi seçin. Yalnızca video aktarılır. TV hazır olunca o telefondaki oynatma TV’ye geçer. Oda yöneticisi değişmez. İki telefon farklı ağlarda olabilir. İzlerken ADSE’yi açık tutun. Odadan çıkmak veya uygulamayı arka plana almak bu aktarımı bitirir. TV görünmezse **TV’leri yeniden ara** ile taramayı yenileyin.
 
 TV kaynağa erişebilmeli ve [video biçimini desteklemeli](https://developers.google.com/cast/docs/media). DRM, tarayıcıya özel blob adresleri ve oturum isteyen kaynaklar aktarımı engelleyebilir. Kapalı oynatıcılar ve her site için destek garantisi yoktur. Tarayıcıdaki doğrudan video oynatıcısında TV düğmesi yalnız tarayıcı medya aktarımı sunuyorsa görünür. YouTube kendi oynatıcısının özelliklerini kullanır.
 
@@ -81,7 +81,7 @@ TV kaynağa erişebilmeli ve [video biçimini desteklemeli](https://developers.g
 
 **Sesli ara** karşı tarafa kabul/ret seçimi gösterir; mikrofon yalnız arama/kabul işleminden sonra istenir. Mikrofon kapatılabilir ve görüşme bitirilebilir. Odadan çıkma, başka sekmeye geçme veya uygulamayı arka plana alma ses oturumunu ve mikrofonu kapatır. Android 2.1.0 mikrofon izni ve iletişim sesi yönlendirmesi desteği içerir; kamera izni yoktur.
 
-WebRTC ile doğrudan ses bağlantısı hazırlanmıştır. Farklı mobil ağlarda gereken ücretsiz Metered TURN hesabı ve canlı aktarıcı kurulumu **henüz tamamlanmamıştır**; sunucu kodu ve testleri hazırdır. [Ses aktarımı kurulumu](docs/VOICE-RELAY.md). Gerçek telefon mikrofonu ve farklı mobil ağlar arasında ses testi ayrıca gerekir.
+Görüşmenin ses verisi doğrudan iki cihaz arasında iletilir. İki telefonda da izleme odasını açın. WhatsApp gibi mikrofonu kullanan diğer görüşmeleri bitirip **Sesli ara** düğmesine dokunun. Karşı telefonda **Kabul et** seçeneğini kullanın ve istenirse mikrofon izni verin. TURN etkin değildir. Doğrudan bağlantıya izin vermeyen mobil ağlarda arama kurulamayabilir. [Ses bağlantısı hakkında](docs/VOICE-RELAY.md).
 
 ## İki telefondan birlikte kullanım
 

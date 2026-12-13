@@ -13,7 +13,7 @@ const fixtures: Record<string, string> = {
   "@/hooks/useAppStore": "export function useAppStore(){return globalThis.fixture.store}",
   "@/hooks/useWatchTogether": "export function useWatchTogether(){return globalThis.fixture.watch}",
   "@/hooks/useWatchVoice": "export function useWatchVoice(){return globalThis.fixture.voice}",
-  "@/services/cloudService": "export async function getRoomVoiceIceServers(){return []}; export const isWatchTransportError=e=>['WATCH_NOT_READY','WATCH_DISCONNECTED','WATCH_SEND_UNCONFIRMED','WATCH_SEND_FAILED'].includes(e?.code)",
+  "@/services/cloudService": "export const isWatchTransportError=e=>['WATCH_NOT_READY','WATCH_DISCONNECTED','WATCH_SEND_UNCONFIRMED','WATCH_SEND_FAILED'].includes(e?.code)",
   "@/services/watchInviteService": "export const watchInviteScopeKey=s=>JSON.stringify([s.project,s.userId,s.roomId]); export const inviteWatch=(...args)=>globalThis.fixture.invite(...args)",
   "@/services/playerQuietService": "export const usePlayerQuiet=()=>false;export const acquirePlayerQuiet=()=>({setQuiet(){},dispose(){}})",
   "@/components/organisms/SharedVideoPlayer": "import React from 'react';import {WatchPlayerChrome} from '@/components/organisms/SharedVideoPlayer/WatchPlayerChrome';export function SharedVideoPlayer(p){globalThis.fixture.player=p;p.ref.current=globalThis.fixture.media;return React.createElement('div',{'data-player':'shared'},p.chrome?React.createElement(WatchPlayerChrome,{chrome:p.chrome,canControl:p.canControl,connected:p.connected}):null)}",

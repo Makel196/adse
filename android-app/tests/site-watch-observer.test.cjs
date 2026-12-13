@@ -179,16 +179,18 @@ function page(nodes = []) {
   for (const node of [html, body, player, ...nodes]) node.ownerDocument = doc;
   return { doc, html, body, player };
 }
-function presentationSetup({ shell = false, nodes, origin, pageOrigin, embedOrigin, parent, userActivation } = {}) {
+function presentationSetup({ shell = false, nodes, origin, pageOrigin, embedOrigin, parent, userActivation, selected = false, top } = {}) {
   const video = element('video', {}, new Video());
   const layout = page(nodes ?? [video]);
   const messages = [], timers = [], windowEvents = new Map(), mutations = [], resize = [];
   let random = 0, commandSerial = 0;
   const bridge = { postMessage: text => messages.push(JSON.parse(text)) };
-  const window = { adseSitePlayer: bridge, addEventListener: (name, fn) => windowEvents.set(name, fn) }; window.top = parent ?? window; window.parent = window.top;
+  const window = { [selected ? 'adseSelectedPlayer' : 'adseSitePlayer']: bridge, addEventListener: (name, fn) => windowEvents.set(name, fn) };
+  window.top = top ?? parent ?? window; window.parent = parent ?? window.top;
   window.navigator = {userActivation};
   if (pageOrigin) layout.doc.getElementById = () => null;
-  const script = source.replace('__ADSE_PAGE_ORIGIN__',pageOrigin ?? '').replace('__ADSE_EMBED_ORIGIN__',embedOrigin ?? '');
+  const script = source.replace('__ADSE_PAGE_ORIGIN__',pageOrigin ?? '').replace('__ADSE_EMBED_ORIGIN__',embedOrigin ?? '')
+    .replace('__ADSE_PLAYER_ONLY__',selected ? 'selected' : '');
   vm.runInNewContext(script, {
     window, document: layout.doc, location: { origin: origin ?? (shell ? 'https://www.hdfilmcehennemi.nl' : 'https://www.hdfilmcehennemi.mobi') },
     HTMLVideoElement: Video, URL,
@@ -200,19 +202,104 @@ function presentationSetup({ shell = false, nodes, origin, pageOrigin, embedOrig
   });
   const flush = () => { let count = 0; while (timers.length) { assert.ok(++count < 10, 'presentation style mutation must not loop'); timers.shift()(); } };
   return {
-    ...layout, video, messages, nodes: nodes ?? [video],
+    ...layout, window, video, messages, nodes: nodes ?? [video],
     receive(event) { windowEvents.get('message')?.(event); flush(); },
     mutate(doc = layout.doc) { for (const observer of mutations) if (observer.target === doc) observer.fn(); flush(); },
     resize() { for (const fn of resize) fn(); flush(); },
     load(frame) { frame.emit('load'); flush(); },
     start() { video.paused = false; video.emit('play'); },
     pagehide() { windowEvents.get('pagehide')?.(); },
+    select(origin, extra={}) {
+      const document = messages.filter(message=>message.type==='embeds').at(-1)?.document;
+      bridge.onmessage?.({data: JSON.stringify({generation:'a'.repeat(32), document, serial:++commandSerial, command:'select-embed',origin,...extra})});
+      flush();
+    },
     command(command, value, extra = {}) {
       const ready = messages.filter(message => message.type === (shell ? 'shell-ready' : 'ready')).at(-1);
       bridge.onmessage?.({ data: JSON.stringify({ generation: 'a'.repeat(32), document: ready?.document, serial: ++commandSerial, command, ...(command === 'present' ? { mode: value } : value === undefined ? {} : { value }), ...extra }) });
     },
   };
 }
+
+test('metadata alone cannot transfer a buffering guest into a blank player', () => {
+  const h=presentationSetup();
+  const v=h.video;
+  v.readyState=1; v.videoWidth=0; v.videoHeight=0;
+  h.start();
+  assert.deepEqual(h.messages.map(m=>m.type),['ready']);
+  h.command('present','player'); assert.equal(h.messages.at(-1).focused,false);
+  v.readyState=2; v.emit('loadeddata');
+  assert.equal(h.messages.filter(m=>m.type==='state').length,0);
+  v.videoWidth=1280; v.videoHeight=720; v.readyState=3; v.emit('playing');
+  assert.equal(h.messages.at(-1).playing,true);
+  h.command('present','player'); assert.equal(h.messages.at(-1).focused,true);
+  v.emit('error'); assert.equal(h.messages.at(-1).type,'media-error');
+  assert.equal(v.controls,true);
+});
+
+test('a late-attached playing legacy video sends a local start after its initial baseline', () => {
+  const v=new Video(); v.paused=false; v.readyState=3;
+  const h=setup({videos:[v]});
+  assert.deepEqual(h.messages.map(m=>m.type),['ready','state']);
+  assert.equal(h.messages.at(-1).playing,true);
+  assert.equal(v.sourceReads,undefined);
+});
+
+test('an explicitly selected alternative refreshes only the visible iframe, preserving the film page', () => {
+  const origin='https://player.example', src=origin+'/movie?id=private';
+  for (const wrapped of [false,true]) {
+    const selected=element('iframe',{src});
+    const wrapper=element('iframe',{src:'/'+'__hdc/c/'+'a'.repeat(64)+'/'});
+    if (wrapped) wrapper.contentDocument=page([selected]).doc;
+    const nodes=[wrapped ? wrapper : selected,element('iframe',{src:'https://www.youtube.com/embed/demo'})];
+    const refreshed=[], sent=[];
+    selected.setAttribute=(key,value)=>refreshed.push([key,value]);
+    selected.contentWindow={postMessage:(data,to)=>sent.push([data,to])};
+    const h=presentationSetup({shell:true,nodes});
+    assert.deepEqual(h.messages[0].origins,[origin]);
+    assert.equal(JSON.stringify(h.messages).includes('private'),false);
+    h.select('https://other.example'); h.select(origin,{document:'b'.repeat(32)});
+    assert.equal(refreshed.length,0);
+    h.select(origin); h.select(origin);
+    assert.deepEqual(refreshed,[['src',src]]);
+    assert.deepEqual(sent.at(-1),['adse-player:start',origin]);
+    h.command('present','player'); assert.equal(h.messages.at(-1).focused,true);
+    assert.equal(selected.style.getPropertyValue('width'),'100vw');
+    if (wrapped) assert.equal(wrapper.style.getPropertyValue('width'),'100vw');
+    selected.isConnected=false; h.mutate();
+    assert.ok(h.messages.some(m=>m.type==='embed-gone'));
+    assert.equal(selected.style.getPropertyValue('width'),'');
+  }
+});
+
+test('embed choice cannot refresh a stale, duplicated or verification-covered frame', () => {
+  const origin='https://stream.example';
+  for (const intervention of ['remove','duplicate','verification']) {
+    const item=element('iframe',{src:origin+'/video'});
+    const h=presentationSetup({shell:true,nodes:[item]});
+    let refresh=0; item.setAttribute=()=>refresh++;
+    if (intervention==='remove') item.isConnected=false;
+    else adopt(h.player,element('iframe',{src:intervention==='duplicate'?origin+'/other':'https://challenges.cloudflare.com/widget'}));
+    h.select(origin);
+    assert.equal(refresh,0);
+    assert.equal(h.messages.some(m=>m.type==='shell-ready'),false);
+  }
+});
+
+test('a selected frame inside the known wrapper accepts only the film top document activation', () => {
+  const pageOrigin='https://www.hdfilmcehennemi.nl', embedOrigin='https://player.example';
+  const sent=[], top={postMessage:(...args)=>sent.push(args)}, parent={parent:top};
+  const h=presentationSetup({origin:embedOrigin,pageOrigin,embedOrigin,parent,top,selected:true});
+  assert.deepEqual(sent,[['adse-player:ready',pageOrigin]]);
+  h.receive({origin:pageOrigin,source:parent,data:'adse-player:start'});
+  assert.equal(h.messages.length,0);
+  h.receive({origin:pageOrigin,source:top,data:'adse-player:start'});
+  assert.equal(h.messages[0].type,'ready');
+  h.start(); h.command('present','player');
+  assert.equal(h.messages.at(-1).focused,true);
+  h.receive({origin:pageOrigin,source:top,data:'adse-player:stop'});
+  assert.equal(h.messages.at(-1).type,'gone');
+});
 
 test('a public top-level HTML5 player works without a site-specific container and Cast sends only selected video', () => {
   const origin = 'https://cinema.example';
@@ -741,4 +828,82 @@ test('associated source MIME lookup is bounded and never permits blob or DRM med
   h.video.mediaKeys = null;
   for(let index=0;index<33;index++) adopt(h.video, element('source', { src: h.video.castUrl, type: 'video/mp4' }));
   h.command('cast-source'); assert.equal(h.messages.at(-1).url, null);
+});
+
+function adaptiveCast() {
+  const origin = "https://cinema.example";
+  const h = presentationSetup({ origin, pageOrigin: origin });
+  h.video.baseURI = origin + "/watch/";
+  h.video.castUrl = "blob:" + origin + "/phone-only";
+  h.start(); h.video.emit("playing");
+  h.command("present", "player");
+  return h;
+}
+
+test('Cast uses only the selected Video.js current HTTPS media, never its local blob handle or source list', () => {
+  const h = adaptiveCast();
+  h.video.closest = () => h.player;
+  h.player.classList = { contains: name => name === "video-js" };
+  let reads = 0;
+  h.window.videojs = { getPlayer: el => ({
+    el: () => el,
+    currentSource() { reads++; return { src: "../movie/playlist", type: "application/vnd.apple.mpegurl" }; },
+    currentSources() { throw Error("no alternatives"); },
+  }) };
+  h.video.emit("progress"); h.mutate(); assert.equal(reads, 0);
+  h.command("cast-source");
+  assert.equal(reads, 1);
+  const selected = h.messages.at(-1);
+  assert.equal(selected.url, "https://cinema.example/movie/playlist");
+  assert.equal(selected.mime, "application/x-mpegURL");
+  assert.equal(Object.keys(selected).length, 10);
+  h.command("cast-pause"); assert.equal(h.messages.at(-1).paused, true);
+  assert.equal(reads, 1);
+});
+
+test('Cast accepts one current JW source on the matching player and refuses conflicting or protected selections', () => {
+  const h = adaptiveCast();
+  h.video.closest = () => h.player;
+  h.player.id = "player";
+  h.player.classList = { contains: name => name === "jwplayer" };
+  const active = { file: "https://media.example/selected", type: "hls" };
+  let sources = [active], container = h.player;
+  h.window.jwplayer = id => id === h.player.id && ({
+    getContainer: () => container,
+    getPlaylistItem: () => ({ sources, allSources: [{ file: "https://media.example/alternate.mp4" }] }),
+  });
+  h.command("cast-source"); assert.equal(h.messages.at(-1).url, active.file);
+  assert.equal(h.messages.at(-1).mime, "application/x-mpegURL");
+  for (const invalid of [[active, active], [{ ...active, drm: {} }], [{ ...active, withCredentials: true }],
+    [{ file: "http://media.example/open.m3u8" }], [{ file: "https://user:pass@media.example/playlist.m3u8" }]]) {
+    sources = invalid; h.command("cast-source"); assert.equal(h.messages.at(-1).url, null);
+  }
+  container = h.body; sources = [active];
+  h.command("cast-source"); assert.equal(h.messages.at(-1).url, null);
+});
+
+test('Cast rejects unrelated HLS and Shaka instances, encrypted playback and unrelated direct URLs', () => {
+  const h = adaptiveCast();
+  const playlist = "https://cdn.example/stream";
+  h.window.hls = { media: new Video(), url: playlist };
+  h.command("cast-source"); assert.equal(h.messages.at(-1).url, null);
+  h.window.hls.media = h.video;
+  h.command("cast-source"); assert.equal(h.messages.at(-1).url, playlist);
+  h.video.castUrl = "https://cdn.example/different";
+  h.command("cast-source"); assert.equal(h.messages.at(-1).url, null);
+  h.video.castUrl = playlist;
+  h.command("cast-source"); assert.equal(h.messages.at(-1).mime, "application/x-mpegURL");
+  delete h.window.hls;
+  h.video.castUrl = "blob:https://cinema.example/stream";
+  const player = { getAssetUri: () => playlist, getManifestType: () => "DASH", getMediaElement: () => new Video() };
+  h.video.ui = { getControls: () => ({ getPlayer: () => player }) };
+  h.command("cast-source"); assert.equal(h.messages.at(-1).url, null);
+  player.getMediaElement = () => h.video;
+  h.command("cast-source"); assert.equal(h.messages.at(-1).mime, "application/dash+xml");
+  player.drmInfo = () => ({});
+  h.command("cast-source"); assert.equal(h.messages.at(-1).url, null);
+  h.video.emit("encrypted");
+  const reads = h.video.sourceReads;
+  h.command("cast-source"); assert.equal(h.messages.at(-1).url, null);
+  assert.equal(h.video.sourceReads, reads);
 });

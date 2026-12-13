@@ -86,17 +86,18 @@ export function loadYouTubeApi(options: { timeoutMs?: number } = {}): Promise<Yo
   return pending;
 }
 
-export function youtubeEmbedUrl(videoId: string, pageOrigin: string, canControl = true): string {
+export function youtubeEmbedUrl(videoId: string, pageOrigin: string, canControl = true, privacyEnhanced = false): string {
   if (!/^[A-Za-z0-9_-]{11}$/.test(videoId)) throw new Error("Geçerli bir YouTube videosu seç.");
   const origin = new URL(pageOrigin);
   if ((origin.protocol !== "https:" && !(origin.protocol === "http:" && ["localhost", "127.0.0.1"].includes(origin.hostname))) || origin.username || origin.password)
     throw new Error("YouTube için güvenli bir uygulama adresi gerekiyor.");
-  const embed = new URL(`https://www.youtube.com/embed/${videoId}`);
+  const embed = new URL("/embed/" + videoId, privacyEnhanced ? "https://www.youtube-nocookie.com" : "https://www.youtube.com");
   embed.search = new URLSearchParams({ enablejsapi: "1", origin: origin.origin, playsinline: "1", fs: "1", autoplay: "0", controls: canControl ? "1" : "0", disablekb: canControl ? "0" : "1" }).toString();
   return embed.href;
 }
 
 export function youtubePlayerErrorMessage(code: number): string {
+  if (code === 5) return "YouTube bu videonun görüntüsünü yükleyemedi. Oynatıcıyı yeniden yükle.";
   if (code === 100) return "Bu YouTube videosu bulunamadı veya özel. Başka bir video seçin.";
   if (code === 101 || code === 150) return "Bu video uygulama içinde izlenemiyor. YouTube'da açabilir veya başka bir video seçebilirsiniz.";
   if (code === 153) return "YouTube bu oynatıcıyı doğrulayamadı. Güncel ADSE sürümünü açıp yeniden deneyin.";

@@ -1,6 +1,8 @@
 # ADSE sesli görüşme aktarıcısı
 
-Bu klasördeki `voice-ice` Edge Function, oturumu ve özel dünya üyeliği doğrulanan cihaza Metered TURN/STUN listesini verir. Kaynak kod ve yerel testler hazırlanmıştır. Metered hesabı, ücretsiz plan/kota seçimi, gerçek ortam değişkenleri ve canlı fonksiyon dağıtımı bu hazırlıkta yapılmadı. Ücretli plan veya ödeme yöntemi eklenmedi. Bunlar tamamlanana kadar farklı mobil ağlarda ses bağlantısının çalıştığı doğrulanmış sayılmaz.
+ADSE 2.15.0 yalnızca doğrudan WebRTC görüşmesi kullanır. İstemci ses aktarımı işlevini çağırmaz. STUN sunucuları bağlantının kurulmasına yardımcı olur. Doğrudan bağlantının engellendiği ağlarda görüşme kurulamayabilir. Ücretsiz TURN denemesi başlatılmadı, sunucu anahtarı eklenmedi ve işlev yayımlanmadı.
+
+Aşağıdaki adımlar ileride bir aktarıcı etkinleştirilirse kullanılabilecek sunucu kodunu açıklar. Bunun için ayrıca istemcide `getRoomVoiceIceServers` işlevinin oda kimliğiyle `WatchVoiceSession` görüşmesine bağlanması gerekir.
 
 ## Gerekli sunucu ayarları
 

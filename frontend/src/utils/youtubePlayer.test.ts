@@ -63,6 +63,15 @@ describe("official YouTube player integration", () => {
     assert.equal(url.searchParams.get("autoplay"), "0");
   });
 
+  it("retries a blank iframe in the official privacy-enhanced player with the same source, role and origin", () => {
+    for (const host of [true, false]) {
+      const base = new URL(youtubeEmbedUrl("M7lc1UVf-VE", "https://makel196.github.io", host));
+      const retry = new URL(youtubeEmbedUrl("M7lc1UVf-VE", "https://makel196.github.io", host, true));
+      assert.equal(retry.origin, "https://www.youtube-nocookie.com");
+      assert.equal(retry.pathname, base.pathname);
+      assert.equal(retry.search, base.search);
+    }
+  });
   it("distinguishes embedding restrictions, missing videos and missing client identity", () => {
     assert.match(youtubePlayerErrorMessage(100), /bulunamadı|özel/);
     assert.match(youtubePlayerErrorMessage(101), /uygulama içinde izlenemiyor/);

@@ -6,6 +6,7 @@ import {
 } from "@supabase/supabase-js";
 import type { CoupleAppState, PartnerId } from "@shared/types";
 import { parseAppStateBackup } from "@/utils/validateBackup";
+import { DEFAULT_VOICE_ICE_SERVERS } from "@/utils/watchVoice";
 import {
   createCloudEpoch,
   newPresenceInstanceId,
@@ -261,11 +262,14 @@ export async function getRoomVoiceIceServers(roomId: string): Promise<RTCIceServ
         !cachedRoom.members.some(member => member.userId === request.owner.userId)) throw staleRequest();
   };
   assertRoom();
-  const { data, error } = await request.client.functions.invoke("voice-ice", { body: {} });
+  const { data, error } = await request.client.functions.invoke("voice-ice", { body: {}, timeout: 6500 });
   assertRoom();
   if (error) {
     const status = error.context && typeof error.context === "object" ? (error.context as { status?: unknown }).status : null;
-    if (status === 404 || status === 503) return [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }];
+    // A missing function can fail the browser's OPTIONS request before the SDK
+    // receives the 404. Use direct WebRTC only after rechecking the room above.
+    const unreachable = status == null && error.name === "FunctionsFetchError";
+    if (status === 404 || status === 503 || unreachable) return DEFAULT_VOICE_ICE_SERVERS;
     throw new Error("Ses bağlantısı sunucusuna ulaşılamadı. Yeniden dene.");
   }
   return voiceIceServers(data);

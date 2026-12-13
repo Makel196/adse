@@ -8,7 +8,10 @@ const signal = (type: VoiceSignal["type"], extra: Partial<VoiceSignal> = {}): Vo
 const settle = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(r => { resolve = r; }); return { promise, resolve }; }
 function fakeStream() {
-  const track = { kind: "audio", enabled: true, stops: 0, onended: null as (() => void) | null, stop() { this.stops++; } };
+  const track = {
+    kind: "audio", enabled: true, muted: false, stops: 0, stop() { this.stops++; },
+    onended: null as (() => void) | null, onmute: null as (() => void) | null, onunmute: null as (() => void) | null,
+  };
   const stream = { getTracks: () => [track], getAudioTracks: () => [track] } as unknown as MediaStream;
   return { stream, track };
 }
@@ -70,9 +73,135 @@ describe("bounded audio signalling", () => {
     assert.equal(shouldKeepOutgoingCall("a-call", "b-call"), true);
     assert.equal(shouldKeepOutgoingCall("b-call", "a-call"), false);
   });
+  it("admits late SDP and a bounded window of reordered ICE, without replaying either", () => {
+    const guard = createVoiceReplayGuard();
+    assert.ok(guard(signal("voice-invite")));
+    assert.ok(guard(signal("voice-ice", { sequence: 5 })));
+    assert.ok(guard(signal("voice-ice", { sequence: 4 })));
+    assert.ok(guard(signal("voice-offer", { sequence: 3 })));
+    assert.equal(guard(signal("voice-offer", { sequence: 3 })), false);
+    assert.equal(guard(signal("voice-ice", { sequence: 4 })), false);
+    assert.ok(guard(signal("voice-ice", { sequence: 72 })));
+    assert.equal(guard(signal("voice-ice", { sequence: 6 })), false);
+  });
 });
 
 describe("foreground voice resource lifecycle", () => {
+  it("retries a lost invite, acceptance and both descriptions, then stops repeating on connection", async () => {
+    let a!: ReturnType<typeof harness>, b!: ReturnType<typeof harness>;
+    const dropped = new Set<VoiceSignal["type"]>();
+    const forward = async (from: typeof a, to: typeof b, message: VoiceSignal) => {
+      from.sent.push(message);
+      if (!dropped.has(message.type)) {
+        dropped.add(message.type);
+        if (message.type === "voice-offer") throw Object.assign(new Error(), { code: "WATCH_SEND_UNCONFIRMED" });
+        return;
+      }
+      to.session.receive(message);
+    };
+    const waitFor = async (ready: () => boolean) => {
+      for (let attempt = 0; attempt < 100 && !ready(); attempt++) await new Promise(resolve => setTimeout(resolve, 5));
+      assert.ok(ready());
+    };
+    a = harness("a", "b", { retryMs: 8, send: (m: VoiceSignal) => forward(a, b, m) });
+    b = harness("b", "a", { retryMs: 8, send: (m: VoiceSignal) => forward(b, a, m) });
+    try {
+      await a.session.call();
+      await waitFor(() => b.session.state.status === "ringing");
+      assert.equal(b.micCalls, 0);
+      await b.session.accept();
+      await waitFor(() => a.peers[0]?.remoteDescription?.type === "answer");
+      assert.equal(a.peers.length, 1);
+      assert.equal(b.peers.length, 1);
+      assert.equal(a.micCalls, 1);
+      assert.equal(b.micCalls, 1);
+      a.peers[0].connect(); b.peers[0].connect();
+      const count = a.sent.length + b.sent.length;
+      await new Promise(resolve => setTimeout(resolve, 24));
+      assert.equal(a.sent.length + b.sent.length, count);
+    } finally { a.session.dispose(); b.session.dispose(); }
+  });
+  it("does not queue every ICE candidate and hangup behind a slow invite acknowledgement", async () => {
+    const slow = deferred<void>();
+    const sent: VoiceSignal[] = [];
+    const h = harness("a", "b", { send: async (msg: VoiceSignal) => {
+      sent.push(msg);
+      if (msg.type === "voice-invite") await slow.promise;
+    } });
+    try {
+      const placing = h.session.call();
+      await settle();
+      h.session.receive(signal("voice-accept", { callId: sent[0].callId, from: "b", to: "a" }));
+      await settle();
+      assert.equal(sent[1].type, "voice-offer");
+      const candidate = { candidate: "candidate:1 1 UDP 1 192.0.2.1 12345 typ host", sdpMLineIndex: 0 };
+      h.peers[0].onicecandidate?.({ candidate: { ...candidate, toJSON: () => candidate } });
+      assert.equal(sent[2].type, "voice-ice");
+      h.session.hangUp();
+      assert.equal(sent[3].type, "voice-end");
+      slow.resolve();
+      await placing;
+      assert.equal(h.session.state.status, "idle");
+    } finally { slow.resolve(); h.session.dispose(); }
+  });
+  it("skips a rejected ICE address without discarding the valid one or the late offer", async () => {
+    const b = harness("b", "a");
+    try {
+      b.session.receive(signal("voice-invite"));
+      await b.session.accept();
+      const pc = b.peers[0];
+      pc.addIceCandidate = async candidate => {
+        if (candidate.candidate?.startsWith("candidate:3")) throw new DOMException("invalid", "OperationError");
+        pc.candidates.push(candidate);
+      };
+      for (const sequence of [3, 4]) b.session.receive(signal("voice-ice", {
+        sequence, candidate: { candidate: "candidate:" + sequence + " 1 UDP 1 192.0.2.1 12345 typ host", sdpMLineIndex: 0 },
+      }));
+      b.session.receive(signal("voice-offer", { sequence: 2, sdp: SDP }));
+      await settle();
+      assert.equal(pc.candidates.length, 1);
+      assert.equal(pc.localDescription?.type, "answer");
+      assert.equal(pc.closed, false);
+    } finally { b.session.dispose(); }
+  });
+  it("reports microphone denial, a competing call and temporary Android track interruption", async () => {
+    for (const name of ["NotAllowedError", "NotReadableError"]) {
+      const h = harness("a", "b", { getUserMedia: async () => { throw new DOMException("untrusted device message", name); } });
+      try {
+        await h.session.call();
+        assert.match(h.session.state.error!, name === "NotAllowedError" ? /izin/i : /WhatsApp/);
+        assert.ok(!h.sent.some(msg => msg.type === "voice-invite"));
+      } finally { h.session.dispose(); }
+    }
+    const b = harness("b", "a");
+    try {
+      b.session.receive(signal("voice-invite"));
+      await b.session.accept();
+      b.peers[0].connect();
+      b.media.track.muted = true;
+      b.media.track.onmute?.();
+      assert.match(b.session.state.error!, /WhatsApp/);
+      b.media.track.muted = false;
+      b.media.track.onunmute?.();
+      assert.equal(b.session.state.error, null);
+      assert.equal(b.session.state.status, "connected");
+      b.session.hangUp();
+      assert.equal(b.media.track.onmute, null);
+    } finally { b.session.dispose(); }
+  });
+  it("explains missing relay only when a direct peer fails to connect", async () => {
+    for (const relay of [false, true]) {
+      const b = harness("b", "a", { getIceServers: async () => [{ urls: [relay ? "turns:example.invalid:443" : "stun:example.invalid"] }] });
+      try {
+        b.session.receive(signal("voice-invite"));
+        await b.session.accept();
+        b.peers[0].connectionState = "failed";
+        b.peers[0].onconnectionstatechange?.();
+        assert.equal(b.session.state.error!.includes("Ses aktarıcısı"), !relay);
+        assert.equal(b.media.track.stops, 1);
+      } finally { b.session.dispose(); }
+    }
+  });
   it("rings without opening the recipient microphone and negotiates only after acceptance", async () => {
     let a!: ReturnType<typeof harness>;
     let b!: ReturnType<typeof harness>;

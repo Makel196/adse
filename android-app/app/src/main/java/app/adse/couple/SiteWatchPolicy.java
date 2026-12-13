@@ -86,26 +86,31 @@ public final class SiteWatchPolicy {
             URI uri = URI.create(url);
             legacy = legacyFilm(url) != null;
             direct = !legacy && uri.getRawPath().toLowerCase(Locale.ROOT).matches(".*\\.(mp4|m4v|webm|ogv|ogg|m3u8)$");
-            if (embed != null && (legacy || direct || !embedOrigin(embed))) throw new IllegalArgumentException("Player origin");
+            if (embed != null && (direct || !embedOrigin(embed))) throw new IllegalArgumentException("Player origin");
             this.embed = embed;
             pageOrigin = direct ? MEDIA_ORIGIN : "https://" + uri.getHost();
             pageUrl = direct ? MEDIA_ORIGIN + "/" : url;
         }
         Set<String> bridgeOrigins() {
-            if (legacy) return origins();
+            if (legacy && embed == null) return origins();
             Set<String> result = new HashSet<>();
             result.add(pageOrigin);
             if (embed != null) result.add(embed);
             return result;
         }
         boolean accepts(String origin, boolean main) {
-            if (legacy) return allowedOrigin(origin) && main != playerOrigin(origin);
+            if (legacy && embed == null) return allowedOrigin(origin) && main != playerOrigin(origin);
             return main ? pageOrigin.equals(origin) : embed != null && embed.equals(origin);
         }
         boolean playerInMainFrame() { return !legacy && embed == null; }
         boolean navigation(String address, boolean main) {
-            if (legacy) return SiteWatchPolicy.navigation(address, url, main);
             if (address == null || address.length() > 8192) return false;
+            if (legacy) {
+                if (SiteWatchPolicy.navigation(address, url, main)) return true;
+                // Normal third-party players can load without receiving the video bridge.
+                // Only a subsequent selection in the native picker grants one exact origin.
+                return !main && resource(address) && playerHost(URI.create(address).getHost());
+            }
             if (main) {
                 int hash = address.indexOf('#');
                 return pageUrl.equals(hash < 0 ? address : address.substring(0,hash));

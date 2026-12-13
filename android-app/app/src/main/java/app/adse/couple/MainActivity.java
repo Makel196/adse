@@ -137,7 +137,7 @@ public final class MainActivity extends Activity {
         settings.setDisplayZoomControls(false);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
-        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.14.0" +
+        settings.setUserAgentString(settings.getUserAgentString() + " ADSEAndroid/2.15.0" +
             (!BuildConfig.SELF_UPDATE_ENABLED || NativeUpdateManager.isStoreDistribution(this) ? " ADSEDistribution/Play" : ""));
         settings.setAllowFileAccess(false);
         settings.setAllowContentAccess(false);
@@ -148,7 +148,9 @@ public final class MainActivity extends Activity {
         settings.setJavaScriptCanOpenWindowsAutomatically(false);
         settings.setSupportMultipleWindows(false);
         settings.setGeolocationEnabled(false);
-        settings.setMediaPlaybackRequiresUserGesture(true);
+        // A joined room receives YouTube play commands and remote call audio asynchronously.
+        // The separate WebView for third-party film pages still requires a local Play.
+        settings.setMediaPlaybackRequiresUserGesture(false);
         if (Build.VERSION.SDK_INT >= 33) settings.setAlgorithmicDarkeningAllowed(false);
         else if (Build.VERSION.SDK_INT >= 29) settings.setForceDark(WebSettings.FORCE_DARK_OFF);
         if (Build.VERSION.SDK_INT >= 29) webView.setForceDarkAllowed(false);
@@ -658,6 +660,9 @@ public final class MainActivity extends Activity {
         resolvePendingMicrophone();
         refreshSystemTheme();
         if (webView != null) publishIntroToken(webView, webView.getUrl(), false);
+        if (webView != null && !rendererGone && isTrusted(webView.getUrl())) {
+            webView.evaluateJavascript("window.dispatchEvent(new Event('adse-app-resumed'));", null);
+        }
         if (steps != null) steps.onResume();
         if (updater != null) updater.onResume();
         if (siteWatch != null) siteWatch.onResume();

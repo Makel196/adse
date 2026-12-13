@@ -14,7 +14,8 @@ import { createWatchChromeVisibility } from "./WatchPlayerChrome.visibility";
 const finite = (value: number) => Number.isFinite(value) ? Math.max(0, value) : 0;
 const now = () => performance.now();
 
-const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayerProps>(function StandardSharedVideoPlayer(props, ref) {
+type StandardProps = SharedVideoPlayerProps & { privacyEnhanced: boolean; retryYoutube: () => void };
+const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, StandardProps>(function StandardSharedVideoPlayer(props, ref) {
   const callbacks = useRef(props);
   callbacks.current = props;
   const video = useRef<HTMLVideoElement | null>(null);
@@ -28,6 +29,7 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
   const pendingSeek = useRef<number | null>(null);
   const localVolume = useRef(1);
   const [loading, setLoading] = useState(true);
+  const [restricted, setRestricted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [fullscreenError, setFullscreenError] = useState<string | null>(null);
@@ -227,11 +229,12 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
     };
     let player: YouTubePlayer | null = null;
     let readyTimer: ReturnType<typeof setTimeout> | undefined;
+    // Cap total wait time even when the API script itself stalls.
+    readyTimer = setTimeout(() => {
+      if (alive && !ready.current) reportError("YouTube yanıt vermedi. Odadan ayrılmadan oynatıcıyı yeniden yükleyebilirsin.");
+    }, 18000);
     void loadYouTubeApi().then((api) => {
       if (!alive || !active() || !iframe.current) return;
-      readyTimer = setTimeout(() => {
-        if (alive) reportError("Video yüklenemedi. Bağlantını kontrol edip yeniden dene.");
-      }, 18000);
       player = new api.Player(iframe.current, {
         events: {
           onReady: () => {
@@ -257,7 +260,9 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
           },
           onError: ({ data }) => {
             clearTimeout(readyTimer);
-            if (alive && active()) reportError(youtubePlayerErrorMessage(data));
+            if (!alive || !active()) return;
+            setRestricted([2, 100, 101, 150, 153].includes(data));
+            reportError(youtubePlayerErrorMessage(data));
           },
           onAutoplayBlocked: () => {
             if (!alive || !active()) return;
@@ -279,6 +284,18 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
       try { player?.destroy(); } catch { /* A removed iframe is already stopped. */ }
     };
   }, [sourceKey, source.kind]);
+
+  // Some Android WebViews ignore playVideo without sending onAutoplayBlocked.
+  // Give the viewer a local way to unlock playback while keeping the host in charge.
+  useEffect(() => {
+    if (source.kind !== "youtube" || loading || error || canControl || !props.chrome?.playing ||
+        props.connected === false || props.chrome.localPlaybackRequired) return;
+    const timer = window.setTimeout(() => {
+      if (active() && ready.current && !playing() && document.visibilityState === "visible")
+        callbacks.current.onAutoplayBlocked();
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [sourceKey, source.kind, loading, error, canControl, props.connected, props.chrome?.playing, props.chrome?.localPlaybackRequired]);
 
   useEffect(() => {
     // YouTube can seek while paused without emitting a new play/pause event.
@@ -356,7 +373,7 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
 
   let embed: string | null = null;
   if (source.kind === "youtube") {
-    try { embed = youtubeEmbedUrl(source.videoId ?? "", window.location.origin, canControl); }
+    try { embed = youtubeEmbedUrl(source.videoId ?? "", window.location.origin, canControl, props.privacyEnhanced); }
     catch { /* The shared source parser normally rejects this before rendering. */ }
   }
   const canCastMedia = source.kind === "video" && typeof video.current?.remote?.prompt === "function";
@@ -447,19 +464,27 @@ const StandardSharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlay
       {directChrome && chrome && <WatchPlayerChrome key={sourceKey} chrome={chrome} canControl={canControl} connected={props.connected} fullscreen={fullscreen} onFullscreen={toggleFullscreen} visible={chromeVisible} onMenuOpenChange={open => open ? chromeVisibility.current?.hold("menu") : chromeVisibility.current?.release("menu")} overlay />}
     </Squircle>
     {tvMessage && <p role="status" style={{ margin: 0, color: fullscreen ? "#fff" : colors.textSecondary, fontSize: 12 }}>{tvMessage}</p>}
-    {source.kind === "youtube" && chrome?.localPlaybackRequired && <Button fullWidth disabled={props.connected === false} onClick={chrome.onEnableLocalPlayback}>Bu telefonda izlemeyi etkinleştir</Button>}
+    {source.kind === "youtube" && chrome?.localPlaybackRequired && !error && <Button fullWidth disabled={props.connected === false} onClick={chrome.onEnableLocalPlayback}>Bu telefonda izlemeyi etkinleştir</Button>}
     {!modern && !canControl && <>
       <p style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: fullscreen ? "#fff" : colors.textSecondary }}>Oynatmayı odanın yöneticisi kontrol ediyor. Ses seviyesi ve tam ekran sana özel.</p>
       <Button fullWidth variant="secondary" onClick={toggleFullscreen}>{fullscreen ? "Tam ekrandan çık" : "Bu telefonda tam ekran"}</Button>
     </>}
     {fullscreenError && <p role="status" style={{ margin: 0, fontSize: 12, color: colors.textSecondary }}>{fullscreenError}</p>}
-    {loading && !error && <p role="status" style={{ margin: 0, fontSize: 12, color: fullscreen ? "#fff" : colors.textSecondary }}>Video hazırlanıyor…</p>}
+    {loading && !error && <p role="status" style={{ margin: 0, fontSize: 12, color: fullscreen ? "#fff" : colors.textSecondary }}>{source.kind === "youtube" ? "YouTube oynatıcısı yükleniyor…" : "Video hazırlanıyor…"}</p>}
     {error && <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: fullscreen ? "#ffb4c6" : colors.danger }}>{error}</p>}
+    {source.kind === "youtube" && !restricted && !fullscreen && <Button fullWidth size="sm" icon="sync"
+      variant={error ? "secondary" : "link"} onClick={props.retryYoutube}>YouTube’u yeniden yükle</Button>}
   </div>;
 });
 
 export const SharedVideoPlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayerProps>(function SharedVideoPlayer(props, ref) {
+  const [attempt, setAttempt] = useState(0);
   const nativeMedia = props.source.kind === "video" && typeof navigator !== "undefined" &&
     supportsPublicVideoPages(navigator.userAgent) && parseSiteWatchUrl(props.source.url) !== null;
-  return props.source.kind === "site" || nativeMedia ? <NativeSitePlayer {...props} ref={ref} /> : <StandardSharedVideoPlayer {...props} ref={ref} />;
+  if (props.source.kind === "site" || nativeMedia) return <NativeSitePlayer {...props} ref={ref} />;
+  return <StandardSharedVideoPlayer key={attempt} {...props} ref={ref} privacyEnhanced={attempt % 2 === 1}
+    retryYoutube={() => {
+      props.onReadyChange?.(false);
+      setAttempt(value => value + 1);
+    }} />;
 });

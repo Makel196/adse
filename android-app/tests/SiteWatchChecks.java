@@ -83,6 +83,15 @@ public final class SiteWatchChecks {
         check(SiteWatchPolicy.canonicalFilm(site+"x".repeat(2048))==null);
         check("https://cinema.example/".equals(SiteWatchPolicy.canonicalFilm("https://cinema.example")));
         SiteWatchPolicy.Target old = new SiteWatchPolicy.Target(FILM,null);
+        check(old.navigation(embed+"/video/123",false) && !old.navigation(embed+"/video/123",true));
+        check(!old.accepts(embed,false) && !old.bridgeOrigins().contains(embed));
+        SiteWatchPolicy.Target alternative = new SiteWatchPolicy.Target(FILM,embed);
+        check(alternative.accepts(embed,false) && !alternative.accepts(embed,true));
+        check(alternative.accepts("https://www.hdfilmcehennemi.nl",true) && !alternative.playerInMainFrame());
+        check(!alternative.accepts("https://www.hdfilmcehennemi.mobi",false));
+        check(alternative.bridgeOrigins().size()==2 && alternative.bridgeOrigins().contains(embed));
+        for(String address : new String[]{"http://player.example/abc","https://localhost/test","https://makel196.github.io/adse/","https://www.youtube.com/embed/abc","https://192.168.0.2/abc"})
+            check(!old.navigation(address,false));
         check(old.legacy && !old.playerInMainFrame() && old.accepts("https://www.hdfilmcehennemi.mobi",false));
         check(!old.accepts("https://www.hdfilmcehennemi.mobi",true) && !old.accepts("https://www.hdfilmcehennemi.nl",false));
         check(SiteWatchPolicy.playback(86400, 2)); check(!SiteWatchPolicy.playback(Double.NaN, 1)); check(!SiteWatchPolicy.playback(0, Double.POSITIVE_INFINITY));

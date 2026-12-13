@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Samsung Health ile adım yarışı, puanları sıfırlama ve önceki turlar geldi. Beni Tanı, Refleks ve Görev Çarkı yenilendi. Adım paylaşımı için iki telefonda da Android 2.14.0 güncellemesini kurun.",
+          "Birlikte izlemede film açılışı, alternatif oynatıcı seçimi ve sesli görüşme iyileştirildi. YouTube için yeniden yükleme ve TV için yeniden arama eklendi. İki telefonda da Android 2.15.0 güncellemesini kurun.",
       },
       null,
       2,

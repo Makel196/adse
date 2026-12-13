@@ -5,6 +5,12 @@ public final class CastLease {
     public final String tag;
     private boolean retired,acknowledged,prepared,active,cleanupExpired,cleanupRearmed,returning;
     public CastLease(String tag) { if(!SiteWatchPolicy.uuid(tag)) throw new IllegalArgumentException("Invalid Cast attempt"); this.tag=tag; }
+    // CAF can omit customData on status updates. The explicit, attempt-specific
+    // content ID is also sufficient, but never accept a conflicting custom tag.
+    public String contentId() { return "urn:adse:cast:"+tag; }
+    public String mediaTag(String customTag,String contentId) {
+        return customTag==null&&contentId().equals(contentId) ? tag : customTag;
+    }
     public boolean owns(String mediaTag) { return tag.equals(mediaTag); }
     public boolean current(boolean scopeCurrent) { return !retired&&scopeCurrent; }
     public boolean acknowledge(boolean scopeCurrent,boolean success) { if(!current(scopeCurrent)||acknowledged||!success) return false; acknowledged=true; return true; }

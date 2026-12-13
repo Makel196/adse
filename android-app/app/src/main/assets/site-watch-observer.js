@@ -5,16 +5,23 @@
   const pageOrigin = "__ADSE_PAGE_ORIGIN__", embedOrigin = "__ADSE_EMBED_ORIGIN__";
   const generic = pageOrigin.startsWith("https://"), embedded = embedOrigin.startsWith("https://");
   const main = window.top === window;
+  const pickedChild = "__ADSE_PLAYER_ONLY__" === "selected";
+  if (main && pickedChild) return;
   const playerOrigins = ["https://hdfilmcehennemi.mobi", "https://www.hdfilmcehennemi.mobi"];
-  const shell = generic ? embedded && main : ["https://hdfilmcehennemi.nl", "https://www.hdfilmcehennemi.nl"].includes(location.origin);
+  const filmOrigins = ["https://hdfilmcehennemi.nl", "https://www.hdfilmcehennemi.nl"];
+  const legacyShell = !generic && filmOrigins.includes(location.origin);
+  let shell = generic ? embedded && main : legacyShell;
   if (generic) {
-    if (main ? location.origin !== pageOrigin : !embedded || window.parent !== window.top || location.origin !== embedOrigin) return;
+    const wrapped = pickedChild && filmOrigins.includes(pageOrigin) && window.parent.parent === window.top;
+    if (main ? location.origin !== pageOrigin : !embedded || (!wrapped && window.parent !== window.top) || location.origin !== embedOrigin) return;
   } else if (!playerOrigins.includes(location.origin) && !(shell && main)) return;
-  const bridge = window.adseSitePlayer;
+  const bridge = pickedChild ? window.adseSelectedPlayer : window.adseSitePlayer;
   if (!bridge || typeof bridge.postMessage !== "function" || !crypto?.getRandomValues) return;
   const post = (type, fields = {}) => bridge.postMessage(JSON.stringify({ generation, document: documentId, type, ...fields }));
   const randomId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (value) => value.toString(16).padStart(2, "0")).join("");
   let documentId = randomId();
+  const pickerId = randomId();
+  let picked = null;
   let video = null, frame = null, announced = false, serial = 0, suppressUntil = 0, scanTimer = null, ambiguous = false;
   let expected = null, started = false, focused = null, dead = false;
   let castStarted = false, encryptedSeen = false;
@@ -26,7 +33,7 @@
   const observedRoots = new Map();
   const mutationOptions = { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden", "src", "controls", "slot"] };
   const scheduleScan = () => { if (!dead && scanTimer === null) scanTimer = setTimeout(scan, 200); };
-  const wrapperChanges = shell && !generic ? new MutationObserver(scheduleScan) : null;
+  const wrapperChanges = legacyShell ? new MutationObserver(scheduleScan) : null;
   const sizes = typeof ResizeObserver === "function" ? new ResizeObserver(scheduleScan) : null;
   const valid = (position, rate) => Number.isFinite(position) && position >= 0 && position <= 86400 && Number.isFinite(rate) && rate >= 0.25 && rate <= 2;
   const duration = () => Number.isFinite(video?.duration) && video.duration >= 0 && video.duration <= 86400 ? video.duration : 0;
@@ -96,23 +103,45 @@
       return address.origin;
     } catch { return null; }
   }
-  function offerEmbeds(frames) {
-    const eligible = frames.filter(item => {
-      const rect = item.getBoundingClientRect();
-      return visible(item) && verificationVisible(item) && rect.width >= 200 && rect.height >= 110;
-    });
-    const origins = eligible.map(item => frameOrigin(item.getAttribute("src"))).filter(Boolean);
+  function visibleEmbed(item) {
+    const rect = item.getBoundingClientRect();
+    return visible(item) && verificationVisible(item) && rect.width >= 200 && rect.height >= 110;
+  }
+  function choices(frames) {
+    const choices = [];
+    if (frames.length > 128) return choices;
+    for (const outer of frames) {
+      if (!visibleEmbed(outer)) continue;
+      const wrapper = knownWrapper(outer.getAttribute("src"));
+      let inner = [outer];
+      if (wrapper) {
+        try { inner = Array.from(outer.contentDocument?.querySelectorAll("iframe") ?? []); }
+        catch { continue; }
+      }
+      if (inner.length > 128) continue;
+      for (const item of inner) {
+        const src = item.getAttribute("src");
+        if (item.getAttribute("srcdoc") !== null || !visibleEmbed(item) || legacyShell && directEmbed(src)) continue;
+        const origin = frameOrigin(src);
+        if (!origin || legacyShell && (playerOrigins.includes(origin) || /hdfilmcehennemi\.(?:nl|mobi)\./.test(origin))) continue;
+        choices.push({ outer, item, origin });
+      }
+    }
     // A choice is by origin, never by an opaque stream URL or an arbitrary frame index.
-    const unique = origins.filter(origin => origins.indexOf(origin) === origins.lastIndexOf(origin)).slice(0, 8);
+    const origins = choices.map(entry => entry.origin);
+    return choices.filter(({ origin }) => origins.indexOf(origin) === origins.lastIndexOf(origin)).slice(0, 8);
+  }
+  function offerEmbeds(frames) {
+    const unique = choices(frames).map(entry => entry.origin);
     if (offeredFrames !== unique.join(" ")) {
       offeredFrames = unique.join(" ");
-      post("embeds", { origins: unique });
+      post("embeds", { document: pickerId, origins: unique });
     }
     return frames;
   }
   function notifyFrame(target, state) {
-    if (!generic || !target) return;
-    try { target.contentWindow?.postMessage("adse-player:" + state, embedOrigin); } catch { /* Frame navigated. */ }
+    if ((!generic && !picked) || !target) return;
+    try { (picked?.item ?? target).contentWindow?.postMessage("adse-player:" + state, picked?.origin ?? embedOrigin); } catch { /* Frame navigated. */ }
   }
   function directEmbed(value) {
     if (generic) return embedded && frameOrigin(value) === embedOrigin;
@@ -128,6 +157,11 @@
     try { return new URL(value, location.origin).origin === location.origin; } catch { return false; }
   }
   function wrapperContents(target) {
+    if (picked && picked.outer === target) {
+      const wrapped = picked.item !== target;
+      return { doc: wrapped ? picked.item.ownerDocument : null, frame: wrapped ? picked.item : null,
+        possible: wrapped ? [picked.item] : [], invalid: !picked.item.isConnected };
+    }
     if (!target || !knownWrapper(target.getAttribute("src"))) return { doc: null, frame: null, possible: [], invalid: false };
     let doc = null;
     try { doc = target.contentDocument; } catch { /* Normal SOP keeps a redirected cross-origin player opaque. */ }
@@ -300,22 +334,28 @@
   }
   function changed(event) {
     if (!video || dead) return;
-    if (generic && main && pageOrigin === "https://adse-player.invalid" && (event?.type === "error" || video.error)) {
+    if ((focused || generic && main && pageOrigin === "https://adse-player.invalid") && (event?.type === "error" || video.error)) {
+      if (focused) { restore(); started = false; announced = false; }
       post("media-error"); return;
     }
     if (["encrypted", "waitingforkey"].includes(event?.type)) { encryptedSeen = true; castCapture = null; invalidateCastResource(); return; }
     if (["loadstart", "emptied"].includes(event?.type)) { invalidateCastResource(); resetCastResource(); return; }
     // A silent autoplay preview must not take over the room before the person starts the player.
     if (generic && !started && !video.paused && window.navigator?.userActivation?.hasBeenActive === false) return;
+    // A play event is intent only. A guest can sit at HAVE_METADATA while the first
+    // frame is still buffering. Keep the original UI until a picture is available.
+    const firstPicture = !started && !video.paused && !video.ended;
+    if (firstPicture && (video.readyState < 2 || video.videoWidth === 0 || video.videoHeight === 0)) return;
     if (event?.type === "playing" && !video.paused && !video.ended) castStarted = true;
     if (!video.paused && !video.ended) started = true;
     if (!announced && video.readyState >= 1 && duration() > 0 && video.seekable?.length > 0 && valid(video.currentTime, video.playbackRate)) {
       announced = true; send("ready");
       // Players that create <video> on the first tap can already be playing when we attach.
-      if (generic && started && !video.paused && !video.ended) send("state");
+      if (started && !video.paused && !video.ended) send("state");
       return;
     }
     if (!announced) return;
+    if (firstPicture && event?.type !== "play" && !expected?.pending.has("play")) { send("state"); return; }
     if (event?.type === "ended") { send("state", true); return; }
     if (["durationchange", "volumechange"].includes(event?.type)) {
       if (Number.isFinite(video.volume) && video.volume >= 0 && video.volume <= 1) post("media", media());
@@ -329,7 +369,7 @@
     }
     send("state");
   }
-  const events = ["loadedmetadata", "canplay", "durationchange", "volumechange", "progress", "play", "playing", "pause", "seeked", "ratechange", "ended", "encrypted", "waitingforkey", "loadstart", "emptied", "error"];
+  const events = ["loadedmetadata", "loadeddata", "canplay", "durationchange", "volumechange", "progress", "play", "playing", "pause", "seeked", "ratechange", "ended", "encrypted", "waitingforkey", "loadstart", "emptied", "error"];
   function invalidateCastResource() {
     if (!capturedResource) return;
     capturedResource = false;
@@ -346,22 +386,73 @@
       return selectedVideo(videoElements(scope)).selected === video;
     } catch { return false; }
   }
+  // MediaSource-backed players use a phone-local blob: handle. Only ask a player
+  // bound to this exact video for its documented current source, on Cast tap.
+  // Never enumerate alternative URLs, inspect requests or relay player headers.
+  function currentPlayerSource() {
+    const container = video.closest?.(".video-js, .jwplayer");
+    if (container) {
+      const elements = container.querySelectorAll("video");
+      if (elements.length !== 1 || elements[0] !== video) return null;
+      if (container.classList.contains("video-js")) {
+        const player = window.videojs?.getPlayer?.(container);
+        if (!player || player.el?.() !== container) return null;
+        const item = player.currentSource?.();
+        if (!item || item.keySystems || item.drm || item.withCredentials) return null;
+        return { url: item.src, type: item.type };
+      }
+      if (container.id && typeof window.jwplayer === "function") {
+        const player = window.jwplayer(container.id);
+        if (player?.getContainer?.() !== container) return null;
+        const item = player.getPlaylistItem?.();
+        if (!item || item.drm || item.sources?.length !== 1) return null;
+        const playing = item.sources[0];
+        if (playing?.drm || playing?.withCredentials) return null;
+        return { url: playing?.file, type: playing?.type };
+      }
+    }
+    const shaka = video.ui?.getControls?.()?.getPlayer?.();
+    if (shaka?.getMediaElement?.() === video) {
+      if (shaka.isLive?.() || shaka.isAudioOnly?.() || shaka.drmInfo?.()) return null;
+      return { url: shaka.getAssetUri?.(), type: shaka.getManifestType?.() };
+    }
+    const hls = video.hls ?? window.hls;
+    if (hls?.media === video) return { url: hls.url, type: "hls" };
+    return null;
+  }
+  function playerAddress(item) {
+    if (typeof item?.url !== "string" || !item.url || item.url.length > 4096 ||
+        item.url.includes("#") || /[\s\\]/.test(item.url) || /^(?:https:)?\/\/[^/]*@/i.test(item.url)) return null;
+    const url = new URL(item.url, video.baseURI ?? document.baseURI);
+    if (url.protocol !== "https:" || url.username || url.password || url.href.length > 4096) return null;
+    return url.href;
+  }
   function castSource() {
     // The native host requests this once from a real Cast action. Ordinary observation
     // and playback never read a media address or copy headers, cookies or credentials.
     try {
       if (!castVideoReady()) return { url: null };
-      const selected = video.currentSrc;
+      const activeUrl = video.currentSrc;
+      const local = typeof activeUrl === "string" && activeUrl.startsWith("blob:");
+      if (local && new URL(activeUrl).origin !== location.origin) return { url: null };
+      const exposed = local ? currentPlayerSource() : null;
+      const selected = local ? playerAddress(exposed) : activeUrl;
       if (typeof selected !== "string" || !selected || selected.length > 4096 || selected.includes("#") || !/^https:\/\//i.test(selected) || /^https:\/\/[^/]*@/i.test(selected)) return { url: null };
       const address = new URL(selected);
       if (address.protocol !== "https:" || !address.hostname || address.username || address.password || address.hash || address.href.length > 4096) return { url: null };
       const types = { "video/mp4": "video/mp4", "video/webm": "video/webm", "video/ogg": "video/ogg", "application/x-mpegurl": "application/x-mpegURL", "application/vnd.apple.mpegurl": "application/x-mpegURL", "application/dash+xml": "application/dash+xml" };
-      const declaredType = element => {
-        const type = element.getAttribute?.("type")?.split(";")[0].trim().toLowerCase();
+      const knownType = value => {
+        const type = typeof value === "string" ? value.split(";")[0].trim().toLowerCase() : "";
         return Object.hasOwn(types, type) ? types[type] : null;
       };
-      let declared = declaredType(video);
-      if (!declared) {
+      const playerType = item => {
+        const alias = { hls: "application/x-mpegURL", dash: "application/dash+xml", mp4: "video/mp4", webm: "video/webm" };
+        const type = typeof item?.type === "string" ? item.type.toLowerCase() : "";
+        return Object.hasOwn(alias, type) ? alias[type] : knownType(type);
+      };
+      const declaredType = element => knownType(element.getAttribute?.("type"));
+      let declared = local ? playerType(exposed) : declaredType(video);
+      if (!local && !declared) {
         const sources = video.querySelectorAll?.("source") ?? [];
         if (sources.length > 32) return { url: null };
         const matches = new Set();
@@ -379,7 +470,11 @@
       }
       const extension = address.pathname.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase();
       const extensions = { mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", ogg: "video/ogg", ogv: "video/ogg", m3u8: "application/x-mpegURL", mpd: "application/dash+xml" };
-      const mime = declared ?? (Object.hasOwn(extensions, extension) ? extensions[extension] : null);
+      let mime = declared ?? (Object.hasOwn(extensions, extension) ? extensions[extension] : null);
+      if (!mime && !local) {
+        const item = currentPlayerSource();
+        if (playerAddress(item) === address.href) mime = playerType(item);
+      }
       if (!mime) return { url: null };
       return { url: address.href, position: video.currentTime, duration: duration(), rate: video.playbackRate, playing: !video.paused && !video.ended, mime };
     } catch { return { url: null }; }
@@ -387,7 +482,11 @@
   function videoElements(scope) {
     if (scope) return scope.videos;
     const container = document.getElementById("videoplayer");
-    return container instanceof HTMLVideoElement ? [container] : Array.from(container?.querySelectorAll("video") ?? []).slice(0, 64);
+    const known = container instanceof HTMLVideoElement ? [container] : Array.from(container?.querySelectorAll("video") ?? []).slice(0, 64);
+    if (known.length || window.navigator?.userActivation?.hasBeenActive !== true) return known;
+    // Some versions of a known embed create the video outside #videoplayer after Play.
+    const videos = Array.from(document.querySelectorAll?.("video") ?? []);
+    return videos.length <= 64 ? videos.filter(item => item === video || !item.paused && !item.ended) : [];
   }
   function selectedVideo(elements) {
     const candidates = elements.filter(item => item instanceof HTMLVideoElement && visible(item) && (!generic || verificationVisible(item)));
@@ -398,12 +497,55 @@
     }
     return { selected: candidates.length === 1 ? candidates[0] : null, ambiguous: candidates.length > 1 };
   }
+  function clearVideo() {
+    if (!video) return;
+    restore();
+    for (const event of events) video.removeEventListener(event, changed);
+    post("gone");
+    video = null; announced = false; started = false; expected = null;
+    resetCastResource(); documentId = randomId();
+  }
+  function clearFrame() {
+    if (!frame) return;
+    restore(); notifyFrame(frame, "stop"); post("shell-gone");
+    frame = null; nestedFrame = null; nestedDocument = null; documentId = randomId();
+  }
+  function releasePick() {
+    clearFrame();
+    picked = null; shell = legacyShell; offeredFrames = "";
+    post("embed-gone", { document: pickerId });
+    scheduleScan();
+  }
+  function pickEmbed(origin) {
+    const scope = inspectPage();
+    const frames = scope?.frames ?? Array.from(document.querySelectorAll("iframe"));
+    const match = choices(frames).find(entry => entry.origin === origin);
+    if (!match || verificationFrames(document.documentElement, scope).some(verificationVisible)) {
+      releasePick();
+      return;
+    }
+    // Only a native picker action can refresh this existing iframe. Its path, query
+    // and the rest of the site's current selection never leave this document.
+    clearVideo(); clearFrame();
+    picked = match; shell = true;
+    try {
+      const src = match.item.getAttribute("src");
+      if (!match.item.isConnected || frameOrigin(src) !== origin) return releasePick();
+      match.item.setAttribute("src", src);
+      scan();
+    } catch { releasePick(); }
+  }
   function scan() {
     scanTimer = null;
     if (dead || !connected) return;
     const scope = inspectPage(true);
     if (shell) {
-      const possible = (scope?.frames ?? Array.from(document.querySelectorAll?.("iframe") ?? [])).filter(item => directEmbed(item.getAttribute("src")) || knownWrapper(item.getAttribute("src")));
+      const frames = scope?.frames ?? Array.from(document.querySelectorAll?.("iframe") ?? []);
+      if (legacyShell && !picked && !focused) offerEmbeds(frames);
+      if (picked && (!frames.includes(picked.outer) || !picked.item.isConnected ||
+        !visible(picked.outer) || !visible(picked.item) || frameOrigin(picked.item.getAttribute("src")) !== picked.origin ||
+        picked.item !== picked.outer && picked.outer.contentDocument !== picked.item.ownerDocument)) return releasePick();
+      const possible = picked ? [picked.outer] : frames.filter(item => directEmbed(item.getAttribute("src")) || knownWrapper(item.getAttribute("src")));
       const candidates = possible.filter(visible);
       const outer = candidates.length === 1 ? candidates[0] : null;
       const inner = wrapperContents(outer);
@@ -411,14 +553,15 @@
         wrapperChanges.disconnect(); observedWrapper = inner.doc;
         if (observedWrapper) wrapperChanges.observe(observedWrapper, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden", "src"] });
       }
-      observeSizes([...possible, ...inner.possible]);
-      observeLoads([...possible, ...inner.possible]);
+      const observed = legacyShell && !picked ? frames.slice(0,128) : possible;
+      observeSizes([...observed, ...inner.possible]);
+      observeLoads([...observed, ...inner.possible]);
       const selected = inner.invalid ? null : outer;
       if (frame === selected && frame?.isConnected && nestedFrame === inner.frame && nestedDocument === inner.doc) {
-        if (focused && !maintainFocus(scope)) { restore(); notifyFrame(frame, "stop"); post("shell-gone"); frame = null; nestedFrame = null; nestedDocument = null; documentId = randomId(); }
+        if (focused && !maintainFocus(scope)) clearFrame();
         return;
       }
-      if (frame) { restore(); notifyFrame(frame, "stop"); post("shell-gone"); }
+      clearFrame();
       frame = selected; nestedFrame = inner.frame; nestedDocument = inner.doc; documentId = randomId();
       if (frame) { post("shell-ready"); notifyFrame(frame, "start"); }
       return;
@@ -429,26 +572,32 @@
     observeSizes([...(container && !(container instanceof HTMLVideoElement) ? [container] : []), ...elements, ...possibleFrames]);
     const { selected, ambiguous: multiple } = selectedVideo(elements);
     if (video === selected && video?.isConnected) {
-      if (focused && !maintainFocus(scope)) {
-        restore(); for (const event of events) video.removeEventListener(event, changed); post("gone"); video = null; announced = false; expected = null; started = false; resetCastResource(); documentId = randomId();
-      }
+      if (focused && !maintainFocus(scope)) clearVideo();
       return;
     }
-    if (video) { restore(); for (const event of events) video.removeEventListener(event, changed); post("gone"); }
+    clearVideo();
     video = selected; announced = false; expected = null; started = false; resetCastResource(); documentId = randomId();
     if (multiple && !ambiguous) post("ambiguous");
     ambiguous = multiple;
     if (video) {
       for (const event of events) video.addEventListener(event, changed);
-      if (generic && !video.paused && !video.ended && video.readyState >= 3) castStarted = true;
+      if (!video.paused && !video.ended && video.readyState >= 3) castStarted = true;
       changed();
     }
   }
   bridge.onmessage = (event) => {
     if (dead || !connected || typeof event.data !== "string" || event.data.length > 512) return;
     let command; try { command = JSON.parse(event.data); } catch { return; }
-    if (!command || command.generation !== generation || command.document !== documentId ||
+    if (!command || command.generation !== generation ||
       !Number.isSafeInteger(command.serial) || command.serial < 1 || command.serial < serial || command.serial > 2147483647) return;
+    if (command.command === "select-embed") {
+      if (!main || picked || focused || embedded || command.document !== pickerId || Object.keys(command).length !== 5 ||
+          command.serial <= serial || !offeredFrames.split(" ").includes(command.origin) || !command.origin) return;
+      serial = command.serial;
+      pickEmbed(command.origin);
+      return;
+    }
+    if (command.document !== documentId) return;
     if (command.command === "cast-source") {
       if (Object.keys(command).length !== 4 || command.serial <= serial) return;
       serial = command.serial;
@@ -508,28 +657,27 @@
     } catch { post("blocked"); }
   };
   new MutationObserver(scheduleScan).observe(document, mutationOptions);
-  if (generic) {
+  if (main) {
+    window.addEventListener("message", event => {
+      if (!dead && frame && event.origin === (picked?.origin ?? embedOrigin) &&
+          event.source === (picked?.item ?? frame).contentWindow && event.data === "adse-player:ready") notifyFrame(frame, "start");
+    });
+  }
+  if (generic || !shell) {
     window.addEventListener("load", scheduleScan);
     window.addEventListener("pointerdown", scheduleScan, true);
     document.addEventListener("playing", scheduleScan, true);
     document.addEventListener("pause", scheduleScan, true);
-    if (embedded && main) {
+    if (embedded && !main) {
       window.addEventListener("message", event => {
-        if (!dead && event.origin === embedOrigin && event.source === frame?.contentWindow && event.data === "adse-player:ready") notifyFrame(frame, "start");
-      });
-    } else if (embedded) {
-      window.addEventListener("message", event => {
-        if (dead || event.origin !== pageOrigin || event.source !== window.parent) return;
+        if (dead || event.origin !== pageOrigin || event.source !== window.top) return;
         if (event.data === "adse-player:start" && !connected) { connected = true; scan(); }
         else if (event.data === "adse-player:stop" && connected) {
           connected = false; observeRoots(new Set());
-          if (video) {
-            restore(); for (const event of events) video.removeEventListener(event, changed);
-            post("gone"); video = null; resetCastResource(); documentId = randomId();
-          }
+          clearVideo();
         }
       });
-      window.parent.postMessage("adse-player:ready", pageOrigin);
+      window.top.postMessage("adse-player:ready", pageOrigin);
     }
   }
   document.addEventListener("DOMContentLoaded", scan);

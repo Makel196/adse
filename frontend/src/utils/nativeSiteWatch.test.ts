@@ -51,10 +51,7 @@ describe("bounded native site watch", () => {
     assert.equal(f.player.isReady(), true);
     assert.equal(f.model.states.length, 0, "new viewer's paused baseline must not stop the room");
     assert.equal(f.player.apply({ playing: true, position: 90.1234, rate: 1.25 }), true);
-    const firstApply = new URL(f.model.sent.at(-1)!);
-    assert.equal(firstApply.searchParams.get("playing"), "0");
-    assert.equal(firstApply.searchParams.get("position"), "90.123");
-    assert.equal(firstApply.searchParams.get("rate"), "1.250000");
+    assert.equal(f.model.sent.length, 1, "no seek or pause before this phone has actually started");
     assert.equal(f.player.hasStarted(), false);
     f.state({ sequence: 2, initial: true, position: 0 });
     assert.equal(f.player.getCurrentTime(), 90.1234, "late initial baseline cannot replace a newer ready-triggered remote seek");
@@ -62,6 +59,8 @@ describe("bounded native site watch", () => {
     assert.equal(f.player.hasStarted(), true);
     assert.equal(f.model.states.length, 1);
     assert.equal(f.player.apply({ playing: true, position: 100, rate: 2 }), true);
+    assert.equal(new URL(f.model.sent.at(-1)!).searchParams.get("position"), "100.000");
+    assert.equal(new URL(f.model.sent.at(-1)!).searchParams.get("rate"), "2.000000");
     assert.equal(new URL(f.model.sent.at(-1)!).searchParams.get("playing"), "1");
     assert.equal(f.model.states.length, 1, "applying a remote control must not echo as a local change");
     f.player.dispose();
@@ -98,8 +97,9 @@ describe("bounded native site watch", () => {
     assert.equal(new URL(f.model.sent.at(-1)!).searchParams.get("playing"), "1");
     f.status("opening"); f.status("ready");
     assert.equal(f.player.hasStarted(), false);
+    const before = f.model.sent.length;
     f.player.apply({ playing: true, position: 40, rate: 1 });
-    assert.equal(new URL(f.model.sent.at(-1)!).searchParams.get("playing"), "0", "a reload cannot inherit an old document's autoplay unlock");
+    assert.equal(f.model.sent.length, before, "a reload cannot inherit an old document's autoplay unlock");
     f.state({ sequence: 3, initial: true, playing: true });
     assert.equal(f.model.localStarts.length, 1);
     f.player.dispose();
