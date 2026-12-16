@@ -9,22 +9,24 @@ import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 import { notificationTargetId } from "@/hooks/useNotificationTarget";
-import { hasStepComparison, hasStepReader, type StepResult } from "@/services/stepReader";
+import { hasDailySteps, hasStepComparison, hasStepReader, matchesLocalDay, requestDailySteps, type DailyResult, type StepResult } from "@/services/stepReader";
 import { orderedWalks, useStepControls, type Walk } from "@/store/StepSync";
-import { canRefreshRace, isRunning, RACE_DAYS, STEPS_PER_POINT } from "@/utils/gameScores";
+import { calendarWindow, canRefreshRace, canStartToday, isRunning, RACE_DAYS, STEPS_PER_POINT } from "@/utils/gameScores";
 import { INSTALL_PAGE_URL } from "@/utils/installLinks";
 import { getPartners } from "@/utils/partners";
 
 const number = new Intl.NumberFormat("tr-TR");
 const date = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const shortDate = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "short" });
 const stack: CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12 };
 const row: CSSProperties = { display: "flex", alignItems: "center", gap: 9, minWidth: 0 };
 const hint: CSSProperties = { margin: 0, fontSize: 12, lineHeight: 1.6, color: colors.textSecondary };
-const feedback: Record<StepResult["status"] | "no-alternative", string> = {
+const feedback: Record<StepResult["status"] | "no-alternative" | "no-samsung", string> = {
   ok: "Son kontrol",
   comparison: "Kaynaklar karşılaştırıldı",
   "no-alternative": "Health Connect toplamı alınamadı. Samsung Health ile devam ediyorsun.",
-  "no-data": "Samsung Health henüz bu yarış için adım göndermedi. Samsung Health’i açıp eşitle, ardından tekrar dene.",
+  "no-samsung": "Samsung Health’ten veri gelmedi. Kaynak ve puan değişmedi. Eşitledikten sonra tekrar dene.",
+  "no-data": "Samsung Health’ten yeni veri gelmedi. Varsa son paylaştığın toplam korunuyor. Eşitleyip tekrar dene.",
   permission: "Adım okuma izni verilmedi. Health Connect’te ADSE’nin adım iznini kontrol et.",
   unsupported: "Bu cihazda Health Connect kullanılamıyor. Desteklenen bir Android telefondan bağlanabilirsin.",
   unavailable: "Health Connect’i yükle veya güncelle, ardından tekrar bağlan.",
@@ -63,8 +65,73 @@ function StepSetup() {
   </details>;
 }
 
-function NewWalk({ onStart }: { onStart: (days: number) => void }) {
-  const [days, setDays] = useState<number>(1);
+function DailySteps() {
+  const controls = useStepControls();
+  const [result, setResult] = useState<DailyResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    if (result?.status !== "days") return;
+    const hide = () => setResult(null);
+    const timer = window.setTimeout(hide, Math.max(0, calendarWindow(result.dayStart).endsAt - Date.now()));
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("adse-app-hidden", hide);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("adse-app-hidden", hide);
+    };
+  }, [result]);
+  async function check() {
+    if (pending.current || controls?.busy) return;
+    const controller = new AbortController();
+    pending.current = controller;
+    setBusy(true);
+    const next = await requestDailySteps(controller.signal);
+    if (controller.signal.aborted) return;
+    pending.current = null;
+    setResult(next);
+    setBusy(false);
+  }
+  return <Surface padding={14}>
+    <div style={{ ...stack, gap: 9 }}>
+      <div style={row}>
+        <Icon name="steps" size={24} />
+        <strong style={{ fontSize: 15 }}>Samsung Health · Günlük adımlarım</strong>
+      </div>
+      {result?.status === "days" ? <>
+        <div role="status" style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8 }}>
+          {[result.todayTotal, result.yesterdayTotal].map((count, index) =>
+            <Squircle key={index} radius={radii.md} background={index ? colors.lavenderSoft : colors.mintSoft}
+              style={{ ...stack, padding: 11, gap: 3 }}>
+              <span style={hint}>{index ? "Dün" : "Bugün"} · {shortDate.format(index ? result.dayStart - 1 : result.dayStart)}</span>
+              <strong style={{ fontSize: 18, fontVariantNumeric: "tabular-nums" }}>{count === null ? "Veri yok" : number.format(count)}</strong>
+            </Squircle>)}
+        </div>
+        <p style={hint}>Son kontrol {date.format(result.measuredAt)} · Yalnız sen görürsün.</p>
+        {(result.todayTotal === null || result.yesterdayTotal === null) &&
+          <p style={hint}>Eksik gün için Samsung Health’i Health Connect ile eşitleyip yeniden dene.</p>}
+      </> : <p role="status" style={hint}>{result ? feedback[result.status] :
+        "Bugün ve dünü Health Connect’ten ayrı ayrı kontrol et. Yalnız sen görürsün, puanlar değişmez."}</p>}
+      <div style={row}>
+        <Button size="sm" variant="secondary" fullWidth disabled={busy || controls?.busy} onClick={check}>
+          {busy ? "Kontrol ediliyor…" : result ? "Tekrar kontrol et" : "Bugün ve dünü göster"}
+        </Button>
+        {result && <Button size="sm" variant="link" style={{ flexShrink: 0 }} disabled={busy} onClick={() => setResult(null)}>Gizle</Button>}
+      </div>
+    </div>
+  </Surface>;
+}
+
+type Duration = number | "today";
+function NewWalk({ onStart, now }: { onStart: (days: Duration) => void; now: number }) {
+  const { state } = useAppStore();
+  const daily = hasDailySteps();
+  const available = daily && canStartToday(state, now);
+  const [choice, setDays] = useState<Duration | null>(null);
+  const days = (choice === "today" && !available ? null : choice) ?? (available ? "today" : 1);
+  const durations: readonly Duration[] = available ? ["today", ...RACE_DAYS] : RACE_DAYS;
   return <Surface padding={16}>
     <div style={stack}>
       <div style={row}>
@@ -78,13 +145,16 @@ function NewWalk({ onStart }: { onStart: (days: number) => void }) {
         </div>
       </div>
       <div role="group" aria-label="Yarış süresi" style={{ ...row, gap: 6 }}>
-        {RACE_DAYS.map(n => <Squircle key={n} as="button" radius={radii.button} aria-pressed={days === n}
+        {durations.map(n => <Squircle key={n} as="button" radius={radii.button} aria-pressed={days === n}
           background={days === n ? colors.primarySoft : colors.surfaceAlt} onClick={() => setDays(n)}
           style={{ flex: 1, padding: "10px 2px", minHeight: 44, fontSize: 13, fontWeight: 800, color: days === n ? colors.primary : colors.ink }}>
-          {n === 1 ? "24 saat" : n + " gün"}
+          {n === "today" ? "Bugün" : n === 1 ? "24 saat" : n + " gün"}
         </Squircle>)}
       </div>
-      <p style={hint}>Yarış başladığı andan itibaren attığınız adımlar sayılır. Her yarışta ikiniz de kendi telefonunuzdan paylaşımı açın.</p>
+      <p style={hint}>{days === "today"
+        ? "Samsung Health’te bugün 00.00’dan beri attığın tüm adımlar sayılır. Yarış gece yarısı biter."
+        : "Yarış şimdi başlar. Gece yarısında sıfırlanmaz. Günlük kayıtlar için Health Connect’in hesapladığı kısmi toplam değişebilir."}</p>
+      {daily && !available && <p style={hint}>Bugünün bir kısmı başka bir yarışa dahil. Aynı adımları tekrar saymamak için günlük yarış yarın açılır.</p>}
       {hasStepReader() && <Button fullWidth icon="steps" onClick={() => onStart(days)}>Adım yarışını başlat</Button>}
       <StepSetup />
     </div>
@@ -131,10 +201,10 @@ function SourceCheck() {
   const alternative = combined ? comparison?.samsungTotal : comparison?.combinedTotal;
   return <details>
     <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 800, paddingBlock: 13, color: colors.primary }}>
-      Adımlar eksik mi?
+      Adım sayın farklı mı?
     </summary>
     <div style={{ ...stack, gap: 10 }}>
-      <p style={hint}>Yalnızca yarış süresindeki adımlar sayılır. Samsung Health’in günlük toplamı farklı olabilir.</p>
+      <p style={hint}>Yarış toplamı birden fazla güne yayılabilir. Tek günlük kayıtların yarışa düşen kısmını Health Connect hesaplar.</p>
       {hasStepComparison() ? <>
         {!comparison && <p style={hint}>Samsung Health ile Health Connect’in tüm kaynaklardan hesapladığı toplamı karşılaştır. Sonucu yalnız sen görürsün. Puanın değişmez.</p>}
         {comparison && <Squircle radius={radii.md} background={colors.surfaceAlt} style={{ ...stack, gap: 10, padding: 12 }}>
@@ -153,7 +223,7 @@ function SourceCheck() {
             </div>;
           })}
           {comparison.samsungTotal === comparison.combinedTotal && alternative != null &&
-            <p style={hint}>İki kaynak da aynı sayıyı gösteriyor. Adım eksikse aşağıdaki eşitleme adımlarını dene.</p>}
+            <p style={hint}>İki kaynak da aynı sayıyı gösteriyor. Gerekirse aşağıdaki eşitleme adımlarını dene.</p>}
           {alternative != null && <>
             <p style={hint}>Kaynağı değiştirirsen bu yarışta yeni toplam paylaşılır. İki sayı birbirine eklenmez.</p>
             <Button fullWidth size="sm" disabled={busy} onClick={() => run(combined ? "connect" : "connect-all")}>
@@ -175,15 +245,24 @@ function SourceCheck() {
   </details>;
 }
 
-function Reader() {
+function Reader({ race }: { race: StepRace }) {
+  const { updates } = useAppStore();
   const controls = useStepControls();
   if (!hasStepReader() || !controls) return <StepSetup />;
+  if (race.calendarDay && !hasDailySteps()) return <>
+    <p style={hint}>Günlük yarış için ADSE Android 2.18 veya üzeri gerekiyor.</p>
+    {updates?.nativeSupported && <Button variant="secondary" onClick={() => updates.setDialogOpen(true)}>Güncellemeleri aç</Button>}
+  </>;
+  if (race.calendarDay && !matchesLocalDay(race))
+    return <p style={hint}>Bu yarış telefonundaki gün sınırlarıyla eşleşmiyor. İki telefonun saat dilimlerini kontrol edin.</p>;
   const { busy, linked, combined, run, status, checkedAt } = controls;
   return <div style={{ ...stack, gap: 6 }}>
     {!linked && <p style={hint}>Bağlandığında Health Connect’ten alınan Samsung Health yarış toplamın ve değişim saatin ikinize görünür.</p>}
     {linked && <div style={{ ...stack, gap: 3 }}>
-      <strong style={{ fontSize: 13 }}>{combined ? "Health Connect · Tüm kaynaklar" : "Samsung Health"}</strong>
-      <p style={hint}>ADSE’ye döndüğünde ve açıkken otomatik yenilenir.</p>
+      <strong style={{ fontSize: 13 }}>{combined ? "Health Connect · Tüm kaynaklar" : "Yalnızca Samsung Health"}</strong>
+      <p style={hint}>{combined
+        ? "Diğer kaynaklar da hesaba katılabilir. Samsung Health’e dönersen yarış toplamın yalnızca Samsung verileriyle yenilenir."
+        : "ADSE’ye döndüğünde ve açıkken otomatik yenilenir."}</p>
     </div>}
     {status && status !== "comparison" && <p role="status" style={hint}>
       {status === "no-data" && combined ? "Health Connect henüz bu yarış için veri döndürmedi. Önceki toplam korunuyor." : feedback[status]}
@@ -192,7 +271,10 @@ function Reader() {
     <Button fullWidth disabled={busy} icon={linked ? "sync" : "steps"} onClick={() => run(linked ? "read" : "connect")}>
       {busy ? "Health Connect bekleniyor…" : linked ? "Adımlarımı yenile" : "Samsung Health’i bağla ve paylaş"}
     </Button>
-    {linked && <SourceCheck />}
+    {combined && hasDailySteps() && !controls.comparison &&
+      <Button fullWidth size="sm" variant="secondary" disabled={busy} onClick={() => run("connect")}>Samsung Health’e dön</Button>}
+    {linked && !race.calendarDay && <SourceCheck />}
+    {linked && race.calendarDay && <Button size="sm" variant="link" disabled={busy} onClick={() => run("settings")}>Health Connect’i aç</Button>}
     {!linked && status && !["ok", "disconnected", "unsupported"].includes(status) &&
       <Button size="sm" variant="secondary" fullWidth disabled={busy} onClick={() => run("settings")}>
         {status === "unavailable" ? "Health Connect’i yükle" : "Health Connect’i aç"}
@@ -228,11 +310,15 @@ function RaceCard({ item, latest, now, me }: { item: Walk; latest: boolean; now:
           {running ? remaining(race.endsAt - now) + " kaldı" : "Bitti"}
         </Squircle>
       </div>
-      <p style={hint}>{date.format(race.startedAt)} – {date.format(Math.min(race.endsAt, race.closedAt ?? Infinity))}</p>
+      <div style={{ ...stack, gap: 2 }}>
+        <strong style={{ fontSize: 13 }}>{race.calendarDay ? "Samsung Health · Günlük toplam" : "Yarış süresince toplam"}</strong>
+        <p style={hint}>{date.format(race.startedAt)} – {date.format(Math.min(race.endsAt, race.closedAt ?? Infinity))}</p>
+        {!race.calendarDay && refresh && <p style={hint}>Bu yarış gece yarısında sıfırlanmaz. Birden fazla günün adımları sayılabilir.</p>}
+      </div>
       <Standings race={race} running={running} />
       {running && now < race.startedAt && <p style={hint}>Telefonun henüz başlangıç saatine gelmedi. Gerekirse iki telefonda da otomatik tarih ve saati açın.</p>}
       {refresh && !running && <p style={hint}>Süre doldu. Yeni bir yarış başlatana kadar, en fazla 24 saat içinde geciken adımları yenileyebilirsin. Yalnız yarış süresi sayılır.</p>}
-      {refresh && <Reader />}
+      {refresh && <Reader race={race} />}
       <div style={{ ...row, gap: 6, flexWrap: "wrap" }}>
         {running && <Button size="sm" variant="secondary" onClick={() => setConfirm("close")}>Yarışı bitir</Button>}
         {linked && refresh && <Button size="sm" variant="link" onClick={stop}>Paylaşımı durdur</Button>}
@@ -256,19 +342,25 @@ export function StepRacePanel() {
   const walks = orderedWalks(state.challenges);
   const running = walks.some(item => isRunning(item.stepRace, now));
   const trackTime = running || (!!walks[0] && canRefreshRace(walks[0].stepRace, now));
+  const midnight = calendarWindow(now).endsAt;
   useEffect(() => {
-    if (!trackTime) return;
     const tick = () => refreshClock(value => value + 1);
-    const timer = window.setInterval(tick, 15_000);
+    const timer = trackTime ? window.setInterval(tick, 15_000) : undefined;
+    const endOfDay = window.setTimeout(tick, Math.max(1, midnight - Date.now()));
     document.addEventListener("visibilitychange", tick);
-    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", tick); };
-  }, [trackTime]);
-  function start(days: number) {
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(endOfDay);
+      document.removeEventListener("visibilitychange", tick);
+    };
+  }, [trackTime, midnight]);
+  function start(days: Duration) {
     startStepRace(days);
     window.requestAnimationFrame(() => panel.current?.scrollIntoView({ block: "start" }));
   }
   return <div ref={panel} style={{ ...stack, scrollMarginTop: 10 }}>
-    {!running && <NewWalk onStart={start} />}
+    {hasDailySteps() && <DailySteps key={activePartner} />}
+    {!running && <NewWalk onStart={start} now={now} />}
     {walks.map((walk, index) => <RaceCard key={walk.id} item={walk} now={now} latest={!index} me={activePartner ?? "adil"} />)}
   </div>;
 }

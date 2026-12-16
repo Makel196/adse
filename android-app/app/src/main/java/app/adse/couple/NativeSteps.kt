@@ -115,7 +115,8 @@ internal class NativeSteps(private val activity: Activity, private val listener:
         if (until == 0L) return finish(call, "error")
         if (!granted) {
             if (request.action != "compare" && request.approved(grant())) prefs.edit().remove(INTERVAL).apply()
-            if (request.action != "connect" || call.permissionRequested) return finish(call, "permission")
+            val canRequest = request.action == "connect" || request.action == "days"
+            if (!canRequest || call.permissionRequested) return finish(call, "permission")
             if (!listener.canPrompt()) return finish(call, "busy")
             call.permissionRequested = true
             requestPermission()
@@ -123,10 +124,25 @@ internal class NativeSteps(private val activity: Activity, private val listener:
         }
         val previous = grant()
         if (!request.mayStart(previous)) return finish(call, "permission")
-        val window = TimeRangeFilter.between(
-            Instant.ofEpochMilli(request.start), Instant.ofEpochMilli(until)
-        )
-        fun stillAuthorized() = pending === call && current(call) && grant() == previous
+        fun range(from: Long, to: Long) =
+            TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to))
+        fun stillAuthorized() = pending === call && current(call) && grant() == previous &&
+            request.readUntil(System.currentTimeMillis()) != 0L
+        if (request.action == "days") {
+            // A preview is local only. Never mix yesterday's records into today's count
+            // or truncate a Samsung daily record at the current time.
+            val dayStart = request.previewDayStart
+            val today = aggregate(client, range(dayStart, until), combined = false)
+            if (!stillAuthorized()) return finish(call, "cancelled")
+            val yesterday = aggregate(client, range(request.start, dayStart), combined = false)
+            if (!stillAuthorized()) return finish(call, "cancelled")
+            return finish(call, "days", JSONObject()
+                .put("todayTotal", today ?: JSONObject.NULL)
+                .put("yesterdayTotal", yesterday ?: JSONObject.NULL)
+                .put("dayStart", dayStart)
+                .put("measuredAt", measuredAt))
+        }
+        val window = range(request.start, until)
         if (request.action == "compare") {
             // Use the exact same [start, until) for both totals. Never cache or combine them.
             val samsung = aggregate(client, window, combined = false)

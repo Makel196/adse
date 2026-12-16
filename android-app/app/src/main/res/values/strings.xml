@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">ADSE</string>
     <string name="steps_privacy_title">ADSE · Adım verilerinin gizliliği</string>
-    <string name="steps_privacy_why">Adım yarışına katıldığında ADSE, Health Connect’ten yarış süresine ait Samsung Health adım toplamını okur. İstersen bu sayıyı Health Connect’in tüm kaynaklardan hesapladığı toplamla karşılaştırabilirsin. Karşılaştırma yalnızca telefonunda görünür. Tüm kaynakların toplamını yarışta kullanmak için ayrıca onay vermen gerekir.</string>
+    <string name="steps_privacy_why">ADSE, Health Connect üzerinden Samsung Health adım toplamlarını okur. Bugünün ve dünün önizlemesi yalnızca telefonunda görünür ve kaydedilmez. Günlük yarışta gece yarısından itibaren attığın tüm adımlar sayılır. Buna yarışa katılmadan önceki adımların da dahil. Süreli yarışlarda yalnızca yarış aralığı sayılır. Bu yarışlarda tüm kaynakların toplamıyla telefonunda karşılaştırma yapabilir ve ayrıca onay verirsen bu toplamı kullanabilirsin.</string>
     <string name="steps_privacy_share">Ortak dünyanızda ne görünür?</string>
     <string name="steps_privacy_details">Seçtiğin kaynağın yarıştaki adım toplamı ve güncelleme saati ortak dünyanıza kaydedilir. Yarıştaki diğer kişi bu bilgileri görür. ADSE tek tek adım kayıtlarını, konumunu, rotanı, nabzını veya diğer sağlık verilerini okumaz. Arka planda adım okumaz ve Health Connect’e veri yazmaz.</string>
     <string name="steps_privacy_choice">Karar senin</string>

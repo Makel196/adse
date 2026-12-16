@@ -17,14 +17,74 @@ export function currentSeason(state: CoupleAppState) {
   return orderedSeasons(state.scoreSeasons)[0]?.updatedAt ?? 0;
 }
 
+export function calendarWindow(now: number) {
+  const day = new Date(now);
+  const startedAt = day.setHours(0, 0, 0, 0);
+  // Advance the civil date, not 24 elapsed hours. A clock change can shorten or lengthen the day.
+  const endsAt = day.setHours(24, 0, 0, 0);
+  return { startedAt, endsAt };
+}
+
+export function validRaceWindow({ startedAt, endsAt, calendarDay }: StepRace): boolean {
+  if (!Number.isSafeInteger(startedAt) || !Number.isSafeInteger(endsAt) || startedAt < 0 || endsAt > 8.64e15)
+    return false;
+  const duration = endsAt - startedAt;
+  if (calendarDay === undefined) return RACE_DAYS.some(days => duration === days * RACE_DAY);
+  // Validate persisted instants without reinterpreting midnight in the other phone's time zone.
+  const hour = 3_600_000;
+  return calendarDay === true && startedAt % (hour / 4) === 0 &&
+    duration >= 23 * hour && duration <= 25 * hour && duration % (hour / 2) === 0;
+}
+
+type RaceWindow = Pick<StepRace, "startedAt" | "endsAt" | "closedAt">;
+function overlaps(a: RaceWindow, b: RaceWindow) {
+  return Math.max(a.startedAt, b.startedAt) < Math.min(a.endsAt, b.endsAt, a.closedAt ?? Infinity, b.closedAt ?? Infinity);
+}
+
+function newRaceWindow(state: CoupleAppState, days: number | "today", now: number): StepRace | null {
+  if (!Number.isSafeInteger(now) || now <= currentSeason(state) ||
+      (days !== "today" && !RACE_DAYS.some(n => n === days))) return null;
+  const race: StepRace = days === "today"
+    ? { ...calendarWindow(now), calendarDay: true, entries: {} }
+    : { startedAt: now, endsAt: now + days * RACE_DAY, entries: {} };
+  if (!validRaceWindow(race) || state.challenges.some(item => !item.deleted && item.stepRace &&
+      (isRunning(item.stepRace, now) || (race.calendarDay && overlaps(race, item.stepRace))))) return null;
+  return race;
+}
+
+export function canStartToday(state: CoupleAppState, now: number): boolean {
+  return newRaceWindow(state, "today", now) !== null;
+}
+
+// A calendar race can start retroactively while a phone is offline. Never let its midnight
+// start displace an existing timed race, or let two invitations score the same day twice.
+function conflictingCalendarRaces(challenges: Iterable<ChallengeItem>) {
+  const reserved: StepRace[] = [];
+  const days: { id: string; stepRace: StepRace }[] = [];
+  const conflicts = new Set<string>();
+  for (const { id, stepRace, deleted } of challenges) {
+    if (deleted || !stepRace) continue;
+    if (stepRace.calendarDay) days.push({ id, stepRace });
+    else reserved.push(stepRace);
+  }
+  days.sort((a, b) => Number(!!b.stepRace.closedAt) - Number(!!a.stepRace.closedAt) ||
+    a.stepRace.startedAt - b.stepRace.startedAt || a.id.localeCompare(b.id, "en"));
+  for (const { id, stepRace } of days) {
+    if (reserved.some(other => overlaps(stepRace, other))) conflicts.add(id);
+    else reserved.push(stepRace);
+  }
+  return conflicts;
+}
+
 export function getGameScores(state: CoupleAppState): GameScores {
   const since = currentSeason(state);
+  const conflicts = conflictingCalendarRaces(state.challenges);
   const scores = { ...state.bonusPoints };
   for (const item of state.challenges) {
     if (item.deleted) continue;
     if (item.stepRace) {
       // A previous round may have been started on a phone with a faster clock.
-      if ((item.scoreResetAt ?? 0) !== since) continue;
+      if ((item.scoreResetAt ?? 0) !== since || conflicts.has(item.id)) continue;
       for (const seat of seats)
         scores[seat] += Math.floor((item.stepRace.entries[seat]?.total ?? 0) / STEPS_PER_POINT);
     } else {
@@ -42,15 +102,16 @@ export function canRefreshRace(race: StepRace, now: number) {
   return !race.closedAt && now >= race.startedAt && now < race.endsAt + RACE_DAY;
 }
 
-export function createStepRace(state: CoupleAppState, partner: PartnerId, days: number, now: number) {
-  if (!RACE_DAYS.some(n => n === days) || now <= currentSeason(state) ||
-      state.challenges.some(item => !item.deleted && item.stepRace && isRunning(item.stepRace, now))) return null;
+export function createStepRace(state: CoupleAppState, partner: PartnerId, days: number | "today", now: number) {
+  const stepRace = newRaceWindow(state, days, now);
+  if (!stepRace) return null;
+  const duration = days === "today" ? "Günlük" : days === 1 ? "24 saatlik" : days + " günlük";
   const challenge: ChallengeItem = {
-    id: createId("walk"), title: days + " günlük adım yarışı", icon: "steps",
+    id: createId("walk"), title: duration + " adım yarışı", icon: "steps",
     description: "Süre dolduğunda en çok adımı atan kazanır.",
     createdBy: partner, scores: zero(), targetScore: STEPS_PER_POINT, updatedAt: now,
     scoreResetAt: currentSeason(state) || undefined,
-    stepRace: { startedAt: now, endsAt: now + days * RACE_DAY, entries: {} },
+    stepRace,
   };
   return challenge;
 }
@@ -113,19 +174,23 @@ function mergeChallenge(left: ChallengeItem, right: ChallengeItem): ChallengeIte
   const a = left.stepRace, b = right.stepRace;
   if (a && b) {
     if (a.startedAt !== b.startedAt || a.endsAt !== b.endsAt) return newer;
+    // Older snapshots may omit the day marker. Never import an unverified mixed-source
+    // reading into a Samsung-only day, but still honor a closure or a withdrawal.
+    const window = b.calendarDay ? b : a;
     const entries: StepRace["entries"] = {};
     const closedAt = Math.min(a.closedAt ?? Infinity, b.closedAt ?? Infinity);
     for (const seat of seats) {
       // Closing freezes the shared snapshot. A withdrawal may still remove a total.
       for (const source of [a, b]) {
         const entry = source.entries[seat];
-        if (!entry || (Number.isFinite(closedAt) && source.closedAt !== closedAt && entry.total !== undefined)) continue;
+        if (!entry || (entry.total !== undefined && (source.calendarDay !== window.calendarDay ||
+            (Number.isFinite(closedAt) && source.closedAt !== closedAt)))) continue;
         const prev = entries[seat];
         if (!prev || entry.measuredAt > prev.measuredAt ||
             entry.measuredAt === prev.measuredAt && (entry.total ?? -1) < (prev.total ?? -1)) entries[seat] = entry;
       }
     }
-    return { ...newer, stepRace: { ...a, entries, closedAt: Number.isFinite(closedAt) ? closedAt : undefined } };
+    return { ...newer, stepRace: { ...window, entries, closedAt: Number.isFinite(closedAt) ? closedAt : undefined } };
   }
   if (a || b) return a ? left : right;
   if (left.scoreResetAt !== right.scoreResetAt) return (left.scoreResetAt ?? 0) > (right.scoreResetAt ?? 0) ? left : right;
@@ -166,12 +231,18 @@ export function mergeGameScores(local: CoupleAppState, remote: CoupleAppState) {
     }
   }
   // Concurrent starts converge on the first race. A phone only shares with its own opted-in race.
-  const walks = [...byId.values()].filter(c => !c.deleted && c.stepRace && !c.stepRace.closedAt)
+  const walks = [...byId.values()].filter(c => !c.deleted && c.stepRace && !c.stepRace.closedAt && !c.stepRace.calendarDay)
     .sort((x, y) => x.stepRace!.startedAt - y.stepRace!.startedAt || x.id.localeCompare(y.id, "en"));
   let end = 0;
   for (const walk of walks) {
     if (walk.stepRace!.startedAt < end) byId.set(walk.id, { ...walk, deleted: true, stepRace: { ...walk.stepRace!, entries: {} } });
     else end = walk.stepRace!.endsAt;
+  }
+  // Keep closed snapshots and withdrawals intact. Only a conflicting live invitation is retired.
+  for (const id of conflictingCalendarRaces(byId.values())) {
+    const item = byId.get(id)!;
+    if (item.stepRace && !item.stepRace.closedAt)
+      byId.set(id, { ...item, deleted: true, stepRace: { ...item.stepRace, entries: {} } });
   }
   return { challenges: [...byId.values()], bonusPoints, ...(seasons.length ? { scoreSeasons: seasons } : {}) };
 }

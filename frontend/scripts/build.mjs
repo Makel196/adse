@@ -178,7 +178,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "YouTube tam ekranında açıklama ve büyük çıkış düğmesi kaldırıldı. Film sitelerinde ADSE oynatıcısına geçiş düzeltildi. Gerekirse “ADSE’ye dön” ile tekrar dene. Her iki telefonda Android 2.17.0 paketini kurun.",
+          "Samsung Health’te bugün ve dünü ayrı kontrol edebilirsin. Yeni “Bugün” yarışı gece yarısından itibaren yalnızca Samsung adımlarını sayar. Mevcut yarışlar korunur. İki telefona da Android 2.18.0 paketini kurun.",
       },
       null,
       2,

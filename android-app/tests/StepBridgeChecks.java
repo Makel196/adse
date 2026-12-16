@@ -1,5 +1,9 @@
 package app.adse.couple;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.TimeZone;
+
 public final class StepBridgeChecks {
     private static final long START = 1_795_000_000_000L;
     private static final long DAY = StepBridgePolicy.DAY;
@@ -21,7 +25,70 @@ public final class StepBridgeChecks {
         return StepBridgePolicy.parse(uri, TrustedNavigation.HOME, true, "GET", false, true, gesture, TOKEN);
     }
 
+    private static void checkCalendar(String zoneName, String localDate, int hours) {
+        ZoneId zone = ZoneId.of(zoneName);
+        TimeZone.setDefault(TimeZone.getTimeZone(zone));
+        LocalDate today = LocalDate.parse(localDate);
+        long previous = today.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+        long start = today.atStartOfDay(zone).toInstant().toEpochMilli();
+        long end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+        check(end - start == hours * 3_600_000L);
+        String interval = start + "/" + end;
+        String grant = interval + "/day";
+        String mode = "&mode=day";
+        for (String action : new String[] { "connect", "read", "settings", "disconnect" }) {
+            String uri = url(action, start, end) + mode;
+            StepBridgePolicy.Request req = parse(uri, true);
+            check(req != null && req.calendarRace && !req.combined() && grant.equals(req.interval()));
+            check((parse(uri, false) != null) == ("read".equals(action) || "disconnect".equals(action)));
+            check(req.approved(grant) && !req.approved(interval) && !req.approved(grant + "/all"));
+            check(!req.approved(interval + "/all") && !req.approved(null));
+            check(req.mayStart(null) == ("connect".equals(action) || "settings".equals(action)));
+            check(req.readUntil(start - 1) == 0 && req.readUntil(start) == end);
+            check(req.readUntil(start + 3000) == end && req.readUntil(end) == end);
+            check(req.readUntil(end + DAY) == end && req.readUntil(end + DAY + 1) == 0);
+            check(grant.equals(req.newGrant(null, 0L)) == "connect".equals(action));
+            check(grant.equals(req.newGrant(null, null)) == "connect".equals(action));
+            check(parse(uri + mode, true) == null);
+            StepBridgePolicy.Request shifted = parse(url(action, start + 1, end + 1) + mode, true);
+            StepBridgePolicy.Request partial = parse(url(action, start, end - 1) + mode, true);
+            check(shifted == null || ("disconnect".equals(action) && !shifted.approved(grant)));
+            check(partial == null || ("disconnect".equals(action) && !partial.approved(grant)));
+            check(parse(url(action, previous, end) + mode, true) == null);
+            if (hours == 24) check(!parse(url(action, start, end), true).approved(grant));
+            else check(parse(url(action, start, end), true) == null);
+        }
+        for (String action : new String[] { "read-all", "connect-all", "compare", "days" })
+            check(parse(url(action, start, end) + mode, true) == null);
+
+        String previewUrl = url("days", previous, end);
+        StepBridgePolicy.Request preview = parse(previewUrl, true);
+        check(preview != null && !preview.combined() && preview.previewDayStart == start);
+        check(parse(previewUrl, false) == null && parse(previewUrl + mode, true) == null);
+        check(parse(url("days", previous, start), true) == null);
+        check(parse(url("days", previous + 1, end + 1), true) == null);
+        check(preview.mayStart(null) && !preview.approved(grant) && !preview.approved(preview.interval()));
+        check(preview.newGrant(grant, null) == null && preview.newGrant(null, 10L) == null);
+        check(preview.readUntil(start - 1) == 0 && preview.readUntil(start) == end);
+        check(preview.readUntil(end - 1) == end && preview.readUntil(end) == 0);
+        long next = today.plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli();
+        check(parse(url("days", start, next), true).readUntil(end) == next);
+        StepBridgePolicy.Request race = parse(url("read", start, end) + mode, false);
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
+        check(preview.readUntil(start + 5000) == 0 && race.readUntil(start + 5000) == 0);
+        check(parse(url("read", start, end) + mode, false) == null);
+        check(parse(url("disconnect", start, end) + mode, false).approved(grant));
+    }
+
     public static void main(String[] args) {
+        TimeZone original = TimeZone.getDefault();
+        try {
+            checkCalendar("Europe/Istanbul", "2026-03-29", 24);
+            checkCalendar("Europe/Berlin", "2026-03-29", 23);
+            checkCalendar("Europe/Berlin", "2026-10-25", 25);
+        } finally {
+            TimeZone.setDefault(original);
+        }
         check("com.sec.android.app.shealth".equals(StepBridgePolicy.SAMSUNG));
         check(StepBridgePolicy.validTotal(0) && StepBridgePolicy.validTotal(10_000_000L));
         check(!StepBridgePolicy.validTotal(-1) && !StepBridgePolicy.validTotal(10_000_001L));
@@ -50,7 +117,8 @@ public final class StepBridgeChecks {
                 if ("connect".equals(action)) {
                     check(interval.equals(req.newGrant(null, null)));
                     check(interval.equals(req.newGrant(combined, 1321L)));
-                    check(interval.equals(req.newGrant(combined, null)));
+                    check(req.newGrant(combined, null) == null);
+                    check(interval.equals(req.newGrant(combined, 0L)));
                 } else if ("connect-all".equals(action)) {
                     check(req.newGrant(interval, null) == null && req.newGrant(combined, null) == null);
                     check(req.newGrant(null, 6174L) == null);
@@ -75,6 +143,7 @@ public final class StepBridgeChecks {
             valid.replace("read", "read_all"), valid.replace("read", "read%2Dall"),
             valid.replace("read", "compare-all"), valid.replace("read", "connect-All"),
             valid + "&source=all", valid.replace("read", "read-all") + "&source=samsung",
+            valid + "&mode=other", valid + "&mode=Day", valid + "&mode=", valid + "&mode=%64ay",
             valid.replace("steps?", "steps/?"), valid.replace("adse://", "https://"),
             valid.replace("steps?", "user@steps?"), valid.replace("steps?", "steps:443?"),
             valid.replace("action=", "%61ction="), valid.replace("token=", "nonce="),

@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { getEventListeners } from "node:events";
 import { describe, it, type TestContext } from "node:test";
 import type { StepRace } from "@shared/types";
-import { hasStepComparison, hasStepReader, parseStepResult, requestSteps } from "../services/stepReader";
-import { MAX_STEP_TOTAL, RACE_DAY } from "./gameScores";
+import { hasDailySteps, hasStepComparison, hasStepReader, parseStepResult, requestDailySteps, requestSteps } from "../services/stepReader";
+import { calendarWindow, MAX_STEP_TOTAL, RACE_DAY } from "./gameScores";
 
 const eventName = "adse-steps-result";
 const token = "0123456789abcdef".repeat(2);
@@ -59,6 +59,68 @@ function bridge(t: TestContext) {
 }
 
 describe("Samsung Health WebView bridge", () => {
+  it("keeps the two local Samsung days independent of each other and of race consent", async t => {
+    const b = bridge(t);
+    const preview = () => requestDailySteps(b.controller().signal);
+    b.navigator.userAgent = "ADSEAndroid/2.17.0";
+    assert.equal(hasDailySteps(), false);
+    assert.deepEqual(await preview(), { status: "update" });
+    assert.equal(b.calls.length, 0);
+    b.navigator.userAgent = "ADSEAndroid/2.18.0";
+    const today = calendarWindow(now);
+    const yesterday = calendarWindow(today.startedAt - 1);
+    const result = { status: "days", todayTotal: 5174, yesterdayTotal: 9086, dayStart: today.startedAt, measuredAt: now };
+    const pending = preview();
+    const query = b.calls[0].searchParams;
+    assert.equal(query.get("action"), "days");
+    assert.equal(query.get("start"), String(yesterday.startedAt));
+    assert.equal(query.get("end"), String(today.endsAt));
+    assert.equal(query.has("mode"), false);
+    const response = { ...result, request: b.id(0) };
+    b.emit({ ...response, records: ["discard"], combinedTotal: 20000 });
+    assert.deepEqual(await pending, result);
+    assert.deepEqual(parseStepResult(response, b.id(0), race(), now), { status: "error" });
+    for (const patch of [{ todayTotal: 0, yesterdayTotal: null }, { todayTotal: null, yesterdayTotal: 0 }]) {
+      const request = preview();
+      b.emit({ ...result, request: b.id(b.calls.length - 1), ...patch });
+      assert.deepEqual(await request, { ...result, ...patch });
+    }
+    for (const invalid of [{ status: "ok", total: 100 }, { dayStart: yesterday.startedAt },
+      { measuredAt: today.startedAt - 1 }, { measuredAt: today.endsAt }, { yesterdayTotal: -1 },
+      { todayTotal: 0.1 }, { todayTotal: undefined }, { yesterdayTotal: MAX_STEP_TOTAL + 1 }]) {
+      const request = preview();
+      b.emit({ ...result, request: b.id(b.calls.length - 1), ...invalid });
+      assert.deepEqual(await request, { status: "error" });
+    }
+    const controller = b.controller();
+    const aborted = requestDailySteps(controller.signal);
+    controller.abort();
+    assert.deepEqual(await aborted, { status: "cancelled" });
+  });
+
+  it("requires the new native grant and local midnights for a Samsung calendar competition", async t => {
+    const b = bridge(t);
+    const daily: StepRace = { ...calendarWindow(now), calendarDay: true, entries: {} };
+    b.navigator.userAgent = "ADSEAndroid/2.17.0";
+    assert.deepEqual(await requestSteps("connect", daily), { status: "update" });
+    b.navigator.userAgent = "ADSEAndroid/2.18.0";
+    for (const action of ["compare", "connect-all", "read-all"] as const)
+      assert.deepEqual(await requestSteps(action, daily), { status: "error" });
+    const hour = 3_600_000;
+    assert.deepEqual(await requestSteps("read", { ...daily, startedAt: daily.startedAt + hour,
+      endsAt: daily.endsAt + hour }), { status: "error" });
+    assert.equal(b.calls.length, 0);
+    for (const action of ["connect", "read", "settings", "disconnect"] as const) {
+      const request = requestSteps(action, daily);
+      const query = b.calls.at(-1)!.searchParams;
+      assert.equal(query.get("mode"), "day");
+      assert.equal(query.get("start"), String(daily.startedAt));
+      assert.equal(query.get("end"), String(daily.endsAt));
+      b.emit({ request: query.get("request"), status: "no-data" });
+      assert.deepEqual(await request, { status: "no-data" });
+    }
+  });
+
   it("previews two totals for the same interval without producing a score or switching sources", async t => {
     const b = bridge(t);
     const interval = race();

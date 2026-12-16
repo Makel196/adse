@@ -1,4 +1,4 @@
-import { MAX_STEP_TOTAL, RACE_DAY, RACE_DAYS } from "./gameScores";
+import { MAX_STEP_TOTAL, RACE_DAY, validRaceWindow } from "./gameScores";
 import type { CoupleAppState } from "@shared/types";
 
 const MAX_BACKUP_BYTES = 2 * 1024 * 1024;
@@ -147,9 +147,9 @@ const validateStepRace: Check = (value, path) => {
     startedAt: timestamp, endsAt: timestamp, closedAt: optional(timestamp),
     entries: map(object({ total: optional(number(0, true, MAX_STEP_TOTAL)), measuredAt: timestamp }), isPartner),
   })(value, path);
-  const { startedAt, endsAt, closedAt, entries } = value as import("@shared/types").StepRace;
-  if (!RACE_DAYS.some(days => endsAt - startedAt === days * RACE_DAY) ||
-      endsAt > 8.64e15 || (closedAt !== undefined && closedAt < startedAt)) invalid(path, "yarış süresi geçersiz");
+  const race = value as import("@shared/types").StepRace;
+  const { startedAt, endsAt, closedAt, entries } = race;
+  if (!validRaceWindow(race) || (closedAt !== undefined && closedAt < startedAt)) invalid(path, "yarış süresi geçersiz");
   for (const entry of Object.values(entries)) {
     if (entry && (entry.measuredAt < startedAt || entry.measuredAt > 8.64e15 ||
       (entry.total !== undefined && entry.measuredAt > endsAt + RACE_DAY))) invalid(path, "ölçüm zamanı geçersiz");

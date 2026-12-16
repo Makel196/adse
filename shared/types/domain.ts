@@ -58,6 +58,8 @@ export interface ScoreSeason {
 }
 
 export interface StepRace {
+  // Samsung-only day in the creator's time zone. Both phones use the same instants.
+  calendarDay?: true;
   startedAt: number;
   endsAt: number;
   closedAt?: number;

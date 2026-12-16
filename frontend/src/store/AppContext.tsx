@@ -135,7 +135,7 @@ interface AppContextValue {
   deleteChallenge: (id: string) => void;
   resetGameScores: () => void;
   resetChallengeScore: (id: string) => void;
-  startStepRace: (days: number) => void;
+  startStepRace: (days: number | "today") => void;
   updateStepRace: (id: string, total: number | undefined, measuredAt: number) => void;
   finishStepRace: (id: string) => void;
   recordReflexScore: (ms: number) => boolean;
@@ -914,9 +914,12 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     notify("Yeni tur başladı. İkiniz de sıfırdasınız.", "success");
   }, [currentPartner, mutateState, notify]);
 
-  const startStepRace = useCallback((days: number) => {
+  const startStepRace = useCallback((days: number | "today") => {
     const item = createStepRace(stateRef.current, currentPartner, days, Date.now());
-    if (!item) return;
+    if (!item) {
+      notify(days === "today" ? "Bugünle çakışan bir adım yarışı var." : "Yeni yarış için mevcut yarışın bitmesini bekle.", "info");
+      return;
+    }
     mutateState(prev => ({ ...prev, challenges: [item, ...prev.challenges] }));
     notify("Yarış başladı. Adımlarını bağlayabilirsin.", "success");
   }, [currentPartner, mutateState, notify]);

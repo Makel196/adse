@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ChallengeItem, StepRace } from "@shared/types";
 import { useAppStore } from "@/hooks/useAppStore";
-import { hasStepReader, requestSteps, type StepAction, type StepComparison, type StepResult } from "@/services/stepReader";
+import { hasDailySteps, hasStepReader, requestSteps, type StepAction, type StepComparison, type StepResult } from "@/services/stepReader";
 import { scheduleStepRefresh } from "@/services/stepRefresh";
 import { canRefreshRace } from "@/utils/gameScores";
 
@@ -27,7 +27,7 @@ interface StepControls {
   comparison: StepComparison | null;
   linked: boolean;
   busy: boolean;
-  status: StepResult["status"] | "no-alternative" | null;
+  status: StepResult["status"] | "no-alternative" | "no-samsung" | null;
   checkedAt: number;
   run(action: UserAction): void;
 }
@@ -39,7 +39,8 @@ export function StepSync({ identity, children }: { identity: string; children: R
   const { state, activePartner, updateStepRace } = useAppStore();
   const walk = orderedWalks(state.challenges)[0];
   const race = walk?.stepRace;
-  const key = race && !race.closedAt ? JSON.stringify([identity, activePartner, walk.id, race.startedAt, race.endsAt]) : null;
+  const key = race && !race.closedAt ? JSON.stringify([identity, activePartner, walk.id, race.startedAt, race.endsAt])
+    + (race.calendarDay ? ":day" : "") : null;
   const current = useRef(key);
   const pending = useRef<AbortController | null>(null);
   const [grant, setGrant] = useState(savedGrant);
@@ -49,7 +50,7 @@ export function StepSync({ identity, children }: { identity: string; children: R
   const lastChecked = useRef(0);
   const [comparison, setComparison] = useState<StepComparison | null>(null);
   // Preserve legacy Samsung-only opt-ins. Broader reads require a separate native grant too.
-  const combined = !!key && grant === key + ":all";
+  const combined = !!key && !race?.calendarDay && grant === key + ":all";
   const linked = !!key && (grant === key || combined);
   const latest = useRef({ walk, updateStepRace, linked, combined });
   latest.current = { walk, updateStepRace, linked, combined };
@@ -104,15 +105,20 @@ export function StepSync({ identity, children }: { identity: string; children: R
         return;
       }
       if (result.status !== "ok" && result.status !== "no-data") return;
-      if (action === "connect-all" && result.status === "no-data") {
+      if (result.status === "no-data" && (action === "connect-all" || (action === "connect" && combined))) {
         setComparison(null);
-        setStatus("no-alternative");
-        return; // The device retains the previous grant.
+        if (combined && !hasDailySteps()) {
+          // Older APKs changed the source on an empty response. Don't relabel a prior score.
+          saveGrant(null); setGrant(null); setStatus("no-data");
+        } else setStatus(combined ? "no-samsung" : "no-alternative");
+        return;
       }
       if (action === "connect" || action === "connect-all") {
         const consent = action === "connect-all" ? key + ":all" : key;
         saveGrant(consent); setGrant(consent); setComparison(null);
       } else if (command !== "read" || !latest.current.linked) return;
+      else setComparison(previous => previous && result.status === "ok" &&
+        (combined ? previous.combinedTotal : previous.samsungTotal) === result.total ? previous : null);
       lastChecked.current = Date.now();
       setCheckedAt(lastChecked.current);
       if (result.status === "ok") latest.current.updateStepRace(walk.id, result.total, result.measuredAt);

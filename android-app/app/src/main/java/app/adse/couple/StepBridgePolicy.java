@@ -2,6 +2,9 @@ package app.adse.couple;
 
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -13,28 +16,48 @@ final class StepBridgePolicy {
     static final String SAMSUNG = "com.sec.android.app.shealth";
     private static final String HEX = "[a-f0-9]{32}";
     private static final String ALL_SUFFIX = "/all";
+    private static final String DAY_SUFFIX = "/day";
 
     static boolean validTotal(long count) { return count >= 0 && count <= 10_000_000L; }
+
+    private static boolean dayLength(long duration) {
+        long hour = DAY / 24;
+        return duration >= 23 * hour && duration <= 25 * hour;
+    }
+
+    // A local calendar day may be shorter or longer than a 24-hour race.
+    private static long nextMidnight(long start, ZoneId zone) {
+        LocalDate date = Instant.ofEpochMilli(start).atZone(zone).toLocalDate();
+        if (date.atStartOfDay(zone).toInstant().toEpochMilli() != start) return 0;
+        long end = date.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli();
+        return dayLength(end - start) ? end : 0;
+    }
 
     static final class Request {
         final String action;
         final String request;
         final long start;
         final long end;
+        final boolean calendarRace;
+        final long previewDayStart;
 
-        private Request(String action, String request, long start, long end) {
+        private Request(String action, String request, long start, long end,
+                        boolean calendarRace, long previewDayStart) {
             this.action = action;
             this.request = request;
             this.start = start;
             this.end = end;
+            this.calendarRace = calendarRace;
+            this.previewDayStart = previewDayStart;
         }
 
-        String interval() { return start + "/" + end; }
+        String interval() { return start + "/" + end + (calendarRace ? DAY_SUFFIX : ""); }
         boolean combined() { return "read-all".equals(action) || "connect-all".equals(action); }
 
         // Old releases saved only the interval, which grants Samsung access only.
         boolean approved(String stored) {
             String samsung = interval();
+            if (calendarRace) return samsung.equals(stored);
             String all = samsung + ALL_SUFFIX;
             return switch (action) {
                 case "read" -> samsung.equals(stored);
@@ -46,14 +69,18 @@ final class StepBridgePolicy {
         }
 
         boolean mayStart(String stored) {
-            return "connect".equals(action) || "settings".equals(action) || approved(stored);
+            return "connect".equals(action) || "settings".equals(action) ||
+                "days".equals(action) || approved(stored);
         }
 
         // A comparison is local and never authorizes a change to automatic reads.
         // An empty Samsung result can be the first read of a newly started race.
         String newGrant(String stored, Long total) {
             if (total != null && !validTotal(total)) return null;
-            if ("connect".equals(action)) return interval();
+            if ("connect".equals(action)) {
+                if (total == null && (interval() + ALL_SUFFIX).equals(stored)) return null;
+                return interval();
+            }
             if ("connect-all".equals(action) && approved(stored) && total != null)
                 return interval() + ALL_SUFFIX;
             return null;
@@ -61,6 +88,17 @@ final class StepBridgePolicy {
 
         // Allow late Samsung Health sync for at most one day after the finish.
         long readUntil(long now) {
+            // A permission prompt can cross midnight or a time zone change.
+            if ("days".equals(action)) {
+                ZoneId zone = ZoneId.systemDefault();
+                return now >= previewDayStart && now < end &&
+                    nextMidnight(start, zone) == previewDayStart &&
+                    nextMidnight(previewDayStart, zone) == end ? end : 0;
+            }
+            if (calendarRace) {
+                return now >= start && now <= end + DAY &&
+                    nextMidnight(start, ZoneId.systemDefault()) == end ? end : 0;
+            }
             if (now <= start || now > end + DAY) return 0;
             return Math.min(now, end);
         }
@@ -80,11 +118,12 @@ final class StepBridgePolicy {
                 String[] pair = field.split("=", -1);
                 if (pair.length != 2 || fields.put(pair[0], pair[1]) != null) return null;
             }
-            if (fields.size() != 5 || !expectedToken.equals(fields.get("token"))) return null;
+            boolean calendarRace = "day".equals(fields.get("mode"));
+            if (fields.size() != (calendarRace ? 6 : 5) || !expectedToken.equals(fields.get("token"))) return null;
             String action = fields.get("action");
             if (!"read".equals(action) && !"read-all".equals(action) && !"disconnect".equals(action) &&
                 !(gesture && ("connect".equals(action) || "settings".equals(action) ||
-                    "compare".equals(action) || "connect-all".equals(action)))) return null;
+                    "compare".equals(action) || "connect-all".equals(action) || "days".equals(action)))) return null;
             String request = fields.getOrDefault("request", "");
             String from = fields.getOrDefault("start", "");
             String to = fields.getOrDefault("end", "");
@@ -92,8 +131,21 @@ final class StepBridgePolicy {
             long start = Long.parseLong(from);
             long end = Long.parseLong(to);
             long duration = end - start;
-            if (duration != DAY && duration != 3 * DAY && duration != 7 * DAY) return null;
-            return new Request(action, request, start, end);
+            long previewDayStart = 0;
+            if (calendarRace) {
+                if (!"connect".equals(action) && !"read".equals(action) &&
+                    !"disconnect".equals(action) && !"settings".equals(action)) return null;
+                // Revocation needs only the exact previously approved /day key.
+                // Keep it possible if the user has since changed time zones.
+                if ("disconnect".equals(action)) {
+                    if (!dayLength(duration)) return null;
+                } else if (nextMidnight(start, ZoneId.systemDefault()) != end) return null;
+            } else if ("days".equals(action)) {
+                ZoneId zone = ZoneId.systemDefault();
+                previewDayStart = nextMidnight(start, zone);
+                if (previewDayStart == 0 || nextMidnight(previewDayStart, zone) != end) return null;
+            } else if (duration != DAY && duration != 3 * DAY && duration != 7 * DAY) return null;
+            return new Request(action, request, start, end, calendarRace, previewDayStart);
         } catch (URISyntaxException malformed) {
             return null;
         }

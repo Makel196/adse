@@ -4,8 +4,8 @@ import { createInitialAppState } from "../../../shared/constants/defaults";
 import type { ChallengeItem, CoupleAppState } from "../../../shared/types/domain";
 import { syncWithRevision } from "./cloudProtocol";
 import {
-  adjustChallenge, canRefreshRace, createStepRace, getGameScores, isRunning,
-  MAX_STEP_TOTAL, RACE_DAY, resetChallenge, resetScores, shareSteps,
+  adjustChallenge, calendarWindow, canRefreshRace, canStartToday, createStepRace, getGameScores, isRunning,
+  MAX_STEP_TOTAL, RACE_DAY, resetChallenge, resetScores, shareSteps, validRaceWindow,
 } from "./gameScores";
 import { mergeAppState } from "./mergeState";
 import { parseAppStateBackup } from "./validateBackup";
@@ -108,6 +108,122 @@ describe("step competitions", () => {
       assert.deepEqual(state.challenges.filter(item => !item.deleted).map(c => c.id), ["walk-a"]);
       assert.ok(state.challenges.every(item => !Object.keys(item.stepRace!.entries).length));
       assert.deepEqual(getGameScores(mergeAppState(state, world(b))), zero);
+    }
+  });
+});
+
+describe("Samsung calendar day races", () => {
+  const noon = new Date(2026, 11, 10, 12).getTime();
+  const day = calendarWindow(noon);
+  const today = () => createStepRace(world(), "adil", "today", noon)!;
+  const close = (item: ChallengeItem, at: number): ChallengeItem =>
+    ({ ...item, stepRace: { ...item.stepRace!, closedAt: at }, updatedAt: at });
+
+  it("uses local midnights, separates neighbouring dates and replaces an overcount without changing the partner", () => {
+    const item = today();
+    assert.deepEqual(item.stepRace, {
+      startedAt: new Date(2026, 11, 10).getTime(), endsAt: new Date(2026, 11, 11).getTime(),
+      calendarDay: true, entries: {},
+    });
+    assert.equal(item.updatedAt, noon);
+    assert.equal(canStartToday(world(item), noon), false);
+    assert.equal(canStartToday(world(item), day.endsAt), true);
+    const high = shareSteps(item, "adil", 14_260, noon, noon);
+    const corrected = restore(world(shareSteps(high, "adil", 5_174, noon + 1, noon + 1)));
+    const other = world(shareSteps(high, "sevgi", 9_086, noon + 2, noon + 2));
+    for (const merged of [mergeAppState(corrected, other), mergeAppState(other, corrected)]) {
+      assert.equal(merged.challenges[0].stepRace?.calendarDay, true);
+      assert.equal(merged.challenges[0].stepRace?.entries.adil?.total, 5_174);
+      assert.deepEqual(getGameScores(merged), { adil: 5, sevgi: 9 });
+    }
+  });
+
+  it("round-trips 23 and 25 hour days on another time zone without changing the shared instants", () => {
+    const originalZone = process.env.TZ;
+    const defaultZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    try {
+      for (const [month, date, hours] of [[2, 29, 23], [9, 25, 25]]) {
+        process.env.TZ = "Europe/Berlin";
+        const localNoon = new Date(2026, month, date, 12).getTime();
+        const item = createStepRace(world(), "adil", "today", localNoon)!;
+        const { startedAt, endsAt } = item.stepRace!;
+        assert.equal(startedAt, new Date(2026, month, date).getTime());
+        assert.equal(endsAt, new Date(2026, month, date + 1).getTime());
+        assert.equal(endsAt - startedAt, hours * 3_600_000);
+        process.env.TZ = "Asia/Tokyo";
+        assert.deepEqual(restore(world(item)).challenges[0].stepRace, item.stepRace);
+        assert.equal(validRaceWindow({ startedAt, endsAt, entries: {} }), false);
+      }
+    } finally {
+      // Deleting TZ alone leaves V8 in the last explicitly assigned zone on Windows.
+      process.env.TZ = originalZone ?? defaultZone;
+      if (originalZone === undefined) delete process.env.TZ;
+    }
+  });
+
+  it("rejects non-calendar flags, arbitrary start times and implausible day lengths", () => {
+    const item = today();
+    for (const change of [
+      { calendarDay: false }, { calendarDay: "true" }, { calendarDay: null },
+      { startedAt: day.startedAt + 1, endsAt: day.endsAt + 1 },
+      { endsAt: day.endsAt + 60_000 }, { endsAt: day.endsAt + RACE_DAY }, { endsAt: day.startedAt + 22 * 3_600_000 },
+    ]) {
+      const stepRace = { ...item.stepRace, ...change };
+      assert.throws(() => parseAppStateBackup(JSON.stringify({ challenges: [{ ...item, stepRace }] })), /stepRace/);
+    }
+    assert.equal(createStepRace(world(), "adil", "today", NaN), null);
+  });
+
+  it("does not reuse steps from an earlier race, even if it ended or was closed this morning", () => {
+    const previous = start(world(), day.startedAt - RACE_DAY);
+    assert.equal(canStartToday(world(previous), noon), true);
+    const ended = start(world(), day.startedAt - RACE_DAY + 1);
+    const closed = close(start(world(), noon - 100), noon - 1);
+    for (const state of [world(ended), world(closed), resetScores(world(today()), "adil", noon + 1)])
+      assert.equal(createStepRace(state, "sevgi", "today", noon + 2), null);
+    assert.equal(canStartToday(world({ ...closed, deleted: true }), noon), true);
+    assert.ok(start(world(closed), noon));
+  });
+
+  it("preserves existing timed races when a stale phone starts a retroactive daily race", () => {
+    const timed = shareSteps(start(world(), noon - 100), "adil", 2_500, noon - 10, noon - 10);
+    const daily = shareSteps(today(), "adil", 5_174, noon, noon);
+    for (const existing of [timed, close(timed, noon - 1)]) {
+      for (const merged of [mergeAppState(world(existing), world(daily)), mergeAppState(world(daily), world(existing))]) {
+        assert.deepEqual(merged.challenges.filter(c => !c.deleted), [existing]);
+        assert.deepEqual(merged.challenges.find(c => c.id === daily.id)?.stepRace?.entries, {});
+        assert.equal(getGameScores(merged).adil, 2);
+      }
+    }
+  });
+
+  it("settles offline duplicate starts deterministically, preserving closed results and withdrawals", () => {
+    const a = { ...shareSteps(today(), "adil", 5_174, noon, noon), id: "day-a" };
+    const b = { ...shareSteps(today(), "adil", 9_086, noon, noon), id: "day-b" };
+    for (const merged of [mergeAppState(world(a), world(b)), mergeAppState(world(b), world(a))]) {
+      assert.deepEqual(merged.challenges.filter(c => !c.deleted).map(c => c.id), [a.id]);
+      assert.equal(getGameScores(merged).adil, 5);
+    }
+    const archived = close(a, noon + 5);
+    const other = close(b, noon + 10);
+    const merged = mergeAppState(world(other), world(archived));
+    assert.equal(getGameScores(merged).adil, 5);
+    assert.equal(merged.challenges.filter(c => c.stepRace?.closedAt).length, 2);
+    const withdrawn = shareSteps(archived, "adil", undefined, noon + 15, noon + 15);
+    assert.deepEqual(getGameScores(mergeAppState(merged, world(withdrawn))), zero);
+    const next = start(world(archived), noon + 5);
+    assert.equal(mergeAppState(world(next), world(archived)).challenges.filter(c => !c.deleted).length, 2);
+  });
+
+  it("never imports a mixed-source total from a snapshot missing the day marker, but honors withdrawals", () => {
+    const samsung = shareSteps(today(), "adil", 5_174, noon, noon);
+    const legacy = { ...samsung, stepRace: { ...samsung.stepRace!, calendarDay: undefined } };
+    const mixed = shareSteps(legacy, "adil", 14_260, noon + 1, noon + 1);
+    for (const merged of [mergeAppState(world(samsung), world(mixed)), mergeAppState(world(mixed), world(samsung))]) {
+      assert.equal(merged.challenges[0].stepRace?.calendarDay, true);
+      assert.equal(getGameScores(merged).adil, 5);
+      const withdrawn = shareSteps(mixed, "adil", undefined, noon + 2, noon + 2);
+      assert.deepEqual(getGameScores(mergeAppState(merged, world(withdrawn))), zero);
     }
   });
 });

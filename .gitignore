@@ -7,6 +7,7 @@ dist
 .DS_Store
 *.log
 /artifacts/
+/.codex-attachments/
 /.local/
 *.keystore
 *.jks
