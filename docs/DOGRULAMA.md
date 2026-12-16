@@ -539,3 +539,14 @@ Pages ilk 50 saniyede eski sürümü gösterdiği için o aşamada bildirim gön
 - Android 16 emülatöründe 2.16.0 üzerine imzalı 2.17.0 kuruldu. İlk kurulum zamanı korundu ve çevrimdışı açılış başarılı oldu. Aynı Android sınıfı ayrı bir yerel deneme ekranında 1080 × 2400 ve 2400 × 1080 boyutlarını doldurdu. Durum ve gezinme çubukları gizlendi, çıkışta önceki görünüm geri geldi. Deneme ekranı video akışı içermiyordu.
 
 2.17.0 yayımlandı. `v2.17.0` etiketi `918a690` kaydını, Pages dalı `1c35af4` kaydını gösteriyor. Canlı sürüm `2.17.0-20261213184319823`. Ana sayfa, service worker, sürüm dosyası, kurulum bağlantısı ve son sürüm yönlendirmesi doğrulandı. İndirilen dosyanın boyutu ve SHA-256 özeti imzalı yerel APK ile eşleşti. Bildirim servisi 8 dünya için sürüm kaydı oluşturdu ve 2 telefona gönderim bildirdi. Bildirimlerin telefon ekranında görüntülendiği doğrulanmadı.
+
+## 2.18.0 Samsung Health günlük adımları ve süreli yarışlar
+
+16 Aralık 2026 tarihinde 427 istemci, 11 ses işlevi, 34 bildirim ve 10 yayın testi geçti. Android sürüm kodu 21 için 1.237 Java kontrolü, 52 medya gözlemci testi ve Android lint başarılı. Java kontrollerinin 697’si adım bağlantısını kapsıyor.
+
+- Benzetilmiş Health Connect ile 38 işlemde iki ayrı takvim günü, tek günlük yarış, izin iptali, boş sonuç ve sıfır adım denendi. Günlük sorgular yalnız Samsung Health kaynağını kullandı. Fiziksel bir Samsung telefondaki adım sayısıyla karşılaştırma yapılmadı.
+- İki kişinin deneme verileriyle daha düşük bir ölçümün yüksek toplamın yerini aldığı ve diğer kişinin puanının korunduğu doğrulandı. Kaynak değişiminde veri gelmeyince önceki seçim ve skor korundu. Günlük önizleme ortak puanı değiştirmedi.
+- 320, 390 ve 740 pikselde açık ve koyu temalarda 6 günlük yarış, 6 süreli yarış ve eski Android bağlantısı ile 6 geriye uyumluluk senaryosu geçti. Ay sonunda gece yarısı geçişi ayrıca denendi. Önizleme kapandı, yeni gün için ayrı paylaşım gerekti ve önceki yarışın adımları yeni güne taşınmadı. 23 ve 25 saat süren günlerin tarih sınırları ayrıca test edildi.
+- Geçici Android 16 emülatöründe çevrimdışı olarak 2.17.0 üzerine imzalı 2.18.0 kuruldu. İlk kurulum zamanı, uygulama kimliği ve veri dizini aynı kaldı. Uygulama açılmadı ve adım izni verilmedi.
+
+`v2.18.0` etiketi `89b3a03` kaydını, Pages dalı `b09b841` kaydını gösteriyor. Canlı sürüm `2.18.0-20261216182150784`. Ana sayfa, service worker, sürüm dosyası, kurulum bağlantısı ve son APK yönlendirmesi doğrulandı. İndirilen 7.108.313 baytlık dosyanın SHA-256 özeti imzalı yerel APK ile eşleşti. Bildirim servisi 8 dünya için sürüm kaydı oluşturdu ve 2 telefona gönderim bildirdi. Telefonlarda görünme doğrulanmadı.
