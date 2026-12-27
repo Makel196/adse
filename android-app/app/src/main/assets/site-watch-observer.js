@@ -28,7 +28,7 @@
   let castResource = {}, castCapture = null;
   let capturedResource = false;
   let observedSizes = [], nestedFrame = null, nestedDocument = null, observedWrapper = null;
-  let connected = !generic || main, offeredFrames = "";
+  let connected = !generic || main, offeredFrames = "", offeredAuto = null;
   const observedLoads = new Set();
   const observedRoots = new Map();
   const mutationOptions = { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "style", "hidden", "src", "controls", "slot"] };
@@ -128,14 +128,28 @@
       }
     }
     // A choice is by origin, never by an opaque stream URL or an arbitrary frame index.
-    const origins = choices.map(entry => entry.origin);
-    return choices.filter(({ origin }) => origins.indexOf(origin) === origins.lastIndexOf(origin)).slice(0, 8);
+    // One site's clearly largest frame is its player; equal frames remain ambiguous.
+    const area = ({ item }) => { const rect = item.getBoundingClientRect(); return rect.width * rect.height; };
+    return choices.filter(entry => choices.every(other => {
+      if (other === entry || other.origin !== entry.origin) return true;
+      entry.repeated = true;
+      return area(entry) >= area(other) * 1.5;
+    })).slice(0, 8);
   }
-  function offerEmbeds(frames) {
-    const unique = choices(frames).map(entry => entry.origin);
-    if (offeredFrames !== unique.join(" ")) {
-      offeredFrames = unique.join(" ");
-      post("embeds", { document: pickerId, origins: unique });
+  // The only full-screen capable embed on a page without another player needs no menu.
+  // Several players, a page video or a verification step still wait for the viewer's choice.
+  function onlyPlayer(entries, frames, scope) {
+    if (entries.length !== 1 || entries[0].repeated || scope?.videos.length ||
+        frames.some(item => visible(item) && (directEmbed(item.getAttribute("src")) || knownWrapper(item.getAttribute("src"))))) return null;
+    const { item, origin } = entries[0];
+    if (item.getAttribute("allowfullscreen") == null && !/(^|[\s;])fullscreen\b/.test(item.getAttribute("allow") ?? "")) return null;
+    return verificationFrames(document.documentElement, scope ?? { frames }).some(verificationVisible) ? null : origin;
+  }
+  function offerEmbeds(frames, scope) {
+    const entries = choices(frames), unique = entries.map(entry => entry.origin), auto = onlyPlayer(entries, frames, scope);
+    if (offeredFrames !== unique.join(" ") || offeredAuto !== auto) {
+      offeredFrames = unique.join(" "); offeredAuto = auto;
+      post("embeds", { document: pickerId, origins: unique, ...(auto ? { auto } : {}) });
     }
     return frames;
   }
@@ -512,7 +526,7 @@
   }
   function releasePick() {
     clearFrame();
-    picked = null; shell = legacyShell; offeredFrames = "";
+    picked = null; shell = legacyShell; offeredFrames = ""; offeredAuto = null;
     post("embed-gone", { document: pickerId });
     scheduleScan();
   }
@@ -541,7 +555,7 @@
     const scope = inspectPage(true);
     if (shell) {
       const frames = scope?.frames ?? Array.from(document.querySelectorAll?.("iframe") ?? []);
-      if (legacyShell && !picked && !focused) offerEmbeds(frames);
+      if (legacyShell && !picked && !focused) offerEmbeds(frames, scope);
       if (picked && (!frames.includes(picked.outer) || !picked.item.isConnected ||
         !visible(picked.outer) || !visible(picked.item) || frameOrigin(picked.item.getAttribute("src")) !== picked.origin ||
         picked.item !== picked.outer && picked.outer.contentDocument !== picked.item.ownerDocument)) return releasePick();
@@ -568,7 +582,7 @@
     }
     const elements = videoElements(scope);
     const container = generic ? null : document.getElementById("videoplayer");
-    const possibleFrames = generic && main && !focused ? offerEmbeds(scope.frames) : [];
+    const possibleFrames = generic && main && !focused ? offerEmbeds(scope.frames, scope) : [];
     observeSizes([...(container && !(container instanceof HTMLVideoElement) ? [container] : []), ...elements, ...possibleFrames]);
     const { selected, ambiguous: multiple } = selectedVideo(elements);
     if (video === selected && video?.isConnected) {

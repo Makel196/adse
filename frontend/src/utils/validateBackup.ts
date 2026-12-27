@@ -1,4 +1,4 @@
-import { MAX_STEP_TOTAL, RACE_DAY, validRaceWindow } from "./gameScores";
+import { MAX_MANUAL_STEPS, MAX_STEP_TOTAL, RACE_DAY, validRaceWindow } from "./gameScores";
 import type { CoupleAppState } from "@shared/types";
 
 const MAX_BACKUP_BYTES = 2 * 1024 * 1024;
@@ -96,6 +96,7 @@ const positive = number(Number.MIN_VALUE);
 const score = number(0, true);
 const partner = oneOf(["adil", "sevgi"]);
 const isPartner = (key: string) => key === "adil" || key === "sevgi";
+const currency = optional(oneOf(["TRY", "USD", "EUR", "XAU"]));
 const ratings = map(number(0, false, 5), isPartner);
 const month: Check = (value, path) => {
   if (typeof value !== "string" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(value)) {
@@ -145,14 +146,14 @@ const partnerProfiles: Check = (value, path) => {
 const validateStepRace: Check = (value, path) => {
   object({
     startedAt: timestamp, endsAt: timestamp, closedAt: optional(timestamp),
-    entries: map(object({ total: optional(number(0, true, MAX_STEP_TOTAL)), measuredAt: timestamp }), isPartner),
+    entries: map(object({ total: optional(number(0, true, MAX_STEP_TOTAL)), manual: optional(number(1, true, MAX_MANUAL_STEPS)), measuredAt: timestamp }), isPartner),
   })(value, path);
   const race = value as import("@shared/types").StepRace;
   const { startedAt, endsAt, closedAt, entries } = race;
   if (!validRaceWindow(race) || (closedAt !== undefined && closedAt < startedAt)) invalid(path, "yarış süresi geçersiz");
   for (const entry of Object.values(entries)) {
     if (entry && (entry.measuredAt < startedAt || entry.measuredAt > 8.64e15 ||
-      (entry.total !== undefined && entry.measuredAt > endsAt + RACE_DAY))) invalid(path, "ölçüm zamanı geçersiz");
+      ((entry.total !== undefined || entry.manual !== undefined) && entry.measuredAt > endsAt + RACE_DAY))) invalid(path, "ölçüm zamanı geçersiz");
   }
 };
 
@@ -182,6 +183,7 @@ const schema: Fields = {
     object({
       ...entity,
       amount: positive,
+      currency,
       monthKey: month,
       addedBy: partner,
       note: text,
@@ -195,6 +197,7 @@ const schema: Fields = {
       ...entity,
       title: nonemptyText,
       targetAmount: positive,
+      currency,
       icon: nonemptyText,
       accent: nonemptyText,
     }),
@@ -202,7 +205,8 @@ const schema: Fields = {
   ),
   monthlyTargets: (value, path) => {
     map(
-      object({ monthKey: month, amount: number(0), updatedAt: timestamp }),
+      object({ monthKey: month, amount: number(0), updatedAt: timestamp,
+        others: optional(map(number(0), (key) => ["USD", "EUR", "XAU"].includes(key))) }),
       (key) => /^\d{4}-(0[1-9]|1[0-2])$/.test(key),
     )(value, path);
     for (const [key, target] of Object.entries(
@@ -321,7 +325,10 @@ const schema: Fields = {
     true,
   ),
   loveNotes: array(
-    object({ ...entity, author: partner, text: nonemptyText, createdAt: date }),
+    object({ ...entity, author: partner, text: nonemptyText, createdAt: date, writtenAt: optional(timestamp),
+      reactions: optional(map(object({
+        id: optional(oneOf(["love", "adore", "touched", "hug", "laugh", "applause"])), at: timestamp,
+      }), isPartner)) }),
     true,
   ),
   lastModifiedAt: timestamp,

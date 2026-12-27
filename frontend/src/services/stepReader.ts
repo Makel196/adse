@@ -2,16 +2,19 @@ import type { StepRace } from "@shared/types";
 import { calendarWindow, MAX_STEP_TOTAL, RACE_DAY, validRaceWindow } from "../utils/gameScores";
 import { nativeAtLeast } from "./nativePlayerRuntime";
 
-export type StepAction = "connect" | "read" | "settings" | "disconnect" | "compare" | "connect-all" | "read-all";
-export type StepComparison = { status: "comparison"; samsungTotal: number | null; combinedTotal: number | null; measuredAt: number };
+export type StepAction = "connect" | "read" | "settings" | "disconnect";
+const sources = ["samsung", "phone", "other"] as const;
+/** The one app a total came from. Android packages before 2.19 read Samsung Health only and omit it. */
+export type StepSource = typeof sources[number];
 export type SamsungDays = { status: "days"; todayTotal: number | null; yesterdayTotal: number | null; dayStart: number; measuredAt: number };
 const responses = ["no-data", "permission", "unsupported", "unavailable", "busy", "cancelled", "settings", "disconnected", "error"] as const;
 type StepFailure = { status: typeof responses[number] | "update" | "timeout" };
-export type StepResult = StepComparison | { status: "ok"; total: number; measuredAt: number } | StepFailure;
+export type StepResult = { status: "ok"; total: number; measuredAt: number; source?: StepSource } | StepFailure;
 export type DailyResult = SamsungDays | StepFailure;
 export const hasStepReader = () => typeof navigator !== "undefined" && nativeAtLeast(navigator.userAgent, 14);
-export const hasStepComparison = () => typeof navigator !== "undefined" && nativeAtLeast(navigator.userAgent, 16);
 export const hasDailySteps = () => typeof navigator !== "undefined" && nativeAtLeast(navigator.userAgent, 18);
+/** From 2.19 a phone without Samsung Health can use one other source. Sources are never added together. */
+export const hasSingleSource = () => typeof navigator !== "undefined" && nativeAtLeast(navigator.userAgent, 19);
 
 function validCount(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= MAX_STEP_TOTAL;
@@ -42,18 +45,14 @@ export function requestDailySteps(signal: AbortSignal): Promise<DailyResult> {
     });
 }
 
-export function parseStepResult(data: unknown, request: string, race: StepRace, now: number, action: StepAction = "read"): StepResult | null {
+export function parseStepResult(data: unknown, request: string, race: StepRace, now: number): StepResult | null {
   if (!data || typeof data !== "object") return null;
-  const { request: id, status, total, measuredAt, samsungTotal, combinedTotal } = data as Record<string, unknown>;
+  const { request: id, status, total, measuredAt, source } = data as Record<string, unknown>;
   if (id !== request) return null;
   if (typeof measuredAt === "number" && Number.isSafeInteger(measuredAt) && measuredAt >= race.startedAt &&
       measuredAt <= race.endsAt + RACE_DAY && measuredAt <= now + 60_000) {
-    if (action === "compare" && status === "comparison" &&
-        (samsungTotal === null || validCount(samsungTotal)) && (combinedTotal === null || validCount(combinedTotal))) {
-      return { status, samsungTotal, combinedTotal, measuredAt };
-    }
-    if (status === "ok" && (action === "read" || action === "read-all" || action === "connect" || action === "connect-all") &&
-        validCount(total)) return { status, total, measuredAt };
+    const known = sources.find(item => item === source);
+    if (status === "ok" && validCount(total)) return { status, total, measuredAt, ...(known ? { source: known } : {}) };
   }
   return { status: responses.find(code => code === status) ?? "error" };
 }
@@ -63,13 +62,10 @@ export function requestSteps(action: StepAction, race: StepRace, signal?: AbortS
   if (!hasStepReader()) return Promise.resolve({ status: "update" });
   if (race.calendarDay) {
     if (!hasDailySteps()) return Promise.resolve({ status: "update" });
-    if (action === "compare" || action === "read-all" || action === "connect-all" ||
-        (action !== "disconnect" && !matchesLocalDay(race))) return Promise.resolve({ status: "error" });
+    if (action !== "disconnect" && !matchesLocalDay(race)) return Promise.resolve({ status: "error" });
   }
-  if ((action === "compare" || action === "read-all" || action === "connect-all") && !hasStepComparison())
-    return Promise.resolve({ status: "update" });
   if (!validRaceWindow(race)) return Promise.resolve({ status: "error" });
-  return send<StepResult>(action, race, signal, (data, id) => parseStepResult(data, id, race, Date.now(), action));
+  return send<StepResult>(action, race, signal, (data, id) => parseStepResult(data, id, race, Date.now()));
 }
 
 function send<T extends StepResult | DailyResult>(action: StepAction | "days",

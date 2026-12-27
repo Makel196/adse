@@ -25,12 +25,17 @@ import {
   rotateCloudInvite,
   makeRecoveryKeyCloud,
   recoverDeviceCloud,
+  deleteAccountCloud,
+  blockPartnerCloud,
+  reportPartnerCloud,
+  type PartnerReport,
   subscribeRoomPresence,
   type CloudConfig,
   type CloudRoom,
   type CloudUser,
   type CloudPresence,
 } from "@/services/cloudService";
+import { clearDeviceRecords } from "@/services/storageService";
 import { playSound } from "@/services/soundService";
 import { isPlayerQuiet } from "@/services/playerQuietService";
 import { deactivateNotificationDevice, unregisterCurrentNotificationDevice } from "@/services/notificationService";
@@ -79,6 +84,10 @@ interface CloudAccount {
   rotateInvite: () => Promise<string>;
   makeRecoveryKey: () => Promise<string>;
   recoverDevice: (key: string) => Promise<void>;
+  /** Removes the account and this device's records, then restarts the app. */
+  deleteAccount: () => Promise<void>;
+  blockPartner: () => Promise<void>;
+  reportPartner: (report: PartnerReport) => Promise<void>;
 }
 const CloudContext = createContext<CloudAccount | null>(null);
 function isNetworkOnline(): boolean {
@@ -658,6 +667,54 @@ export function CloudProvider({ children }: { children: ReactNode }) {
       if (current()) setLoading(false);
     }
   }, [rememberVerifiedRoom]);
+  const blockPartner = useCallback(async () => {
+    requireNetwork();
+    const room = roomRef.current;
+    if (!room) throw staleAction();
+    const action = ++operations.current;
+    generation.current += 1;
+    const owner = accountEpoch.current.capture();
+    const expectedConfig = configRef.current;
+    const current = () =>
+      action === operations.current &&
+      expectedConfig === configRef.current &&
+      accountEpoch.current.current(owner);
+    const next = await blockPartnerCloud(room.id);
+    if (!current()) throw staleAction();
+    try {
+      const initial = await readCloudRoomState(next.id);
+      if (!current() || !expectedConfig || !owner.userId) throw staleAction();
+      rememberCloudRoomState(
+        { project: expectedConfig.url, userId: owner.userId, roomId: next.id }, initial,
+      );
+      generation.current += 1;
+      roomRef.current = next;
+      setRoom(next);
+      rememberVerifiedRoom(next);
+    } catch {
+      // The block itself is done; opening the new world follows the normal retry path.
+      if (current()) await refresh();
+    }
+  }, [refresh, rememberVerifiedRoom]);
+  const reportPartner = useCallback(async (report: PartnerReport) => {
+    requireNetwork();
+    const room = roomRef.current;
+    if (!room) throw staleAction();
+    await reportPartnerCloud(room.id, report);
+  }, []);
+  const deleteAccount = useCallback(async () => {
+    requireNetwork();
+    await deleteAccountCloud(roomRef.current?.id ?? null);
+    // Nothing below may hide that the account is gone.
+    deactivateNotificationDevice();
+    operations.current += 1;
+    generation.current += 1;
+    pendingAuth.current = { kind: "signout" };
+    try { await signOutCloud(); } catch { /* The session no longer has an account. */ }
+    invalidateOfflineWorld();
+    clearDeviceRecords();
+    window.location.reload();
+  }, [invalidateOfflineWorld]);
   return (
     <CloudContext.Provider
       value={{
@@ -682,6 +739,9 @@ export function CloudProvider({ children }: { children: ReactNode }) {
         rotateInvite,
         makeRecoveryKey,
         recoverDevice,
+        deleteAccount,
+        blockPartner,
+        reportPartner,
       }}
     >
       {children}

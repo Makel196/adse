@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import {
   daysBetween,
   daysUntilNextOccurrence,
-  formatCurrencyTRY,
   formatMonthLabel,
   parseSavingAmount,
   shiftMonthKey,
 } from "./format";
+import { formatMoney } from "./money";
 
 describe("format yardimcilari", () => {
   it("ay anahtarlarini dogru kaydirir ve Turkce bicimlendirir", () => {
@@ -18,9 +18,9 @@ describe("format yardimcilari", () => {
   });
 
   it("para birimini TL olarak bicimlendirir", () => {
-    assert.equal(formatCurrencyTRY(2750), "2.750 ₺");
-    assert.equal(formatCurrencyTRY(123.45), "123,45 ₺");
-    assert.equal(formatCurrencyTRY(0.1 + 0.2), "0,3 ₺");
+    assert.equal(formatMoney(2750), "2.750 ₺");
+    assert.equal(formatMoney(123.45), "123,45 ₺");
+    assert.equal(formatMoney(0.1 + 0.2), "0,3 ₺");
   });
 
   it("telefon klavyesindeki virgül, nokta ve Türkçe binlik ayraçlarını okur", () => {

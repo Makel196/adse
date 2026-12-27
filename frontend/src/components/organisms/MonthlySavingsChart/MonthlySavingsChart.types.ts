@@ -1,3 +1,5 @@
+import type { SavingCurrency } from "@shared/types";
+
 export interface MonthlyBarPoint {
   monthKey: string;
   label: string;
@@ -7,4 +9,5 @@ export interface MonthlyBarPoint {
 
 export interface MonthlySavingsChartProps {
   points: MonthlyBarPoint[];
+  currency: SavingCurrency;
 }

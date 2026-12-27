@@ -17,11 +17,15 @@ import type {
   PartnerId,
   PlaceCategory,
   QuizRound,
+  ReactionId,
+  SavingCurrency,
 } from "@shared/types";
 import { APP_STATE_VERSION, createInitialAppState } from "@shared/constants";
 import type { TabId } from "@/constants/navigation";
 import { createId } from "@/utils/id";
-import { adjustChallenge, createStepRace, currentSeason, resetChallenge, resetScores, shareSteps } from "@/utils/gameScores";
+import { currencyOf, withTargetAmount } from "@/utils/money";
+import { reactToNote, stampWords } from "@/utils/reactions";
+import { adjustChallenge, createStepRace, currentSeason, resetChallenge, resetScores, setManualSteps, shareSteps } from "@/utils/gameScores";
 import { quizDraftError, REFLEX_WINDOW_MS } from "@/utils/miniGameRules";
 import { planActivity, type ActivityDraft } from "@/utils/activityIdeas";
 import { getTodayCalendarDate } from "@/utils/calendar";
@@ -103,20 +107,28 @@ interface AppContextValue {
     genre: string;
     note: string;
   }) => void;
+  updateMovie: (id: string, input: {
+    title: string;
+    mediaType: MovieMediaType;
+    genre: string;
+    note: string;
+  }) => boolean;
   setMovieStatus: (id: string, status: MovieStatus) => void;
   rateMovie: (id: string, rating: number) => void;
   deleteMovie: (id: string) => void;
   addSavingEntry: (input: {
     amount: number;
+    currency: SavingCurrency;
     monthKey: string;
     note: string;
     goalId?: string;
   }) => void;
   deleteSavingEntry: (id: string) => void;
-  setMonthlyTarget: (monthKey: string, amount: number) => void;
+  setMonthlyTarget: (monthKey: string, amount: number, currency: SavingCurrency) => void;
   addSavingGoal: (input: {
     title: string;
     targetAmount: number;
+    currency: SavingCurrency;
     icon: string;
     accent: string;
   }) => void;
@@ -137,6 +149,7 @@ interface AppContextValue {
   resetChallengeScore: (id: string) => void;
   startStepRace: (days: number | "today") => void;
   updateStepRace: (id: string, total: number | undefined, measuredAt: number) => void;
+  setManualStepCount: (id: string, steps: number) => void;
   finishStepRace: (id: string) => void;
   recordReflexScore: (ms: number) => boolean;
   createQuizRound: (input: {
@@ -174,6 +187,7 @@ interface AppContextValue {
   deleteSpecialDate: (id: string) => void;
   addLoveNote: (text: string) => void;
   updatePoem: (id: string, input: PoemContent) => boolean;
+  reactToLoveNote: (id: string, reaction: ReactionId) => void;
   deleteLoveNote: (id: string) => void;
   addMusic: (input: MusicContent) => boolean;
   updateMusic: (id: string, input: MusicContent) => boolean;
@@ -694,6 +708,24 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentPartner, mutateState, notify],
   );
 
+  const updateMovie = useCallback((id: string, input: { title: string; mediaType: MovieMediaType; genre: string; note: string }): boolean => {
+    const title = input.title.trim();
+    if (!title) return false;
+    if (!stateRef.current.movies.some((movie) => movie.id === id && !movie.deleted)) {
+      notify("Bu film artık rafınızda değil.", "danger");
+      return false;
+    }
+    mutateState((prev) => ({
+      ...prev,
+      movies: prev.movies.map((movie) => movie.id === id ? {
+        ...movie, title, mediaType: input.mediaType, genre: input.genre.trim() || "Genel", note: input.note.trim(),
+        updatedAt: Math.max(Date.now(), movie.updatedAt + 1),
+      } : movie),
+    }));
+    notify("Film güncellendi.", "success");
+    return true;
+  }, [mutateState, notify]);
+
   const setMovieStatus = useCallback(
     (id: string, status: MovieStatus) => {
       const now = Date.now();
@@ -751,22 +783,25 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const addSavingEntry = useCallback(
     (input: {
       amount: number;
+      currency: SavingCurrency;
       monthKey: string;
       note: string;
       goalId?: string;
     }) => {
       if (!Number.isFinite(input.amount) || input.amount < 0.01) return;
       const now = Date.now();
+      const goal = stateRef.current.savingGoals.find((item) => item.id === input.goalId);
       mutateState((prev) => ({
         ...prev,
         savingEntries: [
           {
             id: createId("sav"),
             amount: Math.round(input.amount * 100) / 100,
+            ...(input.currency === "TRY" ? {} : { currency: input.currency }),
             monthKey: input.monthKey,
             addedBy: currentPartner,
             note: input.note.trim() || "Ortak birikim",
-            goalId: input.goalId || undefined,
+            goalId: goal && currencyOf(goal) === input.currency ? goal.id : undefined,
             createdAt: getTodayCalendarDate(new Date(now)),
             updatedAt: now,
           },
@@ -793,18 +828,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   );
 
   const setMonthlyTarget = useCallback(
-    (monthKey: string, amount: number) => {
+    (monthKey: string, amount: number, currency: SavingCurrency) => {
       if (!Number.isFinite(amount) || amount < 0.01) return;
       const now = Date.now();
       mutateState((prev) => ({
         ...prev,
         monthlyTargets: {
           ...prev.monthlyTargets,
-          [monthKey]: {
-            monthKey,
-            amount: Math.round(amount * 100) / 100,
-            updatedAt: now,
-          },
+          [monthKey]: withTargetAmount(prev.monthlyTargets[monthKey], monthKey, currency, Math.round(amount * 100) / 100, now),
         },
       }));
       notify("Aylık hedef güncellendi!", "success");
@@ -816,6 +847,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     (input: {
       title: string;
       targetAmount: number;
+      currency: SavingCurrency;
       icon: string;
       accent: string;
     }) => {
@@ -829,6 +861,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
             id: createId("goal"),
             title: input.title.trim(),
             targetAmount: Math.round(input.targetAmount * 100) / 100,
+            ...(input.currency === "TRY" ? {} : { currency: input.currency }),
             icon: input.icon,
             accent: input.accent,
             updatedAt: now,
@@ -927,6 +960,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const updateStepRace = useCallback((id: string, total: number | undefined, measuredAt: number) => {
     editChallenge(id, item => shareSteps(item, currentPartner, total, measuredAt, Date.now()));
   }, [currentPartner, editChallenge]);
+
+  const setManualStepCount = useCallback((id: string, steps: number) => {
+    editChallenge(id, item => setManualSteps(item, currentPartner, steps, Date.now()));
+    notify(steps ? "Elle eklediğin adımlar kaydedildi." : "Elle eklediğin adımlar kaldırıldı.", "success");
+  }, [currentPartner, editChallenge, notify]);
 
   const finishStepRace = useCallback((id: string) => {
     const now = Date.now();
@@ -1292,12 +1330,20 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     mutateState((prev) => ({
       ...prev,
       loveNotes: prev.loveNotes.map((note) => note.id === id ? {
-        ...note, text, updatedAt: Math.max(Date.now(), prev.lastModifiedAt + 1, note.updatedAt + 1),
+        ...note, text, ...stampWords(Math.max(Date.now(), prev.lastModifiedAt + 1, note.updatedAt + 1), note),
       } : note),
     }));
     notify("Şiiriniz güncellendi.", "success", "note");
     return true;
   }, [mutateState, notify]);
+
+  const reactToLoveNote = useCallback((id: string, reaction: ReactionId) => {
+    mutateState((prev) => ({
+      ...prev,
+      loveNotes: prev.loveNotes.map((note) => note.id === id ? reactToNote(note, currentPartner, reaction, Date.now()) : note),
+    }));
+    playSound("heart");
+  }, [currentPartner, mutateState]);
 
   const deleteLoveNote = useCallback(
     (id: string) => {
@@ -1467,6 +1513,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updateMood,
       sendMissYouPing,
       addMovie,
+      updateMovie,
       setMovieStatus,
       rateMovie,
       deleteMovie,
@@ -1478,7 +1525,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addChallenge,
       incrementChallengeScore,
       deleteChallenge,
-      resetGameScores, resetChallengeScore, startStepRace, updateStepRace, finishStepRace,
+      resetGameScores, resetChallengeScore, startStepRace, updateStepRace, setManualStepCount, finishStepRace,
       recordReflexScore,
       createQuizRound,
       answerQuizRound,
@@ -1496,6 +1543,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteSpecialDate,
       addLoveNote,
       updatePoem,
+      reactToLoveNote,
       deleteLoveNote,
       addMusic,
       updateMusic,
@@ -1531,6 +1579,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       updateMood,
       sendMissYouPing,
       addMovie,
+      updateMovie,
       setMovieStatus,
       rateMovie,
       deleteMovie,
@@ -1542,7 +1591,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       addChallenge,
       incrementChallengeScore,
       deleteChallenge,
-      resetGameScores, resetChallengeScore, startStepRace, updateStepRace, finishStepRace,
+      resetGameScores, resetChallengeScore, startStepRace, updateStepRace, setManualStepCount, finishStepRace,
       recordReflexScore,
       createQuizRound,
       answerQuizRound,
@@ -1560,6 +1609,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       deleteSpecialDate,
       addLoveNote,
       updatePoem,
+      reactToLoveNote,
       deleteLoveNote,
       addMusic,
       updateMusic,

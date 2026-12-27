@@ -20,9 +20,14 @@ export interface MovieItem {
   deleted?: boolean;
 }
 
+/** XAU is grams of gold. */
+export type SavingCurrency = "TRY" | "USD" | "EUR" | "XAU";
+
 export interface SavingEntry {
   id: string;
   amount: number;
+  // Missing on lira records, including everything saved before currencies existed.
+  currency?: SavingCurrency;
   monthKey: string;
   addedBy: PartnerId;
   note: string;
@@ -36,6 +41,7 @@ export interface SavingGoal {
   id: string;
   title: string;
   targetAmount: number;
+  currency?: SavingCurrency;
   icon: string;
   accent: string;
   updatedAt: number;
@@ -44,7 +50,9 @@ export interface SavingGoal {
 
 export interface MonthlyTarget {
   monthKey: string;
+  // Lira target. Other currencies have their own targets.
   amount: number;
+  others?: Partial<Record<Exclude<SavingCurrency, "TRY">, number>>;
   updatedAt: number;
 }
 
@@ -57,6 +65,14 @@ export interface ScoreSeason {
   scores: GameScores;
 }
 
+export interface StepEntry {
+  // Read from one health source. Each reading replaces the last.
+  total?: number;
+  // Typed in for walks without the phone. Readings never change it, and it is shown separately.
+  manual?: number;
+  measuredAt: number;
+}
+
 export interface StepRace {
   // Samsung-only day in the creator's time zone. Both phones use the same instants.
   calendarDay?: true;
@@ -64,7 +80,7 @@ export interface StepRace {
   endsAt: number;
   closedAt?: number;
   // A missing total marks a withdrawn contribution. No health records are stored.
-  entries: Partial<Record<PartnerId, { total?: number; measuredAt: number }>>;
+  entries: Partial<Record<PartnerId, StepEntry>>;
 }
 
 export interface ChallengeItem {
@@ -154,10 +170,16 @@ export interface SpecialDateItem {
   deleted?: boolean;
 }
 
+export type ReactionId = "love" | "adore" | "touched" | "hug" | "laugh" | "applause";
+
 export interface LoveNoteItem {
   id: string;
   author: PartnerId;
   text: string;
+  // Set by the first reaction. updatedAt then also moves with reactions.
+  writtenAt?: number;
+  // A missing id marks a reaction that was taken back.
+  reactions?: Partial<Record<PartnerId, { id?: ReactionId; at: number }>>;
   createdAt: string;
   updatedAt: number;
   deleted?: boolean;

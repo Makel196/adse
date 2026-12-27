@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
-import { createBuildOptions, readPublicCloudConfig, validateAndroidRelease } from "./build.mjs";
+import { createBuildOptions, readLegal, readPublicCloudConfig, renderLegalPage, validateAndroidRelease } from "./build.mjs";
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "adse-build-check-"));
 const envFile = path.join(scratch, "public.env");
@@ -27,6 +27,21 @@ test("published Android metadata matches the native runtime and APK build defaul
   assert.equal(release.versionCode, Number(androidBuild.match(/\$VersionCode\s*=\s*(\d+)/)?.[1]));
   assert.ok(release.version === release.runtimeVersion || release.version.startsWith(`${release.runtimeVersion}.`));
   assert.deepEqual(validateAndroidRelease(release), release);
+});
+
+test("public account pages show the configured contact and leave no placeholder", () => {
+  const cloud = { url: validEnv.ADSE_SUPABASE_URL, publishableKey: publicKey };
+  assert.equal(typeof readLegal().contactEmail, "string");
+  for (const name of ["gizlilik.html", "sartlar.html", "hesap-sil.html"]) {
+    const source = fs.readFileSync(new URL(`../public/${name}`, import.meta.url), "utf8");
+    const page = renderLegalPage(source, cloud, { operator: "<b>Ad</b>", contactEmail: "destek@example.com" });
+    assert.ok(page.includes("mailto:destek@example.com") && !page.includes("<b>Ad</b>"));
+    for (const text of [page, renderLegalPage(source, cloud, { operator: "", contactEmail: "" })])
+      assert.doesNotMatch(text, /ADSE_(?:CONTACT|OPERATOR|LOST_KEY|SUPABASE)/);
+  }
+  fs.writeFileSync(envFile, JSON.stringify({ operator: "A", contactEmail: '"><script>@x.y' }));
+  assert.throws(() => readLegal(envFile), /legal\.json/);
+  fs.unlinkSync(envFile);
 });
 
 test("installer releases require a bounded hash, size and immutable matching APK URL", () => {

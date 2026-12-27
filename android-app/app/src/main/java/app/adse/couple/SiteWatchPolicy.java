@@ -118,6 +118,19 @@ public final class SiteWatchPolicy {
             return !direct && resource(address);
         }
     }
+    /** At most two automatic selections of one player, and six in all, for an opened film. */
+    static final class AutoEmbeds {
+        private final Map<String,Integer> tried = new HashMap<>();
+        private int total;
+        boolean allow(String origin) {
+            int count = tried.getOrDefault(origin,0);
+            if (!embedOrigin(origin) || count >= 2 || total >= 6) return false;
+            tried.put(origin,count+1); total++;
+            return true;
+        }
+        void stop() { total=6; }
+        void reset() { tried.clear(); total=0; }
+    }
     public static boolean allowedOrigin(String value) { return origins().contains(value); }
     public static boolean playerOrigin(String value) { return "https://hdfilmcehennemi.mobi".equals(value) || "https://www.hdfilmcehennemi.mobi".equals(value); }
     public static boolean navigation(String value, String initial, boolean mainFrame) {

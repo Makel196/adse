@@ -6,15 +6,17 @@ import { Input } from "@/components/atoms/Input";
 import { Surface } from "@/components/atoms/Surface";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { CloudAccess } from "@/components/organisms/CloudAccess";
+import { SafetySettings } from "@/components/organisms/SafetySettings";
 import { SoundSettings } from "@/components/organisms/SoundSettings";
 import { ThemeSettings } from "@/components/organisms/ThemeSettings";
 import { colors } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { getCoupleName, getPartners } from "@/utils/partners";
+import { onOpenReport } from "@/utils/safety";
 import type { PartnerId } from "@shared/types";
 
-type Page = "general" | "connect" | "backup";
+type Page = "general" | "connect" | "backup" | "safety";
 export function SyncSettingsSheet() {
   const {
     state,
@@ -52,6 +54,13 @@ export function SyncSettingsSheet() {
   const canUseBackup =
     !cloud.configured || (!!cloud.user && !!cloud.room && !cloud.loading);
   const [page, setPage] = useState<Page>("general");
+  const [reportNote, setReportNote] = useState<string>();
+  const reporting = useRef(false);
+  useEffect(() => onOpenReport(noteId => {
+    reporting.current = true;
+    setReportNote(noteId);
+    setSyncSheetOpen(true);
+  }), [setSyncSheetOpen]);
   const [dateDraft, setDateDraft] = useState({
     scope,
     text: state.relationshipStartDate,
@@ -79,7 +88,9 @@ export function SyncSettingsSheet() {
       setStartDate(state.relationshipStartDate);
       const currentNames = { adil: state.partnerProfiles?.adil?.name ?? "", sevgi: state.partnerProfiles?.sevgi?.name ?? "" };
       setNamesDraft({ scope, original: currentNames, values: currentNames });
-      setPage("general");
+      setPage(reporting.current ? "safety" : "general");
+      if (!reporting.current) setReportNote(undefined);
+      reporting.current = false;
     }
   }, [syncSheetOpen]);
   async function exportBackup() {
@@ -104,7 +115,9 @@ export function SyncSettingsSheet() {
           ? "Bizim dünyamız"
           : page === "connect"
             ? "Birlikte kullanalım"
-            : "Anılarımızı sakla"
+            : page === "safety"
+              ? "Güvenlik ve gizlilik"
+              : "Anılarımızı sakla"
       }
       onClose={() => setSyncSheetOpen(false)}
     >
@@ -252,7 +265,19 @@ export function SyncSettingsSheet() {
               <Icon name="chevron-right" size={18} />
             </div>
           </Surface>
+          <Surface onClick={() => { setReportNote(undefined); setPage("safety"); }} padding={18}>
+            <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+              <Icon name="user" size={25} />
+              <span style={{ flex: 1, fontSize: 14, fontWeight: 700 }}>
+                Güvenlik ve gizlilik
+              </span>
+              <Icon name="chevron-right" size={18} />
+            </div>
+          </Surface>
         </>
+      )}
+      {page === "safety" && (
+        <SafetySettings key={reportNote ?? ""} noteId={reportNote} onDone={() => setSyncSheetOpen(false)} />
       )}
       {page === "connect" && (
         <CloudAccess embedded onDone={() => setSyncSheetOpen(false)} />

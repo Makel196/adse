@@ -44,6 +44,7 @@ export function MoviesScreen() {
     state,
     activePartner,
     addMovie,
+    updateMovie,
     setMovieStatus,
     rateMovie,
     deleteMovie,
@@ -55,6 +56,7 @@ export function MoviesScreen() {
   const [filter, setFilter] = useState<MovieFilter>("watchlist");
   const [search, setSearch] = useState("");
   const [addOpen, setAddOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [pickedMovie, setPickedMovie] = useState<MovieItem | null>(null);
   const [title, setTitle] = useState("");
   const [mediaType, setMediaType] = useState<MovieMediaType>("film");
@@ -89,24 +91,41 @@ export function MoviesScreen() {
     const pool = activeMovies.filter((m) => m.status !== "watched");
     if (!pool.length) {
       notify("Önce izlemek istediğiniz bir film ekleyin.");
-      setAddOpen(true);
+      openForm();
       return;
     }
     setPickedMovie(pool[Math.floor(Math.random() * pool.length)]);
   }
 
-  function handleCreate() {
+  function openForm(movie?: MovieItem) {
+    // A new title keeps an unfinished draft. Leaving an edit clears its fields.
+    if (movie || editingId) {
+      setTitle(movie?.title ?? "");
+      setMediaType(movie?.mediaType ?? "film");
+      setGenre(movie?.genre ?? "");
+      setNote(movie?.note ?? "");
+    }
+    setEditingId(movie?.id ?? null);
+    setAddOpen(true);
+  }
+
+  function handleSave() {
     if (!title.trim()) {
       notify("Film veya dizi adını yazın.", "danger");
       return;
     }
-    addMovie({ title, mediaType, genre, note });
+    if (editingId) {
+      if (!updateMovie(editingId, { title, mediaType, genre, note })) return;
+    } else {
+      addMovie({ title, mediaType, genre, note });
+      setFilter("watchlist");
+      setSearch("");
+    }
+    setEditingId(null);
     setTitle("");
     setGenre("");
     setNote("");
     setMediaType("film");
-    setFilter("watchlist");
-    setSearch("");
     setAddOpen(false);
   }
 
@@ -213,7 +232,7 @@ export function MoviesScreen() {
           variant="primary"
           size="sm"
           icon="plus"
-          onClick={() => setAddOpen(true)}
+          onClick={() => openForm()}
         >
           Yeni ekle
         </Button>
@@ -259,7 +278,7 @@ export function MoviesScreen() {
               : "Aklınızdaki filmi ekleyin; sonra birlikte izleyip kendi yıldızlarınızı verin."
           }
           actionLabel={search ? "Aramayı temizle" : "İlk filmimizi ekle"}
-          onAction={search ? () => setSearch("") : () => setAddOpen(true)}
+          onAction={search ? () => setSearch("") : () => openForm()}
         />
       ) : (
         filtered.map((movie, index) => {
@@ -315,6 +334,23 @@ export function MoviesScreen() {
                       {partners[movie.addedBy].name} ekledi
                     </span>
                   </div>
+                  <Squircle
+                    as="button"
+                    type="button"
+                    radius={radii.control}
+                    background={colors.background}
+                    aria-label={`${movie.title} filmini düzenle`}
+                    onClick={() => openForm(movie)}
+                    style={{
+                      width: 44,
+                      height: 44,
+                      flexShrink: 0,
+                      display: "grid",
+                      placeItems: "center",
+                    }}
+                  >
+                    <Icon name="edit" size={18} />
+                  </Squircle>
                   <Squircle
                     as="button"
                     type="button"
@@ -442,7 +478,7 @@ export function MoviesScreen() {
       {watchUrl !== null && <WatchTogetherSheet initialUrl={watchUrl} onClose={() => setWatchUrl(null)} />}
       <BottomSheet
         open={addOpen}
-        title="Film rafımıza ekle"
+        title={editingId ? "Filmi düzenle" : "Film rafımıza ekle"}
         onClose={() => setAddOpen(false)}
       >
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -478,8 +514,8 @@ export function MoviesScreen() {
           onChange={setNote}
           maxLength={1000}
         />
-        <Button variant="primary" fullWidth icon="plus" onClick={handleCreate}>
-          Rafımıza ekle
+        <Button variant="primary" fullWidth icon={editingId ? "check" : "plus"} onClick={handleSave}>
+          {editingId ? "Değişiklikleri kaydet" : "Rafımıza ekle"}
         </Button>
       </BottomSheet>
       <BottomSheet

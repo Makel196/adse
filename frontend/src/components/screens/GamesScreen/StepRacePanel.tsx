@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { PartnerId, StepRace } from "@shared/types";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
+import { Input } from "@/components/atoms/Input";
 import { ProgressBar } from "@/components/atoms/ProgressBar";
 import { Squircle } from "@/components/atoms/Squircle";
 import { Surface } from "@/components/atoms/Surface";
@@ -9,9 +10,9 @@ import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 import { notificationTargetId } from "@/hooks/useNotificationTarget";
-import { hasDailySteps, hasStepComparison, hasStepReader, matchesLocalDay, requestDailySteps, type DailyResult, type StepResult } from "@/services/stepReader";
+import { hasDailySteps, hasSingleSource, hasStepReader, matchesLocalDay, requestDailySteps, type DailyResult, type StepResult, type StepSource } from "@/services/stepReader";
 import { orderedWalks, useStepControls, type Walk } from "@/store/StepSync";
-import { calendarWindow, canRefreshRace, canStartToday, isRunning, RACE_DAYS, STEPS_PER_POINT } from "@/utils/gameScores";
+import { calendarWindow, canRefreshRace, canStartToday, isRunning, MAX_MANUAL_STEPS, RACE_DAYS, stepCount, STEPS_PER_POINT } from "@/utils/gameScores";
 import { INSTALL_PAGE_URL } from "@/utils/installLinks";
 import { getPartners } from "@/utils/partners";
 
@@ -21,16 +22,14 @@ const shortDate = new Intl.DateTimeFormat("tr-TR", { day: "numeric", month: "sho
 const stack: CSSProperties = { display: "grid", gridTemplateColumns: "minmax(0,1fr)", gap: 12 };
 const row: CSSProperties = { display: "flex", alignItems: "center", gap: 9, minWidth: 0 };
 const hint: CSSProperties = { margin: 0, fontSize: 12, lineHeight: 1.6, color: colors.textSecondary };
-const feedback: Record<StepResult["status"] | "no-alternative" | "no-samsung", string> = {
+const feedback: Record<StepResult["status"] | "recount", string> = {
   ok: "Son kontrol",
-  comparison: "Kaynaklar karşılaştırıldı",
-  "no-alternative": "Health Connect toplamı alınamadı. Samsung Health ile devam ediyorsun.",
-  "no-samsung": "Samsung Health’ten veri gelmedi. Kaynak ve puan değişmedi. Eşitledikten sonra tekrar dene.",
-  "no-data": "Samsung Health’ten yeni veri gelmedi. Varsa son paylaştığın toplam korunuyor. Eşitleyip tekrar dene.",
+  recount: "Önceki toplamın birden fazla uygulamayı birlikte saymış olabilir. Yeniden bağlan, adımların tek kaynaktan sayılsın.",
+  "no-data": "Sağlık uygulamandan yeni veri gelmedi. Varsa son paylaştığın toplam korunuyor. Eşitleyip tekrar dene.",
   permission: "Adım okuma izni verilmedi. Health Connect’te ADSE’nin adım iznini kontrol et.",
   unsupported: "Bu cihazda Health Connect kullanılamıyor. Desteklenen bir Android telefondan bağlanabilirsin.",
   unavailable: "Health Connect’i yükle veya güncelle, ardından tekrar bağlan.",
-  error: "Adım sayısı okunamadı. Samsung Health ile Health Connect bağlantısını kontrol et.",
+  error: "Adım sayısı okunamadı. Sağlık uygulamanın Health Connect bağlantısını kontrol et.",
   busy: "Başka bir izin işlemi sürüyor. Birazdan tekrar dene.",
   cancelled: "Okuma iptal edildi. Tekrar deneyebilirsin.",
   disconnected: "Bu telefonda adım paylaşımı durdu.",
@@ -38,6 +37,11 @@ const feedback: Record<StepResult["status"] | "no-alternative" | "no-samsung", s
   update: "Adımları bağlamak için güncel Android uygulamasını kur.",
   timeout: "Telefondan yanıt alınamadı. İzinleri kontrol edip yeniden dene.",
 };
+
+const sourceNames: Record<StepSource, string> = {
+  samsung: "Samsung Health", phone: "Telefonun adım sayacı", other: "Bağlı sağlık uygulaman",
+};
+const singleSource = "Samsung Health varsa yalnız o okunur. Yoksa en çok adımı kaydeden tek uygulama sayılır. Kaynaklar birbirine eklenmez.";
 
 function remaining(ms: number) {
   const minutes = Math.max(1, Math.ceil(ms / 60_000));
@@ -56,10 +60,11 @@ function StepSetup() {
       : <a href={INSTALL_PAGE_URL} target="_blank" rel="noopener noreferrer" style={{ ...row, fontSize: 13, minHeight: 44, fontWeight: 800, color: colors.primary }}>Android’e kur</a>}
   </Squircle>;
   return <details>
-    <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700, paddingBlock: 13 }}>Samsung Health nasıl bağlanır?</summary>
+    <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700, paddingBlock: 13 }}>{hasSingleSource() ? "Adımlar nasıl bağlanır?" : "Samsung Health nasıl bağlanır?"}</summary>
     <ol style={{ ...hint, paddingInlineStart: 18 }}>
       <li>Samsung Health’te Ayarlar → Health Connect bölümünü aç.</li>
       <li>Uygulama izinlerinde Samsung Health’in adım yazmasına izin ver.</li>
+      {hasSingleSource() && <li>Samsung kullanmıyorsan adım uygulamanın Health Connect’e adım yazmasına izin ver.</li>}
       <li>Yarışta bağlan düğmesine dokun ve ADSE’ye adım okuma izni ver. İkiniz de kendi telefonunuzda bu adımları uygulayın.</li>
     </ol>
   </details>;
@@ -98,7 +103,7 @@ function DailySteps() {
     <div style={{ ...stack, gap: 9 }}>
       <div style={row}>
         <Icon name="steps" size={24} />
-        <strong style={{ fontSize: 15 }}>Samsung Health · Günlük adımlarım</strong>
+        <strong style={{ fontSize: 15 }}>{hasSingleSource() ? "Günlük adımlarım" : "Samsung Health · Günlük adımlarım"}</strong>
       </div>
       {result?.status === "days" ? <>
         <div role="status" style={{ display: "grid", gridTemplateColumns: "repeat(2,minmax(0,1fr))", gap: 8 }}>
@@ -111,7 +116,7 @@ function DailySteps() {
         </div>
         <p style={hint}>Son kontrol {date.format(result.measuredAt)} · Yalnız sen görürsün.</p>
         {(result.todayTotal === null || result.yesterdayTotal === null) &&
-          <p style={hint}>Eksik gün için Samsung Health’i Health Connect ile eşitleyip yeniden dene.</p>}
+          <p style={hint}>Eksik gün için sağlık uygulamanı Health Connect ile eşitleyip yeniden dene.</p>}
       </> : <p role="status" style={hint}>{result ? feedback[result.status] :
         "Bugün ve dünü Health Connect’ten ayrı ayrı kontrol et. Yalnız sen görürsün, puanlar değişmez."}</p>}
       <div style={row}>
@@ -152,7 +157,7 @@ function NewWalk({ onStart, now }: { onStart: (days: Duration) => void; now: num
         </Squircle>)}
       </div>
       <p style={hint}>{days === "today"
-        ? "Samsung Health’te bugün 00.00’dan beri attığın tüm adımlar sayılır. Yarış gece yarısı biter."
+        ? "Bugün 00.00’dan beri attığın tüm adımlar sayılır. Yarış gece yarısı biter."
         : "Yarış şimdi başlar. Gece yarısında sıfırlanmaz. Günlük kayıtlar için Health Connect’in hesapladığı kısmi toplam değişebilir."}</p>
       {daily && !available && <p style={hint}>Bugünün bir kısmı başka bir yarışa dahil. Aynı adımları tekrar saymamak için günlük yarış yarın açılır.</p>}
       {hasStepReader() && <Button fullWidth icon="steps" onClick={() => onStart(days)}>Adım yarışını başlat</Button>}
@@ -164,7 +169,7 @@ function NewWalk({ onStart, now }: { onStart: (days: Duration) => void; now: num
 function Standings({ race, running }: { race: StepRace; running: boolean }) {
   const { state, activePartner } = useAppStore();
   const partners = getPartners(state);
-  const a = race.entries.adil?.total, b = race.entries.sevgi?.total;
+  const a = stepCount(race.entries.adil), b = stepCount(race.entries.sevgi);
   const peak = Math.max(1, a ?? 0, b ?? 0);
   const lead = a === undefined || b === undefined ? null : a === b ? "Adımlar eşit"
     : partners[a > b ? "adil" : "sevgi"].name + " " + number.format(Math.abs(a - b)) + " adım " + (running ? "önde" : "farkla kazandı");
@@ -176,7 +181,7 @@ function Standings({ race, running }: { race: StepRace; running: boolean }) {
         : partners[a === undefined ? "adil" : "sevgi"].name + (running ? " henüz adım paylaşmadı" : " adım paylaşmadı"))}</span>
     </div>
     {(["adil", "sevgi"] as const).map(seat => {
-      const entry = race.entries[seat], count = entry?.total;
+      const entry = race.entries[seat], count = stepCount(entry);
       return <div key={seat} style={{ ...stack, gap: 6 }}>
         <div style={{ ...row, justifyContent: "space-between", flexWrap: "wrap" }}>
           <strong style={{ fontSize: 13 }}>{partners[seat].name}{activePartner === seat ? " · sen" : ""}</strong>
@@ -187,7 +192,7 @@ function Standings({ race, running }: { race: StepRace; running: boolean }) {
         <ProgressBar value={count ?? 0} max={peak} color={seat === "adil" ? colors.lavender : colors.rose}
           trackColor={colors.surfaceAlt} height={9} />
         {count !== undefined && entry && <span style={{ ...hint, fontSize: 11 }}>
-          {number.format(Math.floor(count / STEPS_PER_POINT))} puan · Son değişim {date.format(entry.measuredAt)}
+          {!!entry.manual && number.format(entry.manual) + " adımı elle eklendi · "}{number.format(Math.floor(count / STEPS_PER_POINT))} puan · Son değişim {date.format(entry.measuredAt)}
         </span>}
       </div>;
     })}
@@ -197,47 +202,17 @@ function Standings({ race, running }: { race: StepRace; running: boolean }) {
 function SourceCheck() {
   const controls = useStepControls();
   if (!controls) return null;
-  const { run, busy, comparison, combined } = controls;
-  const alternative = combined ? comparison?.samsungTotal : comparison?.combinedTotal;
+  const { run, busy } = controls;
   return <details>
     <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 800, paddingBlock: 13, color: colors.primary }}>
       Adım sayın farklı mı?
     </summary>
     <div style={{ ...stack, gap: 10 }}>
-      <p style={hint}>Yarış toplamı birden fazla güne yayılabilir. Tek günlük kayıtların yarışa düşen kısmını Health Connect hesaplar.</p>
-      {hasStepComparison() ? <>
-        {!comparison && <p style={hint}>Samsung Health ile Health Connect’in tüm kaynaklardan hesapladığı toplamı karşılaştır. Sonucu yalnız sen görürsün. Puanın değişmez.</p>}
-        {comparison && <Squircle radius={radii.md} background={colors.surfaceAlt} style={{ ...stack, gap: 10, padding: 12 }}>
-          <span style={hint}>Karşılaştırma · {date.format(comparison.measuredAt)}</span>
-          {([false, true] as const).map(all => {
-            const value = all ? comparison.combinedTotal : comparison.samsungTotal;
-            const selected = all === combined;
-            return <div key={String(all)} style={{ ...row, flexWrap: "wrap", justifyContent: "space-between", gap: 5 }}>
-              <div style={{ display: "grid", gap: 3 }}>
-                <strong style={{ fontSize: 13 }}>{all ? "Health Connect" : "Samsung Health"}</strong>
-                <span style={{ ...hint, fontSize: 11, color: selected ? colors.green : colors.textSecondary }}>
-                  {all ? "Tüm kaynaklar" : "Yalnız Samsung"}{selected ? " · Seçili" : ""}
-                </span>
-              </div>
-              <strong style={{ fontSize: 15, fontVariantNumeric: "tabular-nums" }}>{value === null ? "Veri yok" : number.format(value)}</strong>
-            </div>;
-          })}
-          {comparison.samsungTotal === comparison.combinedTotal && alternative != null &&
-            <p style={hint}>İki kaynak da aynı sayıyı gösteriyor. Gerekirse aşağıdaki eşitleme adımlarını dene.</p>}
-          {alternative != null && <>
-            <p style={hint}>Kaynağı değiştirirsen bu yarışta yeni toplam paylaşılır. İki sayı birbirine eklenmez.</p>
-            <Button fullWidth size="sm" disabled={busy} onClick={() => run(combined ? "connect" : "connect-all")}>
-              {combined ? "Samsung Health’e dön" : "Health Connect toplamını kullan"}
-            </Button>
-          </>}
-        </Squircle>}
-        <Button fullWidth size="sm" variant="secondary" disabled={busy} onClick={() => run("compare")}>
-          {comparison ? "Tekrar karşılaştır" : "Kaynakları karşılaştır"}
-        </Button>
-      </> : <p style={hint}>Kaynakları karşılaştırmak için ADSE’yi 2.16 veya üzeri bir sürüme güncelle.</p>}
+      <p style={hint}>{hasSingleSource() ? singleSource : "Yalnız Samsung Health adımların sayılır. Telefonun kendi sayacı eklenmez."}</p>
+      <p style={hint}>24 saat, 3 ve 7 günlük yarışlar birden fazla güne yayılabilir. Günlük sayacınla aynı sayıyı görmek için “Bugün” yarışını seç.</p>
       <ol style={{ ...hint, paddingInlineStart: 18 }}>
-        <li>Health Connect → Uygulama izinleri → Samsung Health bölümünde adım yazma iznini kontrol et.</li>
-        <li>Samsung Health → Ayarlar → Samsung hesabıyla eşitle bölümünde “Şimdi eşitle”ye dokun.</li>
+        <li>Health Connect → Uygulama izinleri bölümünde sağlık uygulamanın adım yazma iznini kontrol et.</li>
+        <li>Samsung Health kullanıyorsan Ayarlar → Samsung hesabıyla eşitle bölümünde “Şimdi eşitle”ye dokun.</li>
         <li>ADSE’ye dön. Bu yarıştaki adımların otomatik olarak yeniden kontrol edilir.</li>
       </ol>
       <Button fullWidth size="sm" variant="link" disabled={busy} onClick={() => run("settings")}>Health Connect’i aç</Button>
@@ -255,32 +230,56 @@ function Reader({ race }: { race: StepRace }) {
   </>;
   if (race.calendarDay && !matchesLocalDay(race))
     return <p style={hint}>Bu yarış telefonundaki gün sınırlarıyla eşleşmiyor. İki telefonun saat dilimlerini kontrol edin.</p>;
-  const { busy, linked, combined, run, status, checkedAt } = controls;
+  const { busy, linked, source, run, status, checkedAt } = controls;
   return <div style={{ ...stack, gap: 6 }}>
-    {!linked && <p style={hint}>Bağlandığında Health Connect’ten alınan Samsung Health yarış toplamın ve değişim saatin ikinize görünür.</p>}
+    {!linked && <p style={hint}>Bağlandığında yarış toplamın ve değişim saatin ikinize görünür. {hasSingleSource() ? singleSource : "Yalnız Samsung Health adımların sayılır."}</p>}
     {linked && <div style={{ ...stack, gap: 3 }}>
-      <strong style={{ fontSize: 13 }}>{combined ? "Health Connect · Tüm kaynaklar" : "Yalnızca Samsung Health"}</strong>
-      <p style={hint}>{combined
-        ? "Diğer kaynaklar da hesaba katılabilir. Samsung Health’e dönersen yarış toplamın yalnızca Samsung verileriyle yenilenir."
-        : "ADSE’ye döndüğünde ve açıkken otomatik yenilenir."}</p>
+      <strong style={{ fontSize: 13 }}>{source ? "Tek kaynak · " + sourceNames[source] : "Adımların bağlı"}</strong>
+      <p style={hint}>ADSE’ye döndüğünde ve açıkken otomatik yenilenir.</p>
     </div>}
-    {status && status !== "comparison" && <p role="status" style={hint}>
-      {status === "no-data" && combined ? "Health Connect henüz bu yarış için veri döndürmedi. Önceki toplam korunuyor." : feedback[status]}
+    {status && <p role="status" style={hint}>
+      {feedback[status]}
       {status === "ok" && !!checkedAt && " · " + date.format(checkedAt)}
     </p>}
     <Button fullWidth disabled={busy} icon={linked ? "sync" : "steps"} onClick={() => run(linked ? "read" : "connect")}>
-      {busy ? "Health Connect bekleniyor…" : linked ? "Adımlarımı yenile" : "Samsung Health’i bağla ve paylaş"}
+      {busy ? "Health Connect bekleniyor…" : linked ? "Adımlarımı yenile" : hasSingleSource() ? "Adımlarımı bağla ve paylaş" : "Samsung Health’i bağla ve paylaş"}
     </Button>
-    {combined && hasDailySteps() && !controls.comparison &&
-      <Button fullWidth size="sm" variant="secondary" disabled={busy} onClick={() => run("connect")}>Samsung Health’e dön</Button>}
-    {linked && !race.calendarDay && <SourceCheck />}
-    {linked && race.calendarDay && <Button size="sm" variant="link" disabled={busy} onClick={() => run("settings")}>Health Connect’i aç</Button>}
-    {!linked && status && !["ok", "disconnected", "unsupported"].includes(status) &&
+    {linked && <SourceCheck />}
+    {!linked && status && !["ok", "disconnected", "unsupported", "recount"].includes(status) &&
       <Button size="sm" variant="secondary" fullWidth disabled={busy} onClick={() => run("settings")}>
         {status === "unavailable" ? "Health Connect’i yükle" : "Health Connect’i aç"}
       </Button>}
     {!linked && <StepSetup />}
   </div>;
+}
+
+/** Steps walked without the phone. They stay apart from the reading and both people see the label. */
+function ManualSteps({ item, me }: { item: Walk; me: PartnerId }) {
+  const { setManualStepCount } = useAppStore();
+  const [open, setOpen] = useState(false);
+  const [value, setValue] = useState("");
+  const [error, setError] = useState("");
+  const manual = item.stepRace.entries[me]?.manual ?? 0;
+  function save() {
+    const typed = value.trim();
+    const steps = /^(\d+|\d{1,3}(\.\d{3})+)$/.test(typed) ? Number(typed.replaceAll(".", "")) : 0;
+    if (!steps) return setError("Adım sayısını yaz. Örnek: 2.500");
+    if (manual + steps > MAX_MANUAL_STEPS) return setError(`Bir yarışa elle en fazla ${number.format(MAX_MANUAL_STEPS)} adım eklenebilir.`);
+    setManualStepCount(item.id, manual + steps);
+    setValue(""); setError(""); setOpen(false);
+  }
+  return <>
+    <Button size="sm" variant="secondary" fullWidth icon="plus" onClick={() => setOpen(true)}>Elle adım ekle</Button>
+    {open && <BottomSheet open title="Elle adım ekle" onClose={() => setOpen(false)}>
+      <p style={{ ...hint, fontSize: 14 }}>Bu yarış sırasında telefon yanında yokken attığın adımları yaz. Saatin veya telefonun zaten saydıysa ekleme, yoksa iki kez sayılır. Partnerin bu adımları “elle eklendi” diye görür.</p>
+      <Input variant="number" label="Kaç adım ekleyelim?" placeholder="Örn: 2500" value={value} error={error || undefined}
+        onChange={next => { setValue(next); setError(""); }} />
+      <Button fullWidth icon="check" onClick={save}>Yarışa ekle</Button>
+      {manual > 0 && <Button fullWidth variant="secondary" onClick={() => { setManualStepCount(item.id, 0); setOpen(false); }}>
+        Elle eklediğim {number.format(manual)} adımı kaldır
+      </Button>}
+    </BottomSheet>}
+  </>;
 }
 
 function RaceCard({ item, latest, now, me }: { item: Walk; latest: boolean; now: number; me: PartnerId }) {
@@ -290,13 +289,13 @@ function RaceCard({ item, latest, now, me }: { item: Walk; latest: boolean; now:
   const race = item.stepRace;
   const running = isRunning(race, now);
   const refresh = latest && canRefreshRace(race, now);
-  const hasData = race.entries[me]?.total !== undefined;
+  const hasData = stepCount(race.entries[me]) !== undefined;
   const linked = latest && controls?.linked;
   const stop = () => { if (linked || latest && controls?.busy) controls?.run("disconnect"); };
   const actions = {
     close: { label: "Yarışı bitir", text: "Yarış ikiniz için de son paylaşılan adımlarla bitecek. Kazandığınız puanlar bu turda kalacak.",
       apply: () => { stop(); finishStepRace(item.id); } },
-    clear: { label: "Adımlarımı kaldır", text: "Paylaşım duracak. Bu yarıştaki adım toplamın ve kazandırdığı puanlar ortak kayıttan kaldırılacak. Samsung Health kayıtların korunur.",
+    clear: { label: "Adımlarımı kaldır", text: "Paylaşım duracak. Bu yarıştaki adım toplamın ve kazandırdığı puanlar ortak kayıttan kaldırılacak. Sağlık uygulamandaki kayıtların korunur.",
       apply: () => { stop(); updateStepRace(item.id, undefined, Date.now()); } },
     delete: { label: "Yarışı sil", text: "Bu yarışın sonuçları ikinizin listesinden kaldırılacak. Bu turdaki yarış puanları da silinecek.",
       apply: () => { stop(); deleteChallenge(item.id); } },
@@ -311,7 +310,7 @@ function RaceCard({ item, latest, now, me }: { item: Walk; latest: boolean; now:
         </Squircle>
       </div>
       <div style={{ ...stack, gap: 2 }}>
-        <strong style={{ fontSize: 13 }}>{race.calendarDay ? "Samsung Health · Günlük toplam" : "Yarış süresince toplam"}</strong>
+        <strong style={{ fontSize: 13 }}>{race.calendarDay ? "Günlük toplam" : "Yarış süresince toplam"}</strong>
         <p style={hint}>{date.format(race.startedAt)} – {date.format(Math.min(race.endsAt, race.closedAt ?? Infinity))}</p>
         {!race.calendarDay && refresh && <p style={hint}>Bu yarış gece yarısında sıfırlanmaz. Birden fazla günün adımları sayılabilir.</p>}
       </div>
@@ -319,6 +318,7 @@ function RaceCard({ item, latest, now, me }: { item: Walk; latest: boolean; now:
       {running && now < race.startedAt && <p style={hint}>Telefonun henüz başlangıç saatine gelmedi. Gerekirse iki telefonda da otomatik tarih ve saati açın.</p>}
       {refresh && !running && <p style={hint}>Süre doldu. Yeni bir yarış başlatana kadar, en fazla 24 saat içinde geciken adımları yenileyebilirsin. Yalnız yarış süresi sayılır.</p>}
       {refresh && <Reader race={race} />}
+      {refresh && now >= race.startedAt && <ManualSteps key={me} item={item} me={me} />}
       <div style={{ ...row, gap: 6, flexWrap: "wrap" }}>
         {running && <Button size="sm" variant="secondary" onClick={() => setConfirm("close")}>Yarışı bitir</Button>}
         {linked && refresh && <Button size="sm" variant="link" onClick={stop}>Paylaşımı durdur</Button>}

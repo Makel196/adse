@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ChallengeItem, StepRace } from "@shared/types";
 import { useAppStore } from "@/hooks/useAppStore";
-import { hasDailySteps, hasStepReader, requestSteps, type StepAction, type StepComparison, type StepResult } from "@/services/stepReader";
+import { hasStepReader, requestSteps, type StepAction, type StepResult, type StepSource } from "@/services/stepReader";
 import { scheduleStepRefresh } from "@/services/stepRefresh";
 import { canRefreshRace } from "@/utils/gameScores";
 
@@ -21,15 +21,13 @@ function saveGrant(value: string | null) {
   } catch { /* This session still works without persistent consent. */ }
 }
 
-type UserAction = Exclude<StepAction, "read-all">;
 interface StepControls {
-  combined: boolean;
-  comparison: StepComparison | null;
+  source: StepSource | null;
   linked: boolean;
   busy: boolean;
-  status: StepResult["status"] | "no-alternative" | "no-samsung" | null;
+  status: StepResult["status"] | "recount" | null;
   checkedAt: number;
-  run(action: UserAction): void;
+  run(action: StepAction): void;
 }
 const StepContext = createContext<StepControls | null>(null);
 export const useStepControls = () => useContext(StepContext);
@@ -48,22 +46,23 @@ export function StepSync({ identity, children }: { identity: string; children: R
   const [status, setStatus] = useState<StepControls["status"]>(null);
   const [checkedAt, setCheckedAt] = useState(0);
   const lastChecked = useRef(0);
-  const [comparison, setComparison] = useState<StepComparison | null>(null);
-  // Preserve legacy Samsung-only opt-ins. Broader reads require a separate native grant too.
-  const combined = !!key && !race?.calendarDay && grant === key + ":all";
-  const linked = !!key && (grant === key || combined);
-  const latest = useRef({ walk, updateStepRace, linked, combined });
-  latest.current = { walk, updateStepRace, linked, combined };
+  const [source, setSource] = useState<StepSource | null>(null);
+  const linked = !!key && grant === key;
+  // Earlier versions could share a total of every app, counting the phone and Samsung Health twice.
+  // Stop refreshing it and ask for a new single-source reading, which replaces the inflated total.
+  const doubled = !!key && grant === key + ":all";
+  const latest = useRef({ walk, updateStepRace, linked });
+  latest.current = { walk, updateStepRace, linked };
   useEffect(() => {
-    if (race && grant && !linked && savedGrant() === grant) {
+    if (race && grant && !linked && !doubled && savedGrant() === grant) {
       saveGrant(null);
       setGrant(null);
     }
-  }, [race, grant, linked]);
+  }, [race, grant, linked, doubled]);
   useLayoutEffect(() => {
     current.current = key;
     lastChecked.current = 0;
-    setComparison(null);
+    setSource(null);
     setStatus(null); setBusy(false); setCheckedAt(0);
     return () => {
       current.current = null;
@@ -72,25 +71,23 @@ export function StepSync({ identity, children }: { identity: string; children: R
     };
   }, [key]);
 
-  const dispatch = useCallback((command: UserAction): boolean => {
-    const { walk, linked, combined } = latest.current;
+  const dispatch = useCallback((command: StepAction): boolean => {
+    const { walk, linked } = latest.current;
     const interval = walk?.stepRace;
     if (!key || current.current !== key || !interval) return false;
     if (command === "disconnect") {
       pending.current?.abort(); pending.current = null;
       saveGrant(null); setGrant(null); setBusy(false); setStatus("disconnected");
-      setComparison(null);
+      setSource(null);
       void requestSteps("disconnect", interval);
       return true;
     }
     if (pending.current || (!linked && command !== "connect" && command !== "settings") ||
         !canRefreshRace(interval, Date.now()) || document.visibilityState !== "visible") return false;
-    const action = command === "read" && combined ? "read-all" : command;
     const controller = new AbortController();
     pending.current = controller;
     setBusy(true);
-    if (action === "compare") setComparison(null);
-    void requestSteps(action, interval, controller.signal).then(result => {
+    void requestSteps(command, interval, controller.signal).then(result => {
       if (controller.signal.aborted || current.current !== key || pending.current !== controller) return;
       pending.current = null;
       setBusy(false);
@@ -98,36 +95,24 @@ export function StepSync({ identity, children }: { identity: string; children: R
       if (result.status === "permission" || result.status === "unsupported") {
         if (savedGrant() === grant) saveGrant(null);
         setGrant(null);
-        setComparison(null);
-      }
-      if (action === "compare") {
-        if (result.status === "comparison") setComparison(result);
-        return;
       }
       if (result.status !== "ok" && result.status !== "no-data") return;
-      if (result.status === "no-data" && (action === "connect-all" || (action === "connect" && combined))) {
-        setComparison(null);
-        if (combined && !hasDailySteps()) {
-          // Older APKs changed the source on an empty response. Don't relabel a prior score.
-          saveGrant(null); setGrant(null); setStatus("no-data");
-        } else setStatus(combined ? "no-samsung" : "no-alternative");
-        return;
-      }
-      if (action === "connect" || action === "connect-all") {
-        const consent = action === "connect-all" ? key + ":all" : key;
-        saveGrant(consent); setGrant(consent); setComparison(null);
+      if (command === "connect") {
+        // An empty reading must not present an old mixed total as a fresh single-source one.
+        if (result.status === "no-data" && savedGrant() === key + ":all") return;
+        saveGrant(key); setGrant(key);
       } else if (command !== "read" || !latest.current.linked) return;
-      else setComparison(previous => previous && result.status === "ok" &&
-        (combined ? previous.combinedTotal : previous.samsungTotal) === result.total ? previous : null);
       lastChecked.current = Date.now();
       setCheckedAt(lastChecked.current);
-      if (result.status === "ok") latest.current.updateStepRace(walk.id, result.total, result.measuredAt);
+      if (result.status !== "ok") return;
+      setSource(result.source ?? "samsung");
+      latest.current.updateStepRace(walk.id, result.total, result.measuredAt);
     });
     return true;
   }, [key, grant]);
 
-  const run = useCallback((action: UserAction) => {
-    if (dispatch(action) && (action === "read" || action === "connect" || action === "connect-all"))
+  const run = useCallback((action: StepAction) => {
+    if (dispatch(action) && (action === "read" || action === "connect"))
       window.dispatchEvent(new Event("adse-steps-refresh"));
   }, [dispatch]);
 
@@ -141,5 +126,5 @@ export function StepSync({ identity, children }: { identity: string; children: R
     });
   }, [linked, dispatch, start, end, closedAt]);
 
-  return <StepContext.Provider value={{ linked, combined, comparison, busy, status, run, checkedAt }}>{children}</StepContext.Provider>;
+  return <StepContext.Provider value={{ linked, source, busy, status: status ?? (doubled ? "recount" : null), run, checkedAt }}>{children}</StepContext.Provider>;
 }

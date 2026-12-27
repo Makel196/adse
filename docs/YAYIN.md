@@ -19,7 +19,7 @@ Her çift ayrı bir özel dünya oluşturur; bir dünya davetle iki kişiyle sı
 
 Authentication → URL Configuration içinde Site URL ve izinli Redirect URL, **https://makel196.github.io/adse/** olarak kaydedilmiştir. Yerel deneme adresleri gerekiyorsa ayrıca izinli olmalıdır. Bu sürümde parola sıfırlama arayüzü yoktur; e-posta ile sıfırlama daha sonra eklenirse uygun SMTP kurulumu da gerekir. [Supabase SMTP açıklaması](https://supabase.com/docs/guides/auth/auth-smtp).
 
-Güncel web ve Android sürümü `2.18.0`, Android versionCode `21`. [Canlı sürüm kaydı](https://makel196.github.io/adse/version.json), [Android sürümü](https://github.com/Makel196/adse/releases/tag/v2.18.0) ve [doğrulama kaydı](DOGRULAMA.md) üzerinden yayını kontrol edebilirsiniz. **Ayarlar → Güncellemeler → Güncellemeyi kontrol et** ile iki telefonu güncelleyin. Samsung Health adım yarışına katılmak için yeni Android paketini kurun ve [adım paylaşımını](../README.md#yarış-ve-adımlar) açın. Ses aktarıcısı için [kurulum notu](VOICE-RELAY.md) geçerlidir.
+Güncel web ve Android sürümü `2.19.0`, Android versionCode `22`. [Canlı sürüm kaydı](https://makel196.github.io/adse/version.json), [Android sürümü](https://github.com/Makel196/adse/releases/tag/v2.19.0) ve [doğrulama kaydı](DOGRULAMA.md) üzerinden yayını kontrol edebilirsiniz. **Ayarlar → Güncellemeler → Güncellemeyi kontrol et** ile iki telefonu güncelleyin. Samsung Health adım yarışına katılmak için yeni Android paketini kurun ve [adım paylaşımını](../README.md#yarış-ve-adımlar) açın. Ses aktarıcısı için [kurulum notu](VOICE-RELAY.md) geçerlidir.
 
 Ortak profil alanlarını okuyabilmek için iki telefon da uygulama içindeki güncelleme uyarısından 2.0.0'a geçmelidir. Eski web sürümü yeni profil alanlarını tanımaz; uygulamayı kaldırmak veya yeniden hesap açmak gerekmez.
 
@@ -47,6 +47,13 @@ node frontend/scripts/publish-pages.mjs
 Bu komut yalnızca `github.com/Makel196/adse` origin deposuna ve sabit `codex/pages` dalına gönderir. Derleme sürümü ile HTML/bundle uyumu kontrol edilir; `.env`, kaynak dosyalar ve source map'ler statik yayına alınmaz.
 
 Davet tek kullanımlıktır, 7 gün geçerlidir ve diğer profili sunucu atar. Uygulama GitHub erişim anahtarı istemez. Ortak listeler, birikim ve notlar oda üyeliğiyle korunur; oturumsuz istekler ve oda dışındaki cihaz kimlikleri bu verilere erişemez.
+
+## Google Play öncesi
+
+1. Supabase SQL Editor içinde `supabase/migrations/202612270007_account_safety.sql` dosyasını web yayınından **önce** çalıştırın. Mevcut dünyaları değiştirmez. Temiz bir deneme projesinde `supabase/verify-account-safety.sql` ile kontrol edilebilir.
+2. `frontend/legal.json` içine yayıncı adını ve herkese açık olacak iletişim adresini yazın. Boşsa derleme uyarı verir ve sayfalarda iletişim bölümü görünmez.
+3. Play Console adresleri: `gizlilik.html` (gizlilik politikası), `sartlar.html` (kullanım şartları), `hesap-sil.html` (hesap silme).
+4. Şikâyetler Supabase → Table Editor → `adse_reports` tablosuna düşer; otomatik bildirim gönderilmez. İncelenen kaydın `status` alanını `closed` yapın. Bir hesabı kapatmak için Authentication → Users içinden kullanıcıyı silin; dünyasında kimse kalmazsa dünya da silinir.
 
 ## Telefona ekleme
 

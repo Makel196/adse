@@ -4,7 +4,7 @@ ADSE; her çiftin kendi özel dünyasını kurup ortak film listesi, aylık biri
 
 ## Şu anki durum
 
-[GitHub deposu](https://github.com/Makel196/adse) ve Supabase bağlantısı hazır. GitHub Pages, `codex/pages` dalının kökünü kullanır. [Web uygulaması](https://makel196.github.io/adse/), [kurulum sayfası](https://makel196.github.io/adse/kur.html) ve [Android paketi](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) **2.18.0** sürümündedir. Android sürüm kodu 21. Kurulu ADSE’de **Ayarlar → Güncellemeler → Güncellemeyi kontrol et** yolunu kullanın.
+[GitHub deposu](https://github.com/Makel196/adse) ve Supabase bağlantısı hazır. GitHub Pages, `codex/pages` dalının kökünü kullanır. [Web uygulaması](https://makel196.github.io/adse/), [kurulum sayfası](https://makel196.github.io/adse/kur.html) ve [Android paketi](https://github.com/Makel196/adse/releases/latest/download/ADSE.apk) **2.19.0** sürümündedir. Android sürüm kodu 22. Kurulu ADSE’de **Ayarlar → Güncellemeler → Güncellemeyi kontrol et** yolunu kullanın.
 
 Ortak bildirim geçmişi ve uygulama içinden Android güncellemesi yayımlanmıştır. **Telefon bildirimi sunucusu bağlandı:** Supabase özel değerleri kullanıcı tarafından kaydedildi, sunucu yapılandırması ve Google gönderim yetkisi doğrulandı. Her telefonda güncel Android paketi, bildirim izni ve cihaz bağlantısı gerekir. 2.8.1 sürümünde bir cihaz için FCM gönderimi başarılı oldu; fiziksel telefonda görünme testi henüz tamamlanmadı. Deneysel film penceresi tüm katalog desteği anlamına gelmez; iki gerçek telefonda site/YouTube tam ekran ve eşzamanlı ses doğrulaması ayrıca gerekir.
 
@@ -17,9 +17,9 @@ ADSE'nin ayrı Supabase projesi `kyohigqvchetmnijjpuh` hazırlanmış, özel oda
 | Alan        | Kullanım                                                                                              |
 | ----------- | ----------------------------------------------------------------------------------------------------- |
 | Biz         | Birlikte geçen gün, hikâyenizin tarihleri, karşılıklı çevrimiçi/son görülme, ruh hali ve küçük notlar |
-| İzle        | Ortak film listesi, kişisel puanlar, eşitlenen YouTube/video ve sesli sohbet odası |
-| Kumbara     | Aylık birikim, kişi katkıları, geçmiş aylar ve ortak hayaller                                         |
-| Yarış       | Samsung Health adım yarışı, özel yarışmalar, Refleks, Beni Tanı, Görev Çarkı ve tur skorları |
+| İzle        | Düzenlenebilen ortak film listesi, kişisel puanlar, eşitlenen YouTube/video ve sesli sohbet odası |
+| Kumbara     | TL, dolar, euro ve gram altın birikimi, kişi katkıları, geçmiş aylar ve ortak hayaller |
+| Yarış       | Adım yarışı, özel yarışmalar, Refleks, Beni Tanı, Görev Çarkı ve tur skorları |
 | Keşfet      | 24 aktivite önerisi, ortak planlar, gezilecek yerler, yemekler, özel günler ve notlar |
 | Şiir köşesi | Başlık, dizeler ve isteğe bağlı şair adıyla ortak şiir defteri; mevcut şiirleri düzenleme |
 | Müziklerimiz | Keşfet'te ortak şarkı listesi; sanatçı, dinleme bağlantısı ve size özel notlar |
@@ -46,18 +46,32 @@ Uygulamanın telefon ölçeği sabittir; iki parmakla ve çift dokunarak yakınl
 
 Film notlarındaki `https://…` ve `www.…` adresleri hem film kartında hem de rastgele seçim panelinde dokunulabilir. Webde yeni sekmede, Android uygulamasında sistem tarayıcısında açılır. Notun metni, satır sonları ve kayıtları korunur.
 
+Film kartındaki kalem düğmesi adı, türü ve notu düzenler. Puanlar, durum ve ekleyen kişi korunur.
+
+Notlara ve şiirlere altı ifadeden biri bırakılabilir. Herkesin tek ifadesi olur; başka bir ifade seçmek öncekini değiştirir. İfadeler için henüz telefon bildirimi gönderilmez.
+
+**Kumbara** içinde TL, dolar, euro ve gram altın ayrı toplanır. ADSE kur çevirmez. Eski kayıtlar TL olarak kalır.
+
 **Keşfet → Müziklerimiz** bölümüne sevdiğiniz şarkıları ekleyin. Şarkı adı zorunludur; sanatçı, HTTPS dinleme bağlantısı ve size özel not isteğe bağlıdır. İki kişi aynı listeyi görür, düzenleyebilir veya şarkıyı kaldırabilir. **Dinle**, kaydettiğiniz bağlantıyı açar; şarkı dosyası indirilmez ve otomatik oynatma yapılmaz. Yeni dünyalar boş başlar. Kayıtlar mevcut özel dünya eşitlemesi ve çevrimdışı saklama akışını kullanır; eski web sürümlerinin yedek/eşitleme biçimi korunur. Yeni arayüzde şarkılar aşk notlarından ayrı gösterilir.
+
+## Güvenlik ve gizlilik
+
+**Ayarlar → Güvenlik ve gizlilik** bölümünden partneri veya yazdığı bir notu şikâyet edebilir, partneri engelleyebilir ya da hesabınızı silebilirsiniz.
+
+- **Engelle:** Engelleyen kişi kayıtlarının kopyasıyla yeni bir dünyaya geçer. Diğer kişi ortak listelerde kalır; engelleyenin adı, notları, ruh hâli, puanlamaları ve adımları onun dünyasından silinir.
+- **Hesabımı sil:** Hesap ve kişisel kayıtlar hemen silinir. Partner varsa ortak listeler onda kalır, yoksa bütün dünya silinir. Uygulama yoksa `hesap-sil.html` sayfasında giriş anahtarıyla silinebilir.
 
 ## Yarış ve adımlar
 
-1. İki telefonda da ADSE Android 2.18.0 veya daha yeni bir paketi kurun. Samsung Health → Ayarlar → Health Connect bölümünden Samsung Health için adım yazmayı açın. Android 13 ve önceki uyumlu sürümlerde Health Connect'i ayrıca yüklemek gerekebilir. [Samsung Health bağlantı rehberi](https://developer.samsung.com/health/health-connect-faq.html)
+1. İki telefonda da ADSE Android 2.19.0 veya daha yeni bir paketi kurun. Samsung Health → Ayarlar → Health Connect bölümünden Samsung Health için adım yazmayı açın. Android 13 ve önceki uyumlu sürümlerde Health Connect'i ayrıca yüklemek gerekebilir. [Samsung Health bağlantı rehberi](https://developer.samsung.com/health/health-connect-faq.html)
    - **Yarış → Adım yarışı → Bugün ve dünü göster** yalnız Samsung Health’in Health Connect’e gönderdiği günlük toplamları okur. Bu kontrol telefonunuzda kalır, yarışa katılmaz ve skoru değiştirmez.
 2. Biriniz **Yarış → Adım yarışı** bölümünden **Bugün**, **24 saat**, **3 gün** veya **7 gün** seçip yarışı başlatsın. Her yarışta iki kişi de kendi telefonunda **Samsung Health’i bağla ve paylaş** düğmesiyle katılır ve istenirse adım okuma izni verir. Web sürümünde sonuçları görebilirsiniz.
    - **Bugün** telefonun yerel saatine göre 00.00’da başlar ve sonraki gece yarısında biter. Samsung Health’in gün içinde yarışa katılmadan önce kaydettiği adımlar da dahildir. İki telefonda aynı saat dilimini kullanın. Günün bir bölümü zaten bir yarışa dahilse yeni bir günlük yarış başlatılamaz.
    - **24 saat**, **3 gün** ve **7 gün** seçeneklerinde sayaç yarışı başlattığınız anda başlar ve gece yarısında sıfırlanmaz. Health Connect’in uzun bir kayıttan bu süreye düşen kısım için hesapladığı sayı günlük sayaçtan farklı olabilir.
 3. Yeni ölçüm öncekinin yerini alır. Daha düşük bir ölçüm de puana yansır. Her 1.000 adım genel skora 1 puan katar. ADSE’ye dönünce ve elle yenileyince gecikmiş adımlar tekrar kontrol edilir. Uygulama açıkken yaklaşık iki dakikada bir yenileme sürer. Yeni yarış başlamadıysa ve yarış elle kapatılmadıysa sürenin bitiminden sonraki 24 saat içinde geç ulaşan kayıtlar işlenebilir.
-   - Süreli yarışlarda **Adım sayın farklı mı? → Kaynakları karşılaştır** aynı süreye ait iki toplamı bu telefonda gösterir. Varsayılan kaynak Samsung Health’tir. **Health Connect toplamını kullan** seçeneğiyle bu yarışta Android’in hesapladığı toplamı paylaşabilirsiniz. İki sonuç birbirine eklenmez. **Samsung Health’e dön** ile tekrar sadece Samsung verilerini kullanabilirsiniz. Samsung’dan veri gelmezse kaynak ve skor değişmez.
-   - İki sayı da eksikse Samsung Health’in Health Connect’e adım yazma iznini kontrol edip Samsung Health ayarlarından eşitleyin. Günlük sayaç, yarıştan önceki adımları da içerebilir. [Android adım kaynakları](https://developer.android.com/health-and-fitness/health-connect/features/steps)
+   - Android 2.19.0 ile her okumada tek kaynak kullanılır. Samsung Health verisi varsa o seçilir. Yoksa en yüksek toplamı veren tek uygulama kullanılır. Telefon sayacı ile Samsung Health birbirine eklenmez. Önceki sürümde Health Connect toplamını paylaşanlardan bir kez yeniden bağlanmaları istenir.
+   - Telefonunuz yanınızda değilse **Elle adım ekle** ile o yarışa adım girin. Elle girilen sayı ayrı tutulur, ikinize de **elle eklendi** olarak görünür ve yenilemede silinmez.
+   - Sayı eksikse sağlık uygulamanızın Health Connect’e adım yazma iznini kontrol edip eşitleyin. [Android adım kaynakları](https://developer.android.com/health-and-fitness/health-connect/features/steps)
 4. Ortak kayıtta yalnız yarış toplamı ve güncellenme saati yer alır. **Paylaşımı durdur** yeni okumaları durdurur. **Adımlarımı kaldır** o yarıştaki adım toplamınızı ve kazandırdığı puanları kaldırır. Samsung Health kayıtları değişmez.
 5. **Sıfırla → Sıfırla ve yeni tura başla** ikinizin puanlarını sıfırlar ve devam eden adım yarışını kapatır. Son 10 turun skorlarını **Önceki turlar** bölümünde görebilirsiniz. Kişisel refleks rekorları ve soru geçmişi korunur. Tek bir özel yarışmayı yeniden başlatmak için kartın ayarlarından **Bu yarışı sıfırla** seçeneğini kullanın.
 
@@ -73,7 +87,7 @@ Yaptığınız aktivitede **Yaptık** düğmesine dokunun. Kart tamamlanma tarih
 
 1. **İzle → İzleme odasına gir** ile odayı açın. Bir film notundaki bağlantıyı da **Birlikte izle** ile forma taşıyabilirsiniz. Partneriniz henüz odada değilse **Birlikte izlemeye davet et** düğmesi görünür. Davet on dakika geçerlidir. **Katıl** odayı açar. Mikrofon ve video için ayrıca dokunmanız gerekir.
 2. **Videoyu odaya getir** düğmesine basan kişi yönetici olur. Oynatmayı, duraklatmayı, zamanı, hızı ve video değişimini yalnız yönetici kontrol eder. Diğer telefon yöneticiyi takip eder. İkiniz de **Eşitle** ile aynı ana dönebilirsiniz. Yönetici ayrılırsa video duraklar. Yeni bir video açana kadar yönetim kendiliğinden değişmez.
-3. YouTube bağlantıları kendi resmî oynatıcısında açılır. **Bu telefonda tam ekran** ile görüntüyü büyütün, çıkmak için Android’in geri hareketini veya tuşunu kullanın. Gerekirse odadan ayrılmadan **YouTube’u yeniden yükle** ile tekrar deneyin. Android 2.17.0’da HTTPS video sayfaları ve desteklenen doğrudan video bağlantıları için her telefonda **Filmi bu telefonda aç** düğmesine, ardından **Oynat** düğmesine dokunun. Başka bir gömülü oynatıcı için **Oynatıcı seç** ile kaynağı seçip tekrar başlatın. Yükleme tamamlandığında izleyici yöneticiye eşitlenir. Video site ekranında kalırsa üstteki **ADSE’ye dön** düğmesiyle tekrar deneyin. Bu işlem videonun zamanını değiştirmez.
+3. YouTube bağlantıları kendi resmî oynatıcısında açılır. **Bu telefonda tam ekran** ile görüntüyü büyütün, çıkmak için Android’in geri hareketini veya tuşunu kullanın. Gerekirse odadan ayrılmadan **YouTube’u yeniden yükle** ile tekrar deneyin. Android 2.17.0’da HTTPS video sayfaları ve desteklenen doğrudan video bağlantıları için her telefonda **Filmi bu telefonda aç** düğmesine, ardından **Oynat** düğmesine dokunun. Android 2.19.0, sayfadaki tek tam ekran oynatıcıyı kendiliğinden hazırlar. Birden fazla oynatıcı varsa **Oynatıcı seç** ile kaynağı seçin. Yükleme tamamlandığında izleyici yöneticiye eşitlenir. Video site ekranında kalırsa üstteki **ADSE’ye dön** düğmesiyle tekrar deneyin. Bu işlem videonun zamanını değiştirmez.
 4. ADSE oynatıcısında yönetici ±10 saniye ve 0,75×–2× hız seçeneklerini kullanabilir. Ses, tam ekran ve izleme sırasındaki bildirim tercihi her telefona özeldir. Tam ekranda boş bir yere dokunmak kontrolleri gizler veya gösterir. Oynatma sırasında kontroller üç saniye sonra kendiliğinden gizlenir.
 
 ### Videoyu televizyona gönderme

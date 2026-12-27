@@ -2,6 +2,7 @@ package app.adse.couple;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.TimeZone;
 
 public final class StepBridgeChecks {
@@ -39,7 +40,7 @@ public final class StepBridgeChecks {
         for (String action : new String[] { "connect", "read", "settings", "disconnect" }) {
             String uri = url(action, start, end) + mode;
             StepBridgePolicy.Request req = parse(uri, true);
-            check(req != null && req.calendarRace && !req.combined() && grant.equals(req.interval()));
+            check(req != null && req.calendarRace && grant.equals(req.interval()));
             check((parse(uri, false) != null) == ("read".equals(action) || "disconnect".equals(action)));
             check(req.approved(grant) && !req.approved(interval) && !req.approved(grant + "/all"));
             check(!req.approved(interval + "/all") && !req.approved(null));
@@ -63,7 +64,7 @@ public final class StepBridgeChecks {
 
         String previewUrl = url("days", previous, end);
         StepBridgePolicy.Request preview = parse(previewUrl, true);
-        check(preview != null && !preview.combined() && preview.previewDayStart == start);
+        check(preview != null && preview.previewDayStart == start);
         check(parse(previewUrl, false) == null && parse(previewUrl + mode, true) == null);
         check(parse(url("days", previous, start), true) == null);
         check(parse(url("days", previous + 1, end + 1), true) == null);
@@ -103,7 +104,6 @@ public final class StepBridgeChecks {
                 check(req != null && action.equals(req.action) && REQUEST.equals(req.request));
                 check((parse(uri, false) != null) ==
                     ("read".equals(action) || "read-all".equals(action) || "disconnect".equals(action)));
-                check(req.combined() == ("connect-all".equals(action) || "read-all".equals(action)));
                 check(req.approved(interval) == !"read-all".equals(action));
                 check(req.approved(combined) == !"read".equals(action));
                 check(!req.approved(null) && !req.approved((START - 1) + "/" + end));
@@ -136,6 +136,20 @@ public final class StepBridgeChecks {
                 check(req.readUntil(end + DAY + 1) == 0);
             }
         }
+        StepBridgePolicy.Reading samsung = new StepBridgePolicy.Reading(StepBridgePolicy.SAMSUNG, 7500);
+        StepBridgePolicy.Reading phone = new StepBridgePolicy.Reading("android", 5500);
+        StepBridgePolicy.Reading fit = new StepBridgePolicy.Reading("com.google.android.apps.fitness", 6100);
+        check(StepBridgePolicy.choose(List.of()) == null);
+        check(StepBridgePolicy.choose(List.of(phone, samsung, fit)) == samsung);
+        check(StepBridgePolicy.choose(List.of(new StepBridgePolicy.Reading(StepBridgePolicy.SAMSUNG, 0), phone)).total() == 0);
+        check(StepBridgePolicy.choose(List.of(phone, fit)) == fit && StepBridgePolicy.choose(List.of(fit, phone)) == fit);
+        StepBridgePolicy.Reading tie = new StepBridgePolicy.Reading("com.example.steps", 5500);
+        check(StepBridgePolicy.choose(List.of(phone, tie)) == phone && StepBridgePolicy.choose(List.of(tie, phone)) == phone);
+        check("samsung".equals(StepBridgePolicy.sourceKind(StepBridgePolicy.SAMSUNG)));
+        check("phone".equals(StepBridgePolicy.sourceKind("android")));
+        check("phone".equals(StepBridgePolicy.sourceKind("com.android.healthconnect.phone.jd5bdd37e1a8")));
+        check("other".equals(StepBridgePolicy.sourceKind(fit.source())));
+
         String valid = url("read", START, START + DAY);
         for (String invalid : new String[] {
             null, "", "adse://steps", "adse://steps?", valid + "#", valid + "&", valid + "&foo=x",

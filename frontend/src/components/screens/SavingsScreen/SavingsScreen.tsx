@@ -1,9 +1,6 @@
 import { getPartners } from "@/utils/partners";
 import { useEffect, useMemo, useState } from "react";
-import {
-  DEFAULT_MONTHLY_TARGET,
-  QUICK_SAVING_AMOUNTS,
-} from "@shared/constants";
+import type { SavingCurrency } from "@shared/types";
 import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/atoms/Icon";
@@ -21,13 +18,13 @@ import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 import { notificationTargetId, NOTIFICATION_RECORD_MISSING, useNotificationTarget } from "@/hooks/useNotificationTarget";
 import {
-  formatCurrencyTRY,
   formatMonthLabel,
   formatShortDate,
   getCurrentMonthKey,
   parseSavingAmount,
   shiftMonthKey,
 } from "@/utils/format";
+import { CURRENCIES, CURRENCY_IDS, currencyOf, formatMoney, formatTotals, sumSavings, targetAmount } from "@/utils/money";
 
 /**
  * Ortak Kumbara ekranı: "Bu ay şu kadar para biriktirebildik", hızlı ekleme, 6 aylık grafik ve hedefler.
@@ -51,6 +48,8 @@ export function SavingsScreen() {
   const [selectedMonth, setSelectedMonth] = useState<string>(() =>
     getCurrentMonthKey(),
   );
+  const [currency, setCurrency] = useState<SavingCurrency>("TRY");
+  const unit = CURRENCIES[currency];
   const [entrySheetOpen, setEntrySheetOpen] = useState(false);
   const [targetSheetOpen, setTargetSheetOpen] = useState(false);
   const [goalSheetOpen, setGoalSheetOpen] = useState(false);
@@ -75,7 +74,8 @@ export function SavingsScreen() {
     ? notificationDestination.entityId : null);
   useEffect(() => {
     if (notificationDestination?.category === "savings" && targetMonth) setSelectedMonth(targetMonth);
-  }, [notificationDestination, targetMonth]);
+    if (notificationDestination?.category === "savings" && targetEntry) setCurrency(currencyOf(targetEntry));
+  }, [notificationDestination, targetMonth, targetEntry?.id]);
   const missingTarget = useNotificationTarget(notificationDestination, "savings",
     !!targetEntry || activeGoals.some((goal) => goal.id === notificationDestination?.entityId) ||
       !!(targetMonth && state.monthlyTargets[targetMonth]), !targetMonth || selectedMonth === targetMonth);
@@ -86,21 +86,17 @@ export function SavingsScreen() {
   );
 
   const monthTotal = useMemo(
-    () => monthEntries.reduce((sum, e) => sum + e.amount, 0),
-    [monthEntries],
+    () => sumSavings(monthEntries, currency),
+    [monthEntries, currency],
   );
 
   const adilMonthTotal = useMemo(
-    () =>
-      monthEntries
-        .filter((e) => e.addedBy === "adil")
-        .reduce((sum, e) => sum + e.amount, 0),
-    [monthEntries],
+    () => sumSavings(monthEntries.filter((e) => e.addedBy === "adil"), currency),
+    [monthEntries, currency],
   );
-  const sevgiMonthTotal = monthTotal - adilMonthTotal;
+  const sevgiMonthTotal = sumSavings(monthEntries.filter((e) => e.addedBy === "sevgi"), currency);
 
-  const monthlyTarget =
-    state.monthlyTargets[selectedMonth]?.amount ?? DEFAULT_MONTHLY_TARGET;
+  const monthlyTarget = targetAmount(state.monthlyTargets[selectedMonth], currency);
   const pct =
     monthlyTarget > 0 ? Math.round((monthTotal / monthlyTarget) * 100) : 0;
 
@@ -108,9 +104,7 @@ export function SavingsScreen() {
     const points = [];
     for (let offset = -5; offset <= 0; offset += 1) {
       const mKey = shiftMonthKey(selectedMonth, offset);
-      const total = activeEntries
-        .filter((e) => e.monthKey === mKey)
-        .reduce((sum, e) => sum + e.amount, 0);
+      const total = sumSavings(activeEntries.filter((e) => e.monthKey === mKey), currency);
       points.push({
         monthKey: mKey,
         label: formatMonthLabel(mKey, true),
@@ -119,21 +113,43 @@ export function SavingsScreen() {
       });
     }
     return points;
-  }, [activeEntries, selectedMonth]);
+  }, [activeEntries, selectedMonth, currency]);
 
-  const totalAllTime = useMemo(
-    () => activeEntries.reduce((sum, e) => sum + e.amount, 0),
-    [activeEntries],
+  const totalAllTime = useMemo(() => formatTotals(activeEntries), [activeEntries]);
+  const entryGoals = activeGoals.filter((goal) => currencyOf(goal) === currency);
+
+  function chooseCurrency(next: SavingCurrency) {
+    setCurrency(next);
+    setGoalIdInput("");
+  }
+  const currencyPicker = (label: string) => (
+    <div role="group" aria-label={label} style={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 6 }}>
+      {CURRENCY_IDS.map((id) => (
+        <Squircle
+          key={id}
+          as="button"
+          type="button"
+          radius={radii.button}
+          aria-pressed={currency === id}
+          background={currency === id ? colors.primarySoft : colors.surfaceAlt}
+          onClick={() => chooseCurrency(id)}
+          style={{ minHeight: 44, padding: "8px 2px", fontSize: 13, fontWeight: 800, color: currency === id ? colors.primary : colors.ink }}
+        >
+          {CURRENCIES[id].label}
+        </Squircle>
+      ))}
+    </div>
   );
 
   function handleSaveEntry() {
     const val = parseSavingAmount(amountInput);
     if (val === null) {
-      notify("Geçerli bir tutar girin. Örnek: 125,50", "danger");
+      notify(`Geçerli bir miktar girin. Örnek: ${unit.example}`, "danger");
       return;
     }
     addSavingEntry({
       amount: val,
+      currency,
       monthKey: selectedMonth,
       note: noteInput,
       goalId: goalIdInput || undefined,
@@ -150,7 +166,7 @@ export function SavingsScreen() {
       notify("Geçerli bir hedef tutar girin.", "danger");
       return;
     }
-    setMonthlyTarget(selectedMonth, val);
+    setMonthlyTarget(selectedMonth, val, currency);
     setTargetSheetOpen(false);
   }
 
@@ -163,6 +179,7 @@ export function SavingsScreen() {
     addSavingGoal({
       title: goalTitle,
       targetAmount: val,
+      currency,
       icon: "gift",
       accent: colors.primary,
     });
@@ -230,7 +247,7 @@ export function SavingsScreen() {
                 color: colors.textSecondary,
               }}
             >
-              Toplam birikim: {formatCurrencyTRY(totalAllTime)}
+              Toplam birikim: {totalAllTime}
             </span>
           </div>
 
@@ -253,6 +270,8 @@ export function SavingsScreen() {
           </Squircle>
         </div>
       </Surface>
+
+      {currencyPicker("Birikim türü")}
 
       {/* Bu Ay Biriktirdiğimiz Özet Kartı */}
       <Squircle
@@ -296,7 +315,7 @@ export function SavingsScreen() {
                 padding: "8px 12px",
               }}
             >
-              <span>{monthlyTarget > 0 ? `Hedef: ${formatCurrencyTRY(monthlyTarget)}` : "Hedef belirle"}</span>
+              <span>{monthlyTarget > 0 ? `Hedef: ${formatMoney(monthlyTarget, currency)}` : "Hedef belirle"}</span>
               <Icon name="edit" size={15} />
             </Squircle>
           </div>
@@ -318,7 +337,7 @@ export function SavingsScreen() {
                 overflowWrap: "anywhere",
               }}
             >
-              {formatCurrencyTRY(monthTotal)}
+              {formatMoney(monthTotal, currency)}
             </span>
             <span
               style={{ fontSize: 14, fontWeight: 800, color: colors.green }}
@@ -346,10 +365,10 @@ export function SavingsScreen() {
             }}
           >
             <span style={{ color: colors.blue }}>
-              {partners.adil.name}: {formatCurrencyTRY(adilMonthTotal)}
+              {partners.adil.name}: {formatMoney(adilMonthTotal, currency)}
             </span>
             <span style={{ color: colors.primary }}>
-              {partners.sevgi.name}: {formatCurrencyTRY(sevgiMonthTotal)}
+              {partners.sevgi.name}: {formatMoney(sevgiMonthTotal, currency)}
             </span>
           </div>
         </div>
@@ -390,13 +409,14 @@ export function SavingsScreen() {
               gap: 6,
             }}
           >
-            {QUICK_SAVING_AMOUNTS.map((amt) => (
+            {unit.quick.map((amt) => (
               <Squircle
                 key={amt}
                 as="button"
                 onClick={() =>
                   addSavingEntry({
                     amount: amt,
+                    currency,
                     monthKey: selectedMonth,
                     note: "Hızlı kumbara katkısı",
                   })
@@ -412,7 +432,7 @@ export function SavingsScreen() {
                   textAlign: "center",
                 }}
               >
-                +{amt}₺
+                +{amt.toLocaleString("tr-TR")} {currency === "XAU" ? "gr" : unit.symbol}
               </Squircle>
             ))}
           </div>
@@ -420,7 +440,7 @@ export function SavingsScreen() {
       </Surface>
 
       {/* 6 Aylık Grafik */}
-      <MonthlySavingsChart points={sixMonthPoints} />
+      <MonthlySavingsChart points={sixMonthPoints} currency={currency} />
 
       {/* Ortak Hedefler */}
       <SectionTitle
@@ -439,9 +459,8 @@ export function SavingsScreen() {
           />
         )}
         {activeGoals.map((goal) => {
-          const collected = activeEntries
-            .filter((e) => e.goalId === goal.id)
-            .reduce((sum, e) => sum + e.amount, 0);
+          const goalCurrency = currencyOf(goal);
+          const collected = sumSavings(activeEntries.filter((e) => e.goalId === goal.id), goalCurrency);
           return (
             <Surface key={goal.id} id={notificationTargetId("savings", goal.id)} radius={radii.lg} padding={16}>
               <div
@@ -498,8 +517,8 @@ export function SavingsScreen() {
                           color: colors.textSecondary,
                         }}
                       >
-                        {formatCurrencyTRY(collected)} /{" "}
-                        {formatCurrencyTRY(goal.targetAmount)}
+                        {formatMoney(collected, goalCurrency)} /{" "}
+                        {formatMoney(goal.targetAmount, goalCurrency)}
                       </span>
                     </div>
                   </div>
@@ -527,6 +546,7 @@ export function SavingsScreen() {
                   icon="plus"
                   fullWidth
                   onClick={() => {
+                    setCurrency(goalCurrency);
                     setGoalIdInput(goal.id);
                     setEntrySheetOpen(true);
                   }}
@@ -600,7 +620,7 @@ export function SavingsScreen() {
                       color: colors.green,
                     }}
                   >
-                    +{formatCurrencyTRY(entry.amount)}
+                    +{formatMoney(entry.amount, currencyOf(entry))}
                   </span>
                   <Squircle
                     as="button"
@@ -623,13 +643,14 @@ export function SavingsScreen() {
       {/* Özel Tutar Sheet */}
       <BottomSheet
         open={entrySheetOpen}
-        title="Kumbaraya Para Ekle"
+        title="Kumbaraya Ekle"
         onClose={() => setEntrySheetOpen(false)}
       >
+        {currencyPicker("Ne ekliyorsun?")}
         <Input
           variant="currency"
-          label="Tutar (TL)"
-          placeholder="Örn: 750,50"
+          label={currency === "XAU" ? "Miktar (gram)" : `Tutar (${unit.label})`}
+          placeholder={`Örn: ${unit.example}`}
           value={amountInput}
           onChange={setAmountInput}
         />
@@ -639,7 +660,7 @@ export function SavingsScreen() {
           value={noteInput}
           onChange={setNoteInput}
         />
-        {activeGoals.length > 0 && (
+        {entryGoals.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <span style={{ fontSize: 12, fontWeight: 700, color: colors.ink }}>
               Hedefe Bağla (İsteğe bağlı)
@@ -650,7 +671,7 @@ export function SavingsScreen() {
                 selected={goalIdInput === ""}
                 onClick={() => setGoalIdInput("")}
               />
-              {activeGoals.map((g) => (
+              {entryGoals.map((g) => (
                 <Pill
                   key={g.id}
                   label={g.title}
@@ -679,7 +700,7 @@ export function SavingsScreen() {
       >
         <Input
           variant="currency"
-          label="Aylık Hedef Tutar (TL)"
+          label={currency === "XAU" ? "Aylık hedef (gram altın)" : `Aylık hedef tutar (${unit.label})`}
           placeholder="Hedef tutarınızı yazın"
           value={targetInput}
           onChange={setTargetInput}
@@ -700,6 +721,7 @@ export function SavingsScreen() {
         title="Yeni Ortak Hedef"
         onClose={() => setGoalSheetOpen(false)}
       >
+        {currencyPicker("Hedefin birimi")}
         <Input
           label="Hedef Adı"
           placeholder="Örn: İtalya Seyahati"
@@ -708,8 +730,8 @@ export function SavingsScreen() {
         />
         <Input
           variant="currency"
-          label="Hedef Tutar (TL)"
-          placeholder="30000"
+          label={currency === "XAU" ? "Hedef (gram altın)" : `Hedef tutar (${unit.label})`}
+          placeholder={`Örn: ${unit.example}`}
           value={goalTarget}
           onChange={setGoalTarget}
         />

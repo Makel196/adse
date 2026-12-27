@@ -1,14 +1,14 @@
 import { Surface } from "@/components/atoms/Surface";
 import { ProgressBar } from "@/components/atoms/ProgressBar";
 import { colors, radii } from "@/constants/theme";
-import { formatCurrencyTRY } from "@/utils/format";
+import { CURRENCIES, formatMoney } from "@/utils/money";
 import type { MonthlySavingsChartProps } from "./MonthlySavingsChart.types";
 
 /**
  * Son 6 ayın birikim performansını gösteren yumuşak bar grafik.
  * Path: src/components/organisms/MonthlySavingsChart/MonthlySavingsChart.tsx
  */
-export function MonthlySavingsChart({ points }: MonthlySavingsChartProps) {
+export function MonthlySavingsChart({ points, currency }: MonthlySavingsChartProps) {
   const maxVal = Math.max(0, ...points.map((p) => p.total));
 
   return (
@@ -19,13 +19,13 @@ export function MonthlySavingsChart({ points }: MonthlySavingsChartProps) {
             6 Aylık Birikim Akışı
           </span>
           <span style={{ fontSize: 11, fontWeight: 700, color: colors.textSecondary }}>
-            Aylık toplam
+            Aylık toplam · {CURRENCIES[currency].label}
           </span>
         </div>
 
         {maxVal === 0 ? (
           <p style={{ margin: 0, padding: "22px 6px", textAlign: "center", color: colors.textSecondary, fontSize: 13, lineHeight: 1.8 }}>
-            Henüz birikim kaydı yok. İlk katkınızdan sonra aylık birikimleriniz burada görünecek.
+            Bu altı ayda {CURRENCIES[currency].name} kaydı yok. İlk katkınızdan sonra aylık birikimleriniz burada görünecek.
           </p>
         ) : <div
           style={{
@@ -51,7 +51,7 @@ export function MonthlySavingsChart({ points }: MonthlySavingsChartProps) {
                 fontSize: 12, textAlign: "right", fontVariantNumeric: "tabular-nums",
                 color: point.isCurrent ? colors.primary : colors.ink,
                 fontWeight: point.isCurrent ? 800 : 600,
-              }}>{formatCurrencyTRY(point.total)}</span>
+              }}>{formatMoney(point.total, currency)}</span>
             </div>
           ))}
         </div>}

@@ -39,7 +39,6 @@ internal class NativeSteps(private val activity: Activity, private val listener:
         private const val PROVIDER = "com.google.android.apps.healthdata"
         private const val INTERVAL = "interval"
         private val permission = HealthPermission.getReadPermission(StepsRecord::class)
-        private val origin = DataOrigin(StepBridgePolicy.SAMSUNG)
     }
 
     private class Call(val request: StepBridgePolicy.Request, val generation: Int, val nonce: String) {
@@ -132,47 +131,66 @@ internal class NativeSteps(private val activity: Activity, private val listener:
             // A preview is local only. Never mix yesterday's records into today's count
             // or truncate a Samsung daily record at the current time.
             val dayStart = request.previewDayStart
-            val today = aggregate(client, range(dayStart, until), combined = false)
+            val today = singleSource(client, range(dayStart, until))
             if (!stillAuthorized()) return finish(call, "cancelled")
-            val yesterday = aggregate(client, range(request.start, dayStart), combined = false)
+            val yesterday = singleSource(client, range(request.start, dayStart))
             if (!stillAuthorized()) return finish(call, "cancelled")
             return finish(call, "days", JSONObject()
-                .put("todayTotal", today ?: JSONObject.NULL)
-                .put("yesterdayTotal", yesterday ?: JSONObject.NULL)
+                .put("todayTotal", today?.total ?: JSONObject.NULL)
+                .put("yesterdayTotal", yesterday?.total ?: JSONObject.NULL)
                 .put("dayStart", dayStart)
                 .put("measuredAt", measuredAt))
         }
         val window = range(request.start, until)
         if (request.action == "compare") {
-            // Use the exact same [start, until) for both totals. Never cache or combine them.
-            val samsung = aggregate(client, window, combined = false)
+            // Kept for web versions cached before 2.19. Neither value adds sources together.
+            val samsung = total(client, window, StepBridgePolicy.SAMSUNG)
             if (!stillAuthorized()) return finish(call, "cancelled")
-            val combined = aggregate(client, window, combined = true)
+            val chosen = singleSource(client, window)
             if (!stillAuthorized()) return finish(call, "cancelled")
             return finish(call, "comparison", JSONObject()
                 .put("samsungTotal", samsung ?: JSONObject.NULL)
-                .put("combinedTotal", combined ?: JSONObject.NULL)
+                .put("combinedTotal", chosen?.total ?: JSONObject.NULL)
                 .put("measuredAt", measuredAt))
         }
-        val total = aggregate(client, window, request.combined())
+        val reading = singleSource(client, window)
+        val total = reading?.total
         if (!stillAuthorized()) return finish(call, "cancelled")
         request.newGrant(previous, total)?.let { prefs.edit().putString(INTERVAL, it).apply() }
-        if (total == null) return finish(call, "no-data")
-        finish(call, "ok", JSONObject().put("total", total).put("measuredAt", measuredAt))
+        if (reading == null) return finish(call, "no-data")
+        finish(call, "ok", JSONObject().put("total", reading.total)
+            .put("source", StepBridgePolicy.sourceKind(reading.source)).put("measuredAt", measuredAt))
     }
 
-    private suspend fun aggregate(client: HealthConnectClient, window: TimeRangeFilter, combined: Boolean): Long? {
-        // Health Connect handles overlaps according to the device's data priorities.
-        val result = withContext(Dispatchers.IO) {
+    /**
+     * The phone's own counter and a health app record the same walk with different time ranges, so
+     * Health Connect's all-source total can count it twice. Read each source alone and keep one.
+     */
+    private suspend fun singleSource(client: HealthConnectClient, window: TimeRangeFilter): StepBridgePolicy.Reading? {
+        total(client, window, StepBridgePolicy.SAMSUNG)?.let {
+            return StepBridgePolicy.Reading(StepBridgePolicy.SAMSUNG, it)
+        }
+        val origins = aggregate(client, window, emptySet()).dataOrigins.map { it.packageName }
+        return StepBridgePolicy.choose(origins.filter { it != StepBridgePolicy.SAMSUNG }.mapNotNull { source ->
+            total(client, window, source)?.let { StepBridgePolicy.Reading(source, it) }
+        })
+    }
+
+    private suspend fun total(client: HealthConnectClient, window: TimeRangeFilter, source: String): Long? {
+        val origin = DataOrigin(source)
+        val result = aggregate(client, window, setOf(origin))
+        check(result.dataOrigins.all { it == origin })
+        return result[StepsRecord.COUNT_TOTAL]?.also { check(StepBridgePolicy.validTotal(it)) }
+    }
+
+    private suspend fun aggregate(client: HealthConnectClient, window: TimeRangeFilter, origins: Set<DataOrigin>) =
+        withContext(Dispatchers.IO) {
             client.aggregate(AggregateRequest(
                 metrics = setOf(StepsRecord.COUNT_TOTAL),
                 timeRangeFilter = window,
-                dataOriginFilter = if (combined) emptySet() else setOf(origin)
+                dataOriginFilter = origins
             ))
         }
-        check(combined || result.dataOrigins.all { it == origin })
-        return result[StepsRecord.COUNT_TOTAL]?.also { check(StepBridgePolicy.validTotal(it)) }
-    }
 
     // The platform contract delegates to RequestMultiplePermissions on Android 14+.
     // Older devices use Health Connect's own activity. Both paths re-check the provider grant.

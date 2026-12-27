@@ -59,6 +59,18 @@ export function saveStoredPartner(partner: PartnerId): void {
   }
 }
 
+const DEVICE_PREFERENCES = ["adse_theme_mode_v1", "adse_sound_settings_v1", "adse_cloud_config_v1", "adse_terms_v1"];
+/** After account deletion this device keeps its look and sound, but nothing the person wrote. */
+export function clearDeviceRecords(): void {
+  for (const area of ["localStorage", "sessionStorage"] as const) {
+    try {
+      const storage = window[area];
+      for (const key of Object.keys(storage))
+        if (key.startsWith("adse") && !DEVICE_PREFERENCES.includes(key)) storage.removeItem(key);
+    } catch { /* Storage may be blocked; then nothing was kept in it either. */ }
+  }
+}
+
 export function loadSyncConfig(): SyncConfig {
   try {
     const raw = window.localStorage.getItem(SYNC_CONFIG_KEY);

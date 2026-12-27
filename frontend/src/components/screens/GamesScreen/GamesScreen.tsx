@@ -9,7 +9,7 @@ import { WHEEL_CHALLENGES } from "@/constants/quizQuestions";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 import { notificationTargetId, NOTIFICATION_RECORD_MISSING, useNotificationTarget } from "@/hooks/useNotificationTarget";
-import { isRunning } from "@/utils/gameScores";
+import { isRunning, stepCount } from "@/utils/gameScores";
 import { getPartners } from "@/utils/partners";
 import { ChallengeList } from "./ChallengeList";
 import { Scoreboard } from "./Scoreboard";
@@ -65,10 +65,10 @@ export function GamesScreen() {
     });
   }
 
-  const adil = activeRace?.entries.adil?.total;
-  const sevgi = activeRace?.entries.sevgi?.total;
+  const adil = stepCount(activeRace?.entries.adil);
+  const sevgi = stepCount(activeRace?.entries.sevgi);
   const profiles = getPartners(state);
-  const stepLabel = !activeRace ? "Samsung Health ile yarış" :
+  const stepLabel = !activeRace ? "Günlük adımlarınızla yarışın" :
     adil === undefined || sevgi === undefined ? "Yarış sürüyor · Adımlar bekleniyor" :
     adil === sevgi ? "Adımlarınız eşit" :
     `${profiles[adil > sevgi ? "adil" : "sevgi"].name} ${Math.abs(adil - sevgi).toLocaleString("tr-TR")} adım önde`;

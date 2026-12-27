@@ -14,6 +14,7 @@ import { LinkifiedText } from "@/components/atoms/LinkifiedText/LinkifiedText";
 import { Pill } from "@/components/atoms/Pill";
 import { Squircle } from "@/components/atoms/Squircle";
 import { Surface } from "@/components/atoms/Surface";
+import { NoteReactions } from "@/components/molecules/NoteReactions";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { EmptyState } from "@/components/molecules/EmptyState";
 import { ScreenHeading } from "@/components/molecules/ScreenHeading";
@@ -735,6 +736,7 @@ export function ExploreScreen() {
                 >
                   <LinkifiedText text={n.text} />
                 </p>
+                <NoteReactions note={n} />
               </div>
             </Surface>
           ))}

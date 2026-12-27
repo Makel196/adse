@@ -19,7 +19,13 @@ const ROOT_FILES = new Set([
   "version.json",
 ]);
 const ROOT_DIRS = new Set(["assets", "fonts", "icons"]);
-const EXTRA_ROOT_FILES = new Set(["kur.html"]);
+const EXTRA_ROOT_FILES = new Set([
+  "kur.html",
+  "gizlilik.html",
+  "sartlar.html",
+  "hesap-sil.html",
+  "legal.css",
+]);
 const SECRET =
   /(?:sb_secret_[A-Za-z0-9_-]{16,}|sbp_[A-Za-z0-9]{25,}|ghp_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,}|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----)/;
 

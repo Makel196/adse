@@ -5,6 +5,8 @@ import { Icon } from "@/components/atoms/Icon";
 import { Input } from "@/components/atoms/Input";
 import { Surface } from "@/components/atoms/Surface";
 import { Squircle } from "@/components/atoms/Squircle";
+import { NoteReactions } from "@/components/molecules/NoteReactions";
+import { noteWrittenAt } from "@/utils/reactions";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { colors } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
@@ -41,7 +43,7 @@ export function PoetryCorner() {
           const poem = parsePoem(note.text);
           return poem ? [{ note, poem }] : [];
         })
-        .sort((a, b) => b.note.updatedAt - a.note.updatedAt),
+        .sort((a, b) => noteWrittenAt(b.note) - noteWrittenAt(a.note)),
     [state.loveNotes],
   );
   const latest = poems[0];
@@ -196,6 +198,7 @@ export function PoetryCorner() {
               )}
             </span>
           </div>
+          {latest && <NoteReactions key={latest.note.id} note={latest.note} />}
           <Button
             fullWidth
             variant="ghost"
@@ -341,7 +344,8 @@ export function PoetryCorner() {
                 — {poem.poet}
               </span>
             )}
-            <Button size="sm" variant="secondary" icon="edit" style={{ marginTop: 16 }} onClick={() => openComposer({ note, poem }, true)}>
+            <div style={{ marginTop: 16 }}><NoteReactions note={note} /></div>
+            <Button size="sm" variant="secondary" icon="edit" style={{ marginTop: 12 }} onClick={() => openComposer({ note, poem }, true)}>
               Şiiri düzenle
             </Button>
           </Surface>

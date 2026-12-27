@@ -1,4 +1,5 @@
 import { mergeGameScores } from "./gameScores";
+import { mergeLoveNote } from "./reactions";
 import type { CoupleAppState, PartnerId, PartnerProfile } from "@shared/types";
 import {
   DEFAULT_ACTIVITIES,
@@ -256,6 +257,7 @@ export function restoreAppState(
 function mergeCollectionById<T extends TimestampedEntity>(
   local: T[],
   remote: T[],
+  combine: (local: T, remote: T) => T = (l, r) => r.updatedAt > l.updatedAt ? r : l,
 ): T[] {
   const map = new Map<string, T>();
   for (const item of local) {
@@ -263,9 +265,7 @@ function mergeCollectionById<T extends TimestampedEntity>(
   }
   for (const item of remote) {
     const existing = map.get(item.id);
-    if (!existing || item.updatedAt > existing.updatedAt) {
-      map.set(item.id, item);
-    }
+    map.set(item.id, existing ? combine(existing, item) : item);
   }
   return Array.from(map.values());
 }
@@ -349,7 +349,7 @@ export function mergeAppState(
     foods: mergeCollectionById(local.foods, remote.foods ?? []),
     activities: mergeCollectionById(local.activities, remote.activities ?? []),
     specialDates,
-    loveNotes: mergeCollectionById(local.loveNotes, remote.loveNotes ?? []),
+    loveNotes: mergeCollectionById(local.loveNotes, remote.loveNotes ?? [], mergeLoveNote),
     lastModifiedAt: Math.max(local.lastModifiedAt, remote.lastModifiedAt ?? 0),
   });
 }

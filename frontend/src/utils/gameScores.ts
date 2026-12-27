@@ -1,10 +1,14 @@
-import type { ChallengeItem, CoupleAppState, GameScores, PartnerId, ScoreSeason, StepRace } from "@shared/types";
+import type { ChallengeItem, CoupleAppState, GameScores, PartnerId, ScoreSeason, StepEntry, StepRace } from "@shared/types";
 import { createId } from "./id";
 
 export const RACE_DAY = 86_400_000;
 export const RACE_DAYS = [1, 3, 7] as const;
 export const MAX_STEP_TOTAL = 10_000_000;
 export const STEPS_PER_POINT = 1_000;
+export const MAX_MANUAL_STEPS = 100_000;
+/** Undefined until something was shared. A reading of zero still counts as shared. */
+export const stepCount = (entry?: StepEntry): number | undefined =>
+  entry?.total === undefined && !entry?.manual ? undefined : (entry.total ?? 0) + (entry.manual ?? 0);
 const seats = ["adil", "sevgi"] as const;
 const zero = (): GameScores => ({ adil: 0, sevgi: 0 });
 
@@ -86,7 +90,7 @@ export function getGameScores(state: CoupleAppState): GameScores {
       // A previous round may have been started on a phone with a faster clock.
       if ((item.scoreResetAt ?? 0) !== since || conflicts.has(item.id)) continue;
       for (const seat of seats)
-        scores[seat] += Math.floor((item.stepRace.entries[seat]?.total ?? 0) / STEPS_PER_POINT);
+        scores[seat] += Math.floor((stepCount(item.stepRace.entries[seat]) ?? 0) / STEPS_PER_POINT);
     } else {
       for (const seat of seats) scores[seat] += item.scores[seat];
     }
@@ -127,11 +131,27 @@ export function shareSteps(item: ChallengeItem, partner: PartnerId, total: numbe
         at < race.startedAt || at > now + 60_000 || at > race.endsAt + RACE_DAY || at <= (prior?.measuredAt ?? 0)) return item;
     // Avoid a new cloud write for every poll while standing still. Keep one final reading.
     if (total === prior?.total && (at < race.endsAt || prior.measuredAt >= race.endsAt)) return item;
-  } else if (prior?.total === undefined) return item;
+  } else if (stepCount(prior) === undefined) return item;
   const measuredAt = total === undefined ? Math.max(now, prior!.measuredAt + 1) : at;
+  // Removing a contribution removes the typed steps too. A new reading keeps them.
+  const manual = total === undefined ? undefined : prior?.manual;
   return {
     ...item, updatedAt: Math.max(item.updatedAt + 1, measuredAt),
-    stepRace: { ...race, entries: { ...race.entries, [partner]: { total, measuredAt } } },
+    stepRace: { ...race, entries: { ...race.entries, [partner]: { total, ...(manual ? { manual } : {}), measuredAt } } },
+  };
+}
+
+/** Set the steps this person typed in for the race. Zero removes them. */
+export function setManualSteps(item: ChallengeItem, partner: PartnerId, manual: number, now: number): ChallengeItem {
+  const race = item.stepRace;
+  const prior = race?.entries[partner];
+  if (!race || item.deleted || !canRefreshRace(race, now) || !Number.isSafeInteger(manual) ||
+      manual < 0 || manual > MAX_MANUAL_STEPS || manual === (prior?.manual ?? 0)) return item;
+  const measuredAt = Math.max(now, (prior?.measuredAt ?? 0) + 1);
+  return {
+    ...item, updatedAt: Math.max(item.updatedAt + 1, measuredAt),
+    stepRace: { ...race, entries: { ...race.entries,
+      [partner]: { ...(prior?.total === undefined ? {} : { total: prior.total }), ...(manual ? { manual } : {}), measuredAt } } },
   };
 }
 
@@ -183,11 +203,11 @@ function mergeChallenge(left: ChallengeItem, right: ChallengeItem): ChallengeIte
       // Closing freezes the shared snapshot. A withdrawal may still remove a total.
       for (const source of [a, b]) {
         const entry = source.entries[seat];
-        if (!entry || (entry.total !== undefined && (source.calendarDay !== window.calendarDay ||
+        if (!entry || (stepCount(entry) !== undefined && (source.calendarDay !== window.calendarDay ||
             (Number.isFinite(closedAt) && source.closedAt !== closedAt)))) continue;
         const prev = entries[seat];
         if (!prev || entry.measuredAt > prev.measuredAt ||
-            entry.measuredAt === prev.measuredAt && (entry.total ?? -1) < (prev.total ?? -1)) entries[seat] = entry;
+            entry.measuredAt === prev.measuredAt && (stepCount(entry) ?? -1) < (stepCount(prev) ?? -1)) entries[seat] = entry;
       }
     }
     return { ...newer, stepRace: { ...window, entries, closedAt: Number.isFinite(closedAt) ? closedAt : undefined } };

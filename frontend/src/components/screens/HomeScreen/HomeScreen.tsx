@@ -8,6 +8,9 @@ import { Icon, type IconName } from "@/components/atoms/Icon";
 import { Input } from "@/components/atoms/Input";
 import { Surface } from "@/components/atoms/Surface";
 import { Squircle } from "@/components/atoms/Squircle";
+import { NoteReactions } from "@/components/molecules/NoteReactions";
+import { formatTotals } from "@/utils/money";
+import { noteWrittenAt } from "@/utils/reactions";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { SectionTitle } from "@/components/molecules/SectionTitle";
 import { PresenceBadge } from "@/components/molecules/PresenceBadge";
@@ -22,7 +25,6 @@ import { useCloudAccount } from "@/hooks/useCloudAccount";
 import {
   daysBetween,
   daysUntilNextOccurrence,
-  formatCurrencyTRY,
   formatShortDate,
   getCurrentMonthKey,
 } from "@/utils/format";
@@ -62,9 +64,7 @@ export function HomeScreen() {
   const hasStartDate =
     !!state.relationshipStartDate &&
     Number.isFinite(Date.parse(state.relationshipStartDate));
-  const saved = state.savingEntries
-    .filter((e) => !e.deleted && e.monthKey === month)
-    .reduce((sum, e) => sum + e.amount, 0);
+  const saved = formatTotals(state.savingEntries.filter((e) => !e.deleted && e.monthKey === month));
   const movieCount = state.movies.filter(
     (m) => !m.deleted && m.status !== "watched",
   ).length;
@@ -99,7 +99,7 @@ export function HomeScreen() {
     });
   const latestNote = [...state.loveNotes]
     .filter((n) => !n.deleted && !isPoemText(n.text) && !isMusicText(n.text))
-    .sort((a, b) => b.updatedAt - a.updatedAt)[0];
+    .sort((a, b) => noteWrittenAt(b) - noteWrittenAt(a))[0];
   const shortcuts: {
     tab: TabId;
     icon: IconName;
@@ -120,7 +120,7 @@ export function HomeScreen() {
       tab: "savings",
       icon: "piggy",
       title: "Hayal kumbarası",
-      text: `${formatCurrencyTRY(saved)} bu ay birikti`,
+      text: `${saved} bu ay birikti`,
       color: colors.cardMint,
       detail: "Az az, birlikte",
     },
@@ -371,6 +371,7 @@ export function HomeScreen() {
               <Icon name="note" size={24} />
               <p>“{latestNote.text}”</p>
               <span>Sevgiyle, {partners[latestNote.author].name}</span>
+              <NoteReactions key={latestNote.id} note={latestNote} />
             </div>
           )}
           <form

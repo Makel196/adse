@@ -43,6 +43,8 @@ put("fonts/fixture.ttf", Buffer.from([0, 1, 2, 255, 128, 0]));
 put("icons/icon.png", Buffer.from([137, 80, 78, 71, 0, 255]));
 put("assets/app.js.map", "debug source map is not shipped");
 put("kur.html", "<!doctype html><title>Android kurulumu</title>\n");
+put("gizlilik.html", "<!doctype html><title>Gizlilik</title>\n");
+put("legal.css", "body{margin:0}\n");
 after(() => {
   const resolved = path.resolve(cwd);
   if (

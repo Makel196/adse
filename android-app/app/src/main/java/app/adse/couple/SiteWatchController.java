@@ -161,6 +161,7 @@ public final class SiteWatchController {
     @SuppressLint("SetJavaScriptEnabled")
     private void open(SiteWatchPolicy.Request request, int generation, String nonce) {
         final SiteWatchPolicy.Target target = new SiteWatchPolicy.Target(request.url,null);
+        if (request != opened) autoEmbeds.reset();
         int lastSequence = request == opened ? sequence : 0;
         SiteWatchPolicy.Layout lastLayout = request == opened ? layout : null;
         close(false);
@@ -281,6 +282,8 @@ public final class SiteWatchController {
             .replace("__ADSE_EMBED_ORIGIN__", child ? target.embed : "")
             .replace("__ADSE_PLAYER_ONLY__", child ? "selected" : "");
     }
+    /** A site can swap sources back and forth, but an embed that never plays must not reload forever. */
+    private final SiteWatchPolicy.AutoEmbeds autoEmbeds = new SiteWatchPolicy.AutoEmbeds();
     private void clearSelectedPlayer(WebView player) {
         if (selectedTarget == null) return;
         selectedTarget = null;
@@ -308,7 +311,10 @@ public final class SiteWatchController {
             selectedScript = WebViewCompat.addDocumentStartJavaScript(player, observer(choice), origins);
             if (!retirePageFrames() || !nextCommand()) return;
             chrome.siteAction("Siteye dön", () -> {
-                if (view == player && opened != null && listener.current(mainGeneration,mainNonce)) open(opened,mainGeneration,mainNonce);
+                if (view != player || opened == null || !listener.current(mainGeneration,mainNonce)) return;
+                // The viewer asked for the site itself, so leave its players alone from here on.
+                autoEmbeds.stop();
+                open(opened,mainGeneration,mainNonce);
             });
             status("opening","Seçtiğin oynatıcı hazırlanıyor. Açılınca bu telefonda Oynat’a dokun.");
             armReadinessTimeout();
@@ -320,7 +326,7 @@ public final class SiteWatchController {
         }
     }
     private void showEmbeds(JSONObject sample, String document, JavaScriptReplyProxy picker) throws org.json.JSONException {
-        if (sample.length()!=4 || !"page".equals(presentation) || chrome == null || selectedTarget != null) return;
+        if (sample.length()!=(sample.has("auto") ? 5 : 4) || !"page".equals(presentation) || chrome == null || selectedTarget != null) return;
         org.json.JSONArray values = sample.getJSONArray("origins");
         if (values.length()>8) return;
         Set<String> origins = new LinkedHashSet<>();
@@ -330,6 +336,12 @@ public final class SiteWatchController {
         }
         final WebView player = view;
         chrome.embedChoices(origins.toArray(new String[0]), origin -> selectEmbed(player,document,picker,origin));
+        Object only = sample.opt("auto");
+        if (only instanceof String && origins.size() == 1 && origins.contains(only) && active == null && shell == null &&
+            autoEmbeds.allow((String)only)) {
+            selectEmbed(player,document,picker,(String)only);
+            return;
+        }
         if (!origins.isEmpty() && active == null) chrome.status("Başka bir oynatıcı için üstten Oynatıcı seç’e dokun.");
     }
     private void armReadinessTimeout() { handler.removeCallbacks(timeout); handler.postDelayed(timeout, 20000); }

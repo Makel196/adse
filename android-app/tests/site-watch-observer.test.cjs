@@ -401,6 +401,33 @@ test('only visible, unique HTTPS embed origins are offered, without paths or You
   h.mutate(); assert.equal(h.messages.length,2);
 });
 
+test('a sole full-screen player is chosen automatically, never one of several or beside another video', () => {
+  const origin='https://cinema.example', player='https://player.example.org';
+  const frame=(src,attrs={allowfullscreen:''})=>element('iframe',{src,...attrs});
+  const auto=(nodes,extra={origin,pageOrigin:origin})=>presentationSetup({...extra,nodes}).messages.filter(m=>m.type==='embeds').at(-1)?.auto;
+  assert.equal(auto([frame(player+'/embed/1')]),player);
+  assert.equal(auto([frame(player+'/embed/1',{allow:'autoplay; fullscreen'})]),player);
+  assert.equal(auto([frame(player+'/embed/1',{})]),undefined);
+  assert.equal(auto([frame(player+'/embed/1'),frame('https://second.example.org/embed')]),undefined);
+  assert.equal(auto([frame(player+'/embed/1'),element('video',{},new Video())]),undefined);
+  assert.equal(auto([frame(player+'/embed/1'),frame('https://challenges.cloudflare.com/widget')]),undefined);
+  // The film page follows the same rule and leaves its already supported player alone.
+  assert.equal(auto([frame(player+'/embed/1')],{shell:true}),player);
+  assert.equal(auto([frame(player+'/embed/1'),frame('https://www.hdfilmcehennemi.mobi/video/embed/abc/')],{shell:true}),undefined);
+});
+
+test('the clearly larger of two frames from one site is offered and refreshed, but only by choice', () => {
+  const origin='https://cinema.example', player='https://player.example.org';
+  const film=element('iframe',{src:player+'/film',allowfullscreen:''}), trailer=element('iframe',{src:player+'/trailer',allowfullscreen:''});
+  trailer.width=300; trailer.height=170;
+  const refreshed=[];
+  for (const [name,item] of [['film',film],['trailer',trailer]]) item.setAttribute=(key)=>{ if(key==='src') refreshed.push(name); };
+  const h=presentationSetup({origin,pageOrigin:origin,nodes:[trailer,film]});
+  const offer=h.messages.filter(m=>m.type==='embeds').at(-1);
+  assert.deepEqual(offer.origins,[player]); assert.equal(offer.auto,undefined);
+  h.select(player); assert.deepEqual(refreshed,['film']);
+});
+
 test('a selected visible iframe connects only to the exact chosen origin and retires on removal', () => {
   const pageOrigin='https://cinema.example',embedOrigin='https://player.vimeo.com';
   const frame=element('iframe',{src:embedOrigin+'/video/123'}),handshake=[];

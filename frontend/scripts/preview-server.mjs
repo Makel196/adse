@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import * as esbuild from "esbuild";
-import { createBuildOptions, prepareDist, writeAppHtml } from "./build.mjs";
+import { createBuildOptions, prepareDist, writeAppHtml, writeLegalPages } from "./build.mjs";
 import { buildPreviewHtml } from "./preview-template.mjs";
 
 export const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -134,6 +134,7 @@ export async function startPreview({ preferredPort = 5174, open = true } = {}) {
     assetsTimer = setTimeout(() => {
       try {
         fs.cpSync(path.join(rootDir, "public"), distDir, { recursive: true });
+        writeLegalPages(distDir);
         revision += 1;
         for (const stream of streams) stream.write(`data: ${revision}\n\n`);
       } catch (error) { console.error(`Görseller güncellenemedi: ${error.message}`); }

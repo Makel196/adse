@@ -34,6 +34,10 @@ export type {
   CloudMember,
 } from "@/utils/cloudProtocol";
 
+/** Reasons match the check constraint on adse_reports. */
+export type ReportReason = "harassment" | "threat" | "sexual" | "self_harm" | "minor" | "spam" | "other";
+export interface PartnerReport { reason: ReportReason; details: string; noteId?: string }
+
 export interface CloudConfig {
   url: string;
   publishableKey: string;
@@ -661,6 +665,28 @@ export async function recoverDeviceCloud(
   assertRequest(request);
   if (error) throw cloudError(error);
   return cacheRoom(request, parseCloudRoom(data))!;
+}
+
+/** Ends the account on the server. The caller clears this device afterwards. */
+export async function deleteAccountCloud(roomId: string | null): Promise<void> {
+  const request = await cloudRequest();
+  const { error } = await request.client.rpc("adse_delete_account", { p_room: roomId });
+  if (error) throw cloudError(error);
+}
+/** Moves this person to a world of their own; the other one stays behind. */
+export async function blockPartnerCloud(roomId: string): Promise<CloudRoom> {
+  const request = await cloudRequest();
+  const { data, error } = await request.client.rpc("adse_block_partner", { p_room: roomId });
+  assertRequest(request);
+  if (error) throw cloudError(error);
+  return cacheRoom(request, parseCloudRoom(data))!;
+}
+export async function reportPartnerCloud(roomId: string, report: PartnerReport): Promise<void> {
+  const request = await cloudRequest();
+  const { error } = await request.client.rpc("adse_report_partner", {
+    p_room: roomId, p_reason: report.reason, p_details: report.details, p_note: report.noteId ?? null,
+  });
+  if (error) throw cloudError(error);
 }
 
 export async function syncCloudState(

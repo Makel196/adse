@@ -12,9 +12,10 @@ const baseline={version:1,lastModifiedAt:0,partnerProfiles:{adil:{name:"First",u
 let request=0;
 const requestId=()=>`88888888-8888-4888-8888-${String(++request).padStart(12,"0")}`;
 
-it("keeps migration006 as the exact schema suffix and adds recipient delivery guards without FCM changes",()=>{
+it("keeps migrations 006 and 007 as the exact schema suffix and adds recipient delivery guards without FCM changes",()=>{
   const schema=readFileSync(new URL("../../schema.sql",import.meta.url),"utf8").replace(/\r\n?/g,"\n").trimEnd();
-  assert.ok(schema.endsWith(sql.replace(/\r\n?/g,"\n").trimEnd()));
+  const safety=readFileSync(new URL("../../migrations/202612270007_account_safety.sql",import.meta.url),"utf8");
+  assert.ok(schema.endsWith([sql,safety].map(part=>part.replace(/\r\n?/g,"\n").trim()).join("\n\n")));
   assert.match(sql,/foreign key\(watch_invite_id,room_id,recipient_user_id\)/);
   assert.match(sql,/expires_at>clock_timestamp\(\)/);
   assert.match(sql,/for update/);

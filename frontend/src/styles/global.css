@@ -963,3 +963,48 @@ textarea::placeholder {
 .presence-badge.online {
   color: var(--green);
 }
+
+.note-reactions {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+}
+.note-reactions__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.note-reactions__given,
+.note-reactions__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.note-reactions__given > [role="img"] {
+  font-size: 18px;
+}
+.note-reactions__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.note-reactions__choices {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+.note-reactions__choices button {
+  min-height: 44px;
+  font-size: 21px;
+}
+
+.note-reactions__choices .note-reactions__report { grid-column: 1 / -1; justify-self: start; width: auto; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--text-secondary); font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.safety-select { width: 100%; min-width: 0; min-height: 50px; padding: 0 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-raised); color: inherit; font: inherit; font-weight: 500; }

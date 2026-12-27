@@ -108,6 +108,39 @@ export function readPublicCloudConfig({
   return { url: parsed.origin, publishableKey };
 }
 
+/** Google Play needs a named operator and a working contact on these pages. */
+export function readLegal(file = path.join(rootDir, "legal.json")) {
+  const { operator = "", contactEmail = "" } = JSON.parse(fs.readFileSync(file, "utf8"));
+  if (typeof operator !== "string" || operator.length > 120 || /[\p{Cc}]/u.test(operator) ||
+    typeof contactEmail !== "string" || contactEmail && !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(contactEmail)) {
+    throw new Error("legal.json içindeki yayıncı adını ve iletişim adresini kontrol edin.");
+  }
+  return { operator: operator.trim(), contactEmail };
+}
+
+export function renderLegalPage(html, cloud, { operator, contactEmail }) {
+  const escape = (text) => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const mail = `<a href="mailto:${contactEmail}">${contactEmail}</a>`;
+  const values = {
+    "<!--ADSE_OPERATOR-->": operator ? `<p>Hizmeti işleten: <strong>${escape(operator)}</strong></p>` : "",
+    "<!--ADSE_CONTACT-->": contactEmail ? `<h2>İletişim</h2><p>Soruların ve taleplerin için: ${mail}</p>` : "",
+    "<!--ADSE_LOST_KEY-->": contactEmail ? `<h2>Anahtarın da yoksa</h2><p>${mail} adresine yaz. Hesabın sana ait olduğunu doğrulamak için dünyandaki isimleri ve yaklaşık oluşturma tarihini belirt.</p>` : "",
+    "__ADSE_SUPABASE_URL__": cloud.url,
+    "__ADSE_SUPABASE_PUBLISHABLE_KEY__": cloud.publishableKey,
+  };
+  return Object.entries(values).reduce((text, [mark, value]) => text.replaceAll(mark, () => value), html);
+}
+
+export function writeLegalPages(targetDir) {
+  const cloud = readPublicCloudConfig(), legal = readLegal();
+  if (!legal.operator || !legal.contactEmail)
+    console.warn("Uyarı: frontend/legal.json içinde yayıncı adı veya iletişim adresi boş. Google Play başvurusundan önce doldurun.");
+  for (const name of ["gizlilik.html", "sartlar.html", "hesap-sil.html"]) {
+    const file = path.join(targetDir, name);
+    fs.writeFileSync(file, renderLegalPage(fs.readFileSync(file, "utf8"), cloud, legal), "utf8");
+  }
+}
+
 function readAppMeta() {
   const pkg = JSON.parse(
     fs.readFileSync(path.join(rootDir, "package.json"), "utf8"),
@@ -157,6 +190,8 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
     fs.cpSync(publicDir, targetDir, { recursive: true });
   }
 
+  writeLegalPages(targetDir);
+
   const swPath = path.join(targetDir, "sw.js");
   if (fs.existsSync(swPath)) {
     const swRaw = fs.readFileSync(swPath, "utf8");
@@ -178,7 +213,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Samsung Health’te bugün ve dünü ayrı kontrol edebilirsin. Yeni “Bugün” yarışı gece yarısından itibaren yalnızca Samsung adımlarını sayar. Mevcut yarışlar korunur. İki telefona da Android 2.18.0 paketini kurun.",
+          "Notlara ve şiirlere ifade bırakabilir, birikimi TL, dolar, euro ve altınla tutabilirsin. Adımlar iki kez sayılmaz; telefon yanında değilken elle eklenir. Filmler düzenlenebilir. Güvenlik ve gizlilik bölümü eklendi. İki telefona da Android 2.19.0 paketini kurun.",
       },
       null,
       2,

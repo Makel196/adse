@@ -28,10 +28,6 @@ const MONTHS_SHORT_TR = [
   "Ara",
 ];
 
-export function formatCurrencyTRY(amount: number): string {
-  return `${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(amount)} ₺`;
-}
-
 /** Turkish grouping and either decimal key used by mobile keyboards. */
 export function parseSavingAmount(input: string): number | null {
   const text = input.trim();

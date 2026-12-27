@@ -15,6 +15,8 @@ import { MoviesScreen } from "@/components/screens/MoviesScreen";
 import { OnboardingScreen } from "@/components/screens/OnboardingScreen";
 import { SavingsScreen } from "@/components/screens/SavingsScreen";
 import { MobileAppLayout } from "@/components/templates/MobileAppLayout";
+import { TermsGate } from "@/components/organisms/TermsGate";
+import { termsAccepted } from "@/utils/safety";
 import { useAppStore } from "@/hooks/useAppStore";
 import { AppProvider } from "@/store/AppContext";
 import { StepSync } from "@/store/StepSync";
@@ -56,6 +58,7 @@ export function AppShell() {
   const [launchStage, setLaunchStage] = useState<"checking" | "intro" | "ready">("intro");
   const [welcome, setWelcome] = useState<{ key: string; partner: PartnerId } | null>(null);
   const previousEntry = useRef<string | null | undefined>(undefined);
+  const [accepted, setAccepted] = useState(termsAccepted);
   const finishEntrance = useCallback(() => setLaunchStage("checking"), []);
   useEffect(() => {
     capturePendingCloudInvite();
@@ -117,7 +120,9 @@ export function AppShell() {
             aria-hidden={blocking || undefined}
             style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, visibility: blocking ? "hidden" : "visible" }}
           >
-            {cloud.configured && !usableWorld ? (
+            {!accepted ? (
+              <TermsGate onAccept={() => setAccepted(true)} />
+            ) : cloud.configured && !usableWorld ? (
               cloud.networkOnline === false ? (
                 <OfflineAccess knownWorld={knownWorld} loading={cloud.loading} onRetry={cloud.refresh} />
               ) : <CloudAccess returning={knownWorld} />

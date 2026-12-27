@@ -125,6 +125,11 @@ public final class SiteWatchChecks {
         check(SiteWatchPolicy.layout(new double[]{20.01,100,320,180,20,100,320.02,180,390,800},true,true)!=null);
         String json="{\"session\":\""+SESSION+"\",\"token\":\""+NONCE+"\",\"x\":-20,\"y\":-40,\"width\":320,\"height\":180,\"clipX\":0,\"clipY\":0,\"clipWidth\":300,\"clipHeight\":140,\"viewportWidth\":390,\"viewportHeight\":800,\"visible\":true,\"canControl\":false}";
         check(SiteWatchPolicy.layoutJson(json));
+        SiteWatchPolicy.AutoEmbeds auto=new SiteWatchPolicy.AutoEmbeds();
+        check(auto.allow("https://player.example.com") && auto.allow("https://player.example.com") && !auto.allow("https://player.example.com"));
+        check(auto.allow("https://other.example.com") && !auto.allow("https://www.youtube.com") && !auto.allow("http://plain.example.com"));
+        auto.stop(); check(!auto.allow("https://third.example.com"));
+        auto.reset(); check(auto.allow("https://player.example.com"));
         check(SiteWatchPolicy.layoutJson(json.replace("320","3.2e2")));
         for(String invalid:new String[]{json.replace("\"x\"","\"\\u0078\""),json.replace("\"token\":","\"\\u0074oken\":\""+NONCE+"\",\"token\":"),json.replace("\"x\":-20","\"x\":-20,\"x\":-20"),json.replace("}",",}"),json.replace("-20","NaN"),json.replace("-20","/*geometry*/-20"),json.replace("-20","[-20]"),json.replace("\"x\"","'x'"),json.replace("\"x\":","x:"),json+"extra"}) check(!SiteWatchPolicy.layoutJson(invalid));
         for(String invalid:new String[]{json.replace("-20","\"-20\""),json.replace("\"visible\":true","\"visible\":\"true\""),json.replace("\"visible\":true","\"visible\":1"),json.replace("\"width\":320","\"width\":null"),json.replace("\"width\":320","\"unknown\":320")}) check(!SiteWatchPolicy.layoutJson(invalid));

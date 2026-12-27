@@ -133,8 +133,6 @@ export const MOOD_OPTIONS: {
   },
 ];
 
-export const QUICK_SAVING_AMOUNTS = [100, 250, 500, 1000] as const;
-
 export const DEFAULT_MONTHLY_TARGET = 0;
 
 /** Legacy catalogue, retained only to recognise untouched starter records on old devices. */

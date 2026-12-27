@@ -20,6 +20,26 @@ final class StepBridgePolicy {
 
     static boolean validTotal(long count) { return count >= 0 && count <= 10_000_000L; }
 
+    /** One app's total. Two readings are never added together. */
+    record Reading(String source, long total) {}
+
+    /** Samsung Health when it has data, otherwise the most complete single source. */
+    static Reading choose(Iterable<Reading> readings) {
+        Reading best = null;
+        for (Reading next : readings) {
+            if (SAMSUNG.equals(next.source())) return next;
+            if (best == null || next.total() > best.total() ||
+                (next.total() == best.total() && next.source().compareTo(best.source()) < 0)) best = next;
+        }
+        return best;
+    }
+
+    // Android names its on-device counter "android" or, on newer releases, a per-device package.
+    static String sourceKind(String source) {
+        if (SAMSUNG.equals(source)) return "samsung";
+        return "android".equals(source) || source.startsWith("com.android.healthconnect.phone.") ? "phone" : "other";
+    }
+
     private static boolean dayLength(long duration) {
         long hour = DAY / 24;
         return duration >= 23 * hour && duration <= 25 * hour;
@@ -52,7 +72,6 @@ final class StepBridgePolicy {
         }
 
         String interval() { return start + "/" + end + (calendarRace ? DAY_SUFFIX : ""); }
-        boolean combined() { return "read-all".equals(action) || "connect-all".equals(action); }
 
         // Old releases saved only the interval, which grants Samsung access only.
         boolean approved(String stored) {
