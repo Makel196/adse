@@ -550,3 +550,13 @@ Pages ilk 50 saniyede eski sürümü gösterdiği için o aşamada bildirim gön
 - Geçici Android 16 emülatöründe çevrimdışı olarak 2.17.0 üzerine imzalı 2.18.0 kuruldu. İlk kurulum zamanı, uygulama kimliği ve veri dizini aynı kaldı. Uygulama açılmadı ve adım izni verilmedi.
 
 `v2.18.0` etiketi `89b3a03` kaydını, Pages dalı `b09b841` kaydını gösteriyor. Canlı sürüm `2.18.0-20261216182150784`. Ana sayfa, service worker, sürüm dosyası, kurulum bağlantısı ve son APK yönlendirmesi doğrulandı. İndirilen 7.108.313 baytlık dosyanın SHA-256 özeti imzalı yerel APK ile eşleşti. Bildirim servisi 8 dünya için sürüm kaydı oluşturdu ve 2 telefona gönderim bildirdi. Telefonlarda görünme doğrulanmadı.
+
+## 2.19.0 İfadeler, para birimleri, elle adım ve hesap güvenliği
+
+27 Aralık 2026 tarihinde 439 istemci, 11 ses işlevi, 14 bildirim işlevi ve 11 yayın testi geçti. Android sürüm kodu 22 için Java kontrolleri, medya gözlemci testleri ve lint başarılı.
+
+- İki telefonlu tarayıcı denemesi yerel veritabanında geçti: kurulum, davet, şikâyet, engelleme, anahtarla web'den silme ve uygulamadan silme. Canlı hesaplarla silme, engelleme veya şikâyet denenmedi.
+- `202612270007_account_safety.sql` canlı projeye web yayınından önce uygulandı. 8 dünya, 14 üye, 18 kimlik ve ortak kayıtların özeti öncesi ve sonrasında aynıydı. Oturumsuz istekler şikâyet tablosuna ve özel işlevlere erişemedi.
+- Fiziksel telefonlarda kurulum, Samsung Health adımları ve gerçek film siteleri denenmedi.
+
+`v2.19.0` etiketi `d251926` kaydını, Pages dalı `e1bc251` kaydını gösteriyor. Canlı sürüm `2.19.0-20261227015851574`. On canlı dosya yerel derlemeyle, indirilen 7.108.825 baytlık APK imzalı paketle eşleşti. Bildirim servisi 8 dünya için kayıt oluşturdu ve 2 telefona gönderimi tamamladı. Telefonlarda görünme doğrulanmadı.
