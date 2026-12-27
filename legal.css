@@ -1,0 +1,22 @@
+@font-face { font-family: Manrope; src: url('./fonts/Manrope_400Regular.ttf') format('truetype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: Manrope; src: url('./fonts/Manrope_700Bold.ttf') format('truetype'); font-weight: 700; font-display: swap; }
+:root { color-scheme: light dark; --bg: #FFF8F5; --surface: #FFFFFF; --ink: #493340; --muted: #74616D; --rose: #B83F60; --on-rose: #FFFFFF; --border: #D9C3CB; --danger: #A92C36; --ok: #1F6B4A; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1B151E; --surface: #261E2A; --ink: #F5EAF0; --muted: #C6B1C0; --rose: #F198B1; --on-rose: #351923; --border: #5C465D; --danger: #FF9C9C; --ok: #8FD9B6; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.75 Manrope, system-ui, sans-serif; overflow-wrap: anywhere; }
+main { max-width: 680px; margin: auto; padding: calc(24px + env(safe-area-inset-top,0px)) 22px calc(40px + env(safe-area-inset-bottom,0px)); }
+h1 { font-size: 30px; line-height: 1.25; letter-spacing: -.8px; margin: 18px 0 6px; }
+h2 { font-size: 19px; line-height: 1.4; margin: 30px 0 6px; }
+p, ul, ol { margin: 8px 0; } ul, ol { padding-left: 22px; } li { margin: 5px 0; }
+a { color: var(--rose); font-weight: 700; }
+.date, .hint { color: var(--muted); font-size: 14px; }
+.back { display: inline-flex; min-height: 44px; align-items: center; text-decoration: none; }
+.card { background: var(--surface); border-radius: 18px; padding: 20px; margin-top: 16px; }
+label { display: block; font-weight: 700; font-size: 14px; margin: 14px 0 6px; }
+input[type=text] { width: 100%; min-height: 50px; padding: 0 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); color: var(--ink); font: inherit; }
+.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; } .check input { width: 22px; height: 22px; flex: none; margin-top: 2px; }
+button { width: 100%; min-height: 52px; margin-top: 14px; border: 0; border-radius: 12px; background: var(--rose); color: var(--on-rose); font: inherit; font-weight: 700; cursor: pointer; }
+button:disabled { opacity: .5; cursor: default; }
+:focus-visible { outline: 3px solid #9681D8; outline-offset: 3px; }
+[role=status] { font-weight: 700; } [role=status].bad { color: var(--danger); } [role=status].good { color: var(--ok); }
+nav { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 30px; border-top: 1px solid var(--border); padding-top: 10px; } nav a { min-height: 44px; display: inline-flex; align-items: center; font-size: 14px; }

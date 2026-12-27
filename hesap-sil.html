@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="description" content="ADSE hesabını ve verilerini silme." />
+    <title>Hesap silme · ADSE</title>
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="stylesheet" href="./legal.css" />
+  </head>
+  <body>
+    <main>
+      <a class="back" href="./">← ADSE’ye dön</a>
+      <h1>ADSE hesabını sil</h1>
+      <p>Hesabını uygulamadan veya bu sayfadan silebilirsin. Silme hemen yapılır ve geri alınamaz.</p>
+      <h2>Uygulama telefonundaysa</h2>
+      <ol><li>ADSE’de <strong>Ayarlar</strong>’ı aç.</li><li><strong>Güvenlik ve gizlilik → Hesabımı sil</strong>’e dokun.</li><li>Onay için SİL yaz.</li></ol>
+      <h2>Uygulama artık yoksa</h2>
+      <div class="card">
+        <p>Daha önce oluşturup sakladığın 64 karakterli giriş anahtarını yapıştır. Anahtar hesabın sana ait olduğunu gösterir.</p>
+        <form id="form">
+          <label for="key">Giriş anahtarı</label>
+          <input id="key" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80" required />
+          <label class="check"><input id="sure" type="checkbox" required /><span>Hesabımın kalıcı olarak silineceğini anladım.</span></label>
+          <button id="send" type="submit">Hesabımı kalıcı olarak sil</button>
+        </form>
+        <p id="result" role="status"></p>
+      </div>
+      
+      <h2>Neler silinir?</h2>
+      <ul>
+        <li>Hesabın, adın, notların, şiirlerin, şarkıların, ruh hâlin, soruların, puanlamaların, adımların ve bildirim kimliğin.</li>
+        <li>Dünyanda tek kişiysen bütün dünya silinir.</li>
+      </ul>
+      <h2>Neler kalır?</h2>
+      <ul>
+        <li>Partnerin varsa film, birikim, yer, yemek ve plan gibi ortak listeler ile oyun skorları onun için kalır. Bunlar artık bir hesabına bağlı değildir.</li>
+        <li>Şikâyet kayıtları hesabınla bağı kaldırılarak en fazla bir yıl saklanır.</li>
+      </ul>
+      
+
+      <nav aria-label="Diğer bilgiler"><a href="./gizlilik.html">Gizlilik politikası</a><a href="./sartlar.html">Kullanım şartları</a></nav>
+    </main>
+    <script>
+      (function () {
+        var url = "https://kyohigqvchetmnijjpuh.supabase.co", publicKey = "sb_publishable_0ew05XINl40dnuCbnwh4Ug_nQZtk16T";
+        var form = document.getElementById("form"), field = document.getElementById("key"), send = document.getElementById("send"), result = document.getElementById("result");
+        function say(text, good) { result.textContent = text; result.className = good ? "good" : "bad"; }
+        form.addEventListener("submit", function (event) {
+          event.preventDefault();
+          var key = field.value.trim().toLowerCase();
+          if (!/^[a-f0-9]{64}$/.test(key)) { say("Anahtar 64 karakter olmalı. Yalnız 0–9 ve a–f içerir."); return; }
+          if (!url) { say("Bu sayfa şu an hesap hizmetine bağlı değil."); return; }
+          send.disabled = true; say("Siliniyor…", true);
+          fetch(url + "/rest/v1/rpc/adse_delete_with_key", {
+            method: "POST", credentials: "omit", referrerPolicy: "no-referrer",
+            headers: { "Content-Type": "application/json", apikey: publicKey }, body: JSON.stringify({ p_key: key })
+          }).then(function (response) {
+            if (response.ok) { field.value = ""; form.hidden = true; say("Hesabın ve kişisel kayıtların silindi.", true); return; }
+            return response.json().then(function (error) {
+              say(error && error.code === "22023" ? "Anahtar geçersiz veya daha önce kullanılmış." : "Şu an silinemedi. Biraz sonra yeniden dene.");
+              send.disabled = false;
+            });
+          }).catch(function () { say("Bağlantı kurulamadı. Silinip silinmediği doğrulanamadı; yeniden dene."); send.disabled = false; });
+        });
+      })();
+    </script>
+  </body>
+</html>

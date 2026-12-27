@@ -1,14 +1,14 @@
 {
-  "version": "2.18.0",
-  "buildId": "2.18.0-20261216182150784",
-  "builtAt": "2026-12-16T18:21:50.784Z",
+  "version": "2.19.0",
+  "buildId": "2.19.0-20261227015851574",
+  "builtAt": "2026-12-27T01:58:51.574Z",
   "android": {
-    "runtimeVersion": "2.18.0",
-    "version": "2.18.0",
-    "versionCode": 21,
-    "sha256": "a00863c8fac457b94447965b77dc875e1556ab54703d3da3a0a1088425f59275",
-    "size": 7108313,
-    "url": "https://github.com/Makel196/adse/releases/download/v2.18.0/ADSE.apk"
+    "runtimeVersion": "2.19.0",
+    "version": "2.19.0",
+    "versionCode": 22,
+    "sha256": "86f4679cc3fa7a31ce6bd7a1ce06adf9276998dc2227400e6b46a0c9f307667f",
+    "size": 7108825,
+    "url": "https://github.com/Makel196/adse/releases/download/v2.19.0/ADSE.apk"
   },
-  "notes": "Samsung Health’te bugün ve dünü ayrı kontrol edebilirsin. Yeni “Bugün” yarışı gece yarısından itibaren yalnızca Samsung adımlarını sayar. Mevcut yarışlar korunur. İki telefona da Android 2.18.0 paketini kurun."
+  "notes": "Notlara ve şiirlere ifade bırakabilir, birikimi TL, dolar, euro ve altınla tutabilirsin. Adımlar iki kez sayılmaz; telefon yanında değilken elle eklenir. Filmler düzenlenebilir. Güvenlik ve gizlilik bölümü eklendi. İki telefona da Android 2.19.0 paketini kurun."
 }
