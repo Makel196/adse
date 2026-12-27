@@ -8,6 +8,7 @@ import { useAppStore } from "@/hooks/useAppStore";
 import { getPartners } from "@/utils/partners";
 import { notificationHeading } from "@/utils/notifications";
 import { useState } from "react";
+import { isPlayEdition, PLAY_STORE_URL } from "@/services/nativePlayerRuntime";
 import { APK_DOWNLOAD_URL } from "@/utils/installLinks";
 import { WatchInvitePrompt } from "@/components/organisms/WatchInvitePrompt/WatchInvitePrompt";
 
@@ -24,6 +25,7 @@ export function NotificationsSheet() {
   const partners = getPartners(state);
   const names = { adil: partners.adil.name, sevgi: partners.sevgi.name };
   const nativeParts = /\bADSEAndroid\/(\d+(?:\.\d+)*)(?=[\s;()]|$)/i.exec(typeof navigator === "undefined" ? "" : navigator.userAgent)?.[1].split(".").map(Number);
+  const playEdition = typeof navigator !== "undefined" && isPlayEdition(navigator.userAgent);
   const canOpenSettings = !!nativeParts?.every(Number.isSafeInteger) && (nativeParts[0] > 2 || nativeParts[0] === 2 && (nativeParts[1] ?? 0) >= 8);
   const legacyDenied = notifications.pushStatus === "denied" && !canOpenSettings;
   const pushText = notifications.pushStatus === "enabled" ? "Telefon bildirimlerin açık."
@@ -52,9 +54,9 @@ export function NotificationsSheet() {
           void notifications.enablePush().finally(() => setPermissionBusy(false));
         }}>{notifications.pushStatus === "denied" ? "Android ayarlarını aç" : "Telefon bildirimlerini aç"}</Button>}
         {(notifications.pushStatus === "unavailable" || legacyDenied) && <Squircle as="a" radius={radii.button} background={colors.primary}
-          href={APK_DOWNLOAD_URL} referrerPolicy="no-referrer"
+          href={playEdition ? PLAY_STORE_URL : APK_DOWNLOAD_URL} referrerPolicy="no-referrer"
           style={{ minHeight: 48, display: "flex", alignItems: "center", justifyContent: "center", padding: "12px 16px", color: colors.onPrimary, textDecoration: "none", fontWeight: 700, fontSize: 13 }}>
-          Güncel Android sürümünü indir
+          {playEdition ? "Google Play’de güncelle" : "Güncel Android sürümünü indir"}
         </Squircle>}
       </div>
     </Surface>

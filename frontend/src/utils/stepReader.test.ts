@@ -138,12 +138,12 @@ describe("Samsung Health WebView bridge", () => {
 
   it("detects the required Android app version and avoids navigation from web or legacy installs", async t => {
     const b = bridge(t);
-    for (const ua of ["Chrome/142 Android", "ADSEAndroid/2.13.9", "ADSEAndroid/2.14dev", "xADSEAndroid/2.14.0"]) {
+    for (const ua of ["Chrome/142 Android", "ADSEAndroid/2.13.9", "ADSEAndroid/2.14dev", "xADSEAndroid/2.14.0", "ADSEAndroid/2.19.0 ADSEDistribution/Play"]) {
       b.navigator.userAgent = ua;
       assert.equal(hasStepReader(), false);
       assert.deepEqual(await requestSteps("connect", race()), { status: "update" });
     }
-    for (const ua of ["ADSEAndroid/2.14", "Android ADSEAndroid/2.14.0 ADSEDistribution/Play", "ADSEAndroid/3.0"]) {
+    for (const ua of ["ADSEAndroid/2.14", "Android ADSEAndroid/2.14.0", "ADSEAndroid/3.0"]) {
       b.navigator.userAgent = ua;
       assert.equal(hasStepReader(), true);
     }

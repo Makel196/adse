@@ -9,7 +9,8 @@ import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { useAppStore } from "@/hooks/useAppStore";
 import { useWatchTogether } from "@/hooks/useWatchTogether";
 import { useWatchVoice } from "@/hooks/useWatchVoice";
-import { parseWatchSource, watchPosition } from "@/utils/watchTogether";
+import { parseShareableSource, watchPosition } from "@/utils/watchTogether";
+import { isPlayEdition } from "@/services/nativePlayerRuntime";
 import { APK_DOWNLOAD_URL } from "@/utils/installLinks";
 import { newPresenceInstanceId } from "@/utils/cloudEpoch";
 import { colors } from "@/constants/theme";
@@ -65,6 +66,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
   const seekTimer = useRef<number | null>(null);
   const seekPreview = useRef<{ position: number; until: number } | null>(null);
   const nativeVersion = typeof navigator === "undefined" ? null : navigator.userAgent.match(/ADSEAndroid\/(\d+)\.(\d+)/i);
+  const playEdition = typeof navigator !== "undefined" && isPlayEdition(navigator.userAgent);
   const oldAndroid = Boolean(nativeVersion && (Number(nativeVersion[1]) < 2 || Number(nativeVersion[1]) === 2 && Number(nativeVersion[2]) < 1));
   useEffect(() => {
     const lease = acquirePlayerQuiet(playerIdentity);
@@ -207,7 +209,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     if (!watch.canShare || !connected || busy || !url.trim()) return;
     let nextSource;
     try {
-      nextSource = parseWatchSource(url);
+      nextSource = parseShareableSource(url, playEdition);
       setUrlError(null);
     } catch (cause) {
       setUrlError(cause instanceof Error ? cause.message : "Video bağlantısını kontrol et.");
@@ -288,7 +290,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     onSubmit={event => { event.preventDefault(); void shareVideo(); }}>
     <Input label={source ? "Yeni izleme bağlantısı" : "İzleme bağlantısı"} value={url}
       onChange={value => { setUrl(value); setUrlError(null); }} error={urlError ?? undefined}
-      placeholder="YouTube, film sayfası veya video bağlantısı" maxLength={4096} />
+      placeholder={playEdition ? "YouTube veya video bağlantısı" : "YouTube, film sayfası veya video bağlantısı"} maxLength={4096} />
     <Button fullWidth type="submit" icon="film" loading={busy} disabled={!connected || !watch.canShare || !url.trim()}>
       {source ? "Videoyu değiştir" : "Videoyu odaya getir"}
     </Button>
@@ -333,7 +335,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
         {watch.canShare && <details key={"source-form:" + playerIdentity}><summary style={{ minHeight: 44, display: "flex", alignItems: "center", fontSize: 12, color: colors.primary, cursor: "pointer" }}>Başka bir video seç</summary>{sourceForm}</details>}
         <a href={source.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" style={{ fontSize: 12, minHeight: 44, display: "inline-flex", alignItems: "center", color: colors.primary }}>Videoyu kendi sitesinde aç</a>
       </>}
-      <p style={{ fontSize: 11, lineHeight: 1.7, color: colors.textSecondary, margin: 0 }}>YouTube kendi oynatıcısında açılır. Android’de video sayfasını veya doğrudan video bağlantısını ekleyebilirsin. TV düğmesi yalnızca videoyu gönderir. Bazı siteler ortak oynatmaya veya TV’de izlemeye izin vermeyebilir.</p>
+      <p style={{ fontSize: 11, lineHeight: 1.7, color: colors.textSecondary, margin: 0 }}>{playEdition ? "YouTube kendi oynatıcısında, .mp4 gibi doğrudan video bağlantıları ADSE oynatıcısında açılır. Yalnız izleme hakkınız olan videoları paylaşın." : "YouTube kendi oynatıcısında açılır. Android’de video sayfasını veya doğrudan video bağlantısını ekleyebilirsin. TV düğmesi yalnızca videoyu gönderir. Bazı siteler ortak oynatmaya veya TV’de izlemeye izin vermeyebilir."}</p>
       <Surface background={colors.lavenderSoft} padding={15}>
         <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 11 }}><Icon name="mic" size={25} /><span role="status" style={{ fontWeight: 800, fontSize: 13, overflowWrap: "anywhere" }}>{voiceLabel}</span></div>
         {voice.status === "ringing" ? <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}><Button fullWidth icon="phone" onClick={() => void voice.accept()}>Kabul et</Button><Button fullWidth variant="secondary" onClick={voice.decline}>Reddet</Button></div> : voiceActive ? <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}><Button fullWidth variant="secondary" icon="mic" disabled={voice.status !== "connected"} onClick={voice.toggleMute}>{voice.muted ? "Mikrofonu aç" : "Mikrofonu kapat"}</Button><Button fullWidth variant="danger" icon="phone" onClick={voice.hangUp}>Görüşmeyi bitir</Button></div> : <Button fullWidth icon="phone" disabled={!peer || !connected || !enabled} onClick={() => void voice.call()}>Sesli ara</Button>}

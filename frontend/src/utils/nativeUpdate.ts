@@ -1,3 +1,4 @@
+import { isPlayEdition } from "../services/nativePlayerRuntime";
 import publishedAndroid from "../../android-release.json";
 
 export interface AndroidReleaseInfo {
@@ -46,7 +47,7 @@ function newerRuntime(latest: number[], installed: number[]): boolean {
 
 /** Direct Android hosts gained the finite internal installer bridge in runtime 2.6. */
 export function supportsNativePackageUpdates(userAgent: string): boolean {
-  if (/\bADSEDistribution\/Play\b/i.test(userAgent)) return false;
+  if (isPlayEdition(userAgent)) return false;
   const runtime = /\bADSEAndroid\/(\d+(?:\.\d+)*)(?=[\s;()]|$)/i.exec(userAgent)?.[1];
   const parts = runtimeParts(runtime);
   return !!parts && !newerRuntime([2, 6], parts);
@@ -80,7 +81,7 @@ export function getNativeUpdate(
   const marker = /\bADSEAndroid(?:\/([^\s;()]*))?(?=[\s;()]|$)/i.exec(userAgent);
   const installedRuntime = marker?.[1] ?? null;
   const installed = runtimeParts(installedRuntime);
-  const playDistribution = /\bADSEDistribution\/Play\b/i.test(userAgent);
+  const playDistribution = isPlayEdition(userAgent);
   return {
     isNative: !!marker,
     installedRuntime: installed ? installedRuntime : null,

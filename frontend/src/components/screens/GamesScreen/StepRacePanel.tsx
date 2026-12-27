@@ -10,7 +10,7 @@ import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
 import { notificationTargetId } from "@/hooks/useNotificationTarget";
-import { hasDailySteps, hasSingleSource, hasStepReader, matchesLocalDay, requestDailySteps, type DailyResult, type StepResult, type StepSource } from "@/services/stepReader";
+import { hasDailySteps, hasSingleSource, hasStepReader, matchesLocalDay, requestDailySteps, typesSteps, type DailyResult, type StepResult, type StepSource } from "@/services/stepReader";
 import { orderedWalks, useStepControls, type Walk } from "@/store/StepSync";
 import { calendarWindow, canRefreshRace, canStartToday, isRunning, MAX_MANUAL_STEPS, RACE_DAYS, stepCount, STEPS_PER_POINT } from "@/utils/gameScores";
 import { INSTALL_PAGE_URL } from "@/utils/installLinks";
@@ -53,6 +53,7 @@ function remaining(ms: number) {
 
 function StepSetup() {
   const { updates } = useAppStore();
+  if (typesSteps()) return <p style={hint}>Adımlarını yarışa kendin yazarsın. Partnerin bunları “elle eklendi” diye görür.</p>;
   if (!hasStepReader()) return <Squircle background={colors.goldSoft} radius={radii.md} style={{ ...stack, padding: 12 }}>
     <p style={hint}>Adım sayını paylaşmak için ADSE’nin Android 2.14 veya üzeri sürümünü kullan. Yarışın sonuçlarını burada da görebilirsin.</p>
     {updates?.nativeSupported
@@ -132,7 +133,8 @@ function DailySteps() {
 type Duration = number | "today";
 function NewWalk({ onStart, now }: { onStart: (days: Duration) => void; now: number }) {
   const { state } = useAppStore();
-  const daily = hasDailySteps();
+  const typed = typesSteps();
+  const daily = typed || hasDailySteps();
   const available = daily && canStartToday(state, now);
   const [choice, setDays] = useState<Duration | null>(null);
   const days = (choice === "today" && !available ? null : choice) ?? (available ? "today" : 1);
@@ -158,9 +160,9 @@ function NewWalk({ onStart, now }: { onStart: (days: Duration) => void; now: num
       </div>
       <p style={hint}>{days === "today"
         ? "Bugün 00.00’dan beri attığın tüm adımlar sayılır. Yarış gece yarısı biter."
-        : "Yarış şimdi başlar. Gece yarısında sıfırlanmaz. Günlük kayıtlar için Health Connect’in hesapladığı kısmi toplam değişebilir."}</p>
+        : "Yarış şimdi başlar. Gece yarısında sıfırlanmaz." + (typed ? "" : " Günlük kayıtlar için Health Connect’in hesapladığı kısmi toplam değişebilir.")}</p>
       {daily && !available && <p style={hint}>Bugünün bir kısmı başka bir yarışa dahil. Aynı adımları tekrar saymamak için günlük yarış yarın açılır.</p>}
-      {hasStepReader() && <Button fullWidth icon="steps" onClick={() => onStart(days)}>Adım yarışını başlat</Button>}
+      {(typed || hasStepReader()) && <Button fullWidth icon="steps" onClick={() => onStart(days)}>Adım yarışını başlat</Button>}
       <StepSetup />
     </div>
   </Surface>;
@@ -256,6 +258,7 @@ function Reader({ race }: { race: StepRace }) {
 /** Steps walked without the phone. They stay apart from the reading and both people see the label. */
 function ManualSteps({ item, me }: { item: Walk; me: PartnerId }) {
   const { setManualStepCount } = useAppStore();
+  const typed = typesSteps();
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
@@ -269,9 +272,11 @@ function ManualSteps({ item, me }: { item: Walk; me: PartnerId }) {
     setValue(""); setError(""); setOpen(false);
   }
   return <>
-    <Button size="sm" variant="secondary" fullWidth icon="plus" onClick={() => setOpen(true)}>Elle adım ekle</Button>
-    {open && <BottomSheet open title="Elle adım ekle" onClose={() => setOpen(false)}>
-      <p style={{ ...hint, fontSize: 14 }}>Bu yarış sırasında telefon yanında yokken attığın adımları yaz. Saatin veya telefonun zaten saydıysa ekleme, yoksa iki kez sayılır. Partnerin bu adımları “elle eklendi” diye görür.</p>
+    <Button size={typed ? "md" : "sm"} variant={typed ? "primary" : "secondary"} fullWidth icon="plus" onClick={() => setOpen(true)}>{typed ? "Adımlarımı ekle" : "Elle adım ekle"}</Button>
+    {open && <BottomSheet open title={typed ? "Adımlarımı ekle" : "Elle adım ekle"} onClose={() => setOpen(false)}>
+      <p style={{ ...hint, fontSize: 14 }}>{typed
+        ? "Bu yarışta attığın yeni adımları yaz. Yazdığın sayı mevcut toplamına eklenir, daha önce eklediklerini tekrar yazma. "
+        : "Bu yarış sırasında telefon yanında yokken attığın adımları yaz. Saatin veya telefonun zaten saydıysa ekleme, yoksa iki kez sayılır. "}Partnerin bu adımları “elle eklendi” diye görür.</p>
       <Input variant="number" label="Kaç adım ekleyelim?" placeholder="Örn: 2500" value={value} error={error || undefined}
         onChange={next => { setValue(next); setError(""); }} />
       <Button fullWidth icon="check" onClick={save}>Yarışa ekle</Button>
@@ -286,6 +291,7 @@ function RaceCard({ item, latest, now, me }: { item: Walk; latest: boolean; now:
   const { updateStepRace, finishStepRace, deleteChallenge } = useAppStore();
   const controls = useStepControls();
   const [confirm, setConfirm] = useState<"close" | "clear" | "delete" | null>(null);
+  const typed = typesSteps();
   const race = item.stepRace;
   const running = isRunning(race, now);
   const refresh = latest && canRefreshRace(race, now);
@@ -295,7 +301,9 @@ function RaceCard({ item, latest, now, me }: { item: Walk; latest: boolean; now:
   const actions = {
     close: { label: "Yarışı bitir", text: "Yarış ikiniz için de son paylaşılan adımlarla bitecek. Kazandığınız puanlar bu turda kalacak.",
       apply: () => { stop(); finishStepRace(item.id); } },
-    clear: { label: "Adımlarımı kaldır", text: "Paylaşım duracak. Bu yarıştaki adım toplamın ve kazandırdığı puanlar ortak kayıttan kaldırılacak. Sağlık uygulamandaki kayıtların korunur.",
+    clear: { label: "Adımlarımı kaldır", text: typed
+      ? "Bu yarıştaki adım toplamın ve kazandırdığı puanlar ortak kayıttan kaldırılacak."
+      : "Paylaşım duracak. Bu yarıştaki adım toplamın ve kazandırdığı puanlar ortak kayıttan kaldırılacak. Sağlık uygulamandaki kayıtların korunur.",
       apply: () => { stop(); updateStepRace(item.id, undefined, Date.now()); } },
     delete: { label: "Yarışı sil", text: "Bu yarışın sonuçları ikinizin listesinden kaldırılacak. Bu turdaki yarış puanları da silinecek.",
       apply: () => { stop(); deleteChallenge(item.id); } },
@@ -316,7 +324,7 @@ function RaceCard({ item, latest, now, me }: { item: Walk; latest: boolean; now:
       </div>
       <Standings race={race} running={running} />
       {running && now < race.startedAt && <p style={hint}>Telefonun henüz başlangıç saatine gelmedi. Gerekirse iki telefonda da otomatik tarih ve saati açın.</p>}
-      {refresh && !running && <p style={hint}>Süre doldu. Yeni bir yarış başlatana kadar, en fazla 24 saat içinde geciken adımları yenileyebilirsin. Yalnız yarış süresi sayılır.</p>}
+      {refresh && !running && <p style={hint}>Süre doldu. Yeni bir yarış başlatana kadar, en fazla 24 saat içinde {typed ? "eksik kalan adımları ekleyebilirsin" : "geciken adımları yenileyebilirsin"}. Yalnız yarış süresi sayılır.</p>}
       {refresh && <Reader race={race} />}
       {refresh && now >= race.startedAt && <ManualSteps key={me} item={item} me={me} />}
       <div style={{ ...row, gap: 6, flexWrap: "wrap" }}>

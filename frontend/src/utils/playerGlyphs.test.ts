@@ -22,13 +22,13 @@ vm.runInNewContext(bundle, { module, exports: module.exports, require: createReq
 
 it("renders every web and native player glyph from the same path-only geometry and paint rules", async () => {
   assert.deepEqual(Object.keys(spec.glyphs).sort(), [...required].sort());
-  const wrapper = await readFile(new URL("android-app/app/src/main/java/app/adse/couple/PlayerGlyph.java", root), "utf8");
+  const wrapper = await readFile(new URL("android-app/app/src/direct/java/app/adse/couple/PlayerGlyph.java", root), "utf8");
   const resources = Object.fromEntries([...wrapper.matchAll(/case "([a-z]+)": return R\.drawable\.player_([a-z]+);/g)].map(match => [match[1], match[2]]));
   assert.deepEqual(Object.keys(resources).sort(), [...required].sort(), "native binding covers the same complete family");
   for (const name of required) {
     assert.equal(resources[name], name, `${name}: native wrapper binds its matching canonical vector`);
     const web = renderToStaticMarkup(React.createElement(module.exports.PlayerGlyph, { name }));
-    const native = await readFile(new URL(`android-app/app/src/main/res/drawable/player_${name}.xml`, root), "utf8");
+    const native = await readFile(new URL(`android-app/app/src/direct/res/drawable/player_${name}.xml`, root), "utf8");
     assert.match(web, /width="22" height="22" viewBox="0 0 24 24"/);
     assert.match(web, /stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/);
     assert.match(native, /android:viewportWidth="24" android:viewportHeight="24"/);

@@ -173,7 +173,7 @@ public final class MainActivity extends Activity {
             @Override public boolean quiet() { return PlayerQuietState.LIVE.suppress(); }
             @Override public void toggleQuiet() { togglePlayerQuiet(); }
         });
-        if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+        if (BuildConfig.SITE_WATCH_ENABLED && WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
             WebViewCompat.addWebMessageListener(webView,"adseSiteLayout",Collections.singleton("https://makel196.github.io"),(browser,payload,origin,mainFrame,reply)->{
                 if(browser!=webView || !mainFrame || !"https://makel196.github.io".equals(origin.toString()) || payload.getType()!=WebMessageCompat.TYPE_STRING) return;
                 String nonce=introSession.currentToken(pageGeneration);

@@ -954,7 +954,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     mutateState(prev => ({ ...prev, challenges: [item, ...prev.challenges] }));
-    notify("Yarış başladı. Adımlarını bağlayabilirsin.", "success");
+    notify("Yarış başladı. Sıra adımlarında.", "success");
   }, [currentPartner, mutateState, notify]);
 
   const updateStepRace = useCallback((id: string, total: number | undefined, measuredAt: number) => {

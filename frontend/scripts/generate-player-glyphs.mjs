@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 
 export const requiredPlayerGlyphs = Object.freeze(["play", "pause", "back", "forward", "volume", "sync", "cast", "expand", "collapse", "bell", "close"]);
 const root = new URL("../../", import.meta.url);
-const destination = new URL("android-app/app/src/main/res/drawable/", root);
+const destination = new URL("android-app/app/src/direct/res/drawable/", root);
 const specPath = new URL("shared/player-glyphs.json", root);
 
 export function validatePlayerGlyphs(spec) {

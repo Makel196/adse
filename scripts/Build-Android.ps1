@@ -67,7 +67,7 @@ try {
     [IO.File]::WriteAllText((Join-Path $androidDir 'local.properties'), ('sdk.dir=' + $SdkPath.Replace('\', '/').Replace(':', '\:') + "`n"), [Text.UTF8Encoding]::new($false))
     $classes = Join-Path $androidDir 'build\navigation-checks'
     New-Item -ItemType Directory -Force -Path $classes | Out-Null
-    Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\TrustedNavigation.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundSession.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundPcm.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\PushBridgePolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\NotificationTapQueue.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\UpdatePolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\SiteWatchPolicy.java'), (Join-Path $androidDir 'tests\NavigationChecks.java'), (Join-Path $androidDir 'tests\IntroSoundChecks.java'), (Join-Path $androidDir 'tests\PushNotificationChecks.java'), (Join-Path $androidDir 'tests\UpdatePolicyChecks.java'), (Join-Path $androidDir 'tests\SiteWatchChecks.java'))
+    Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\TrustedNavigation.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundSession.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\IntroSoundPcm.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\PushBridgePolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\NotificationTapQueue.java'), (Join-Path $androidDir 'app\src\direct\java\app\adse\couple\UpdatePolicy.java'), (Join-Path $androidDir 'app\src\direct\java\app\adse\couple\SiteWatchPolicy.java'), (Join-Path $androidDir 'tests\NavigationChecks.java'), (Join-Path $androidDir 'tests\IntroSoundChecks.java'), (Join-Path $androidDir 'tests\PushNotificationChecks.java'), (Join-Path $androidDir 'tests\UpdatePolicyChecks.java'), (Join-Path $androidDir 'tests\SiteWatchChecks.java'))
     Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-classpath', $classes, '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\FullscreenControls.java'), (Join-Path $androidDir 'tests\FullscreenControlsChecks.java'))
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.NavigationChecks')
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.IntroSoundChecks')
@@ -79,9 +79,9 @@ try {
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.StepBridgeChecks')
     Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-classpath', $classes, '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\PlayerQuietPolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\PlayerQuietState.java'), (Join-Path $androidDir 'tests\PlayerQuietChecks.java'))
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.PlayerQuietChecks')
-    Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-classpath', $classes, '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\SiteCastPolicy.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\CastLease.java'), (Join-Path $androidDir 'app\src\main\java\app\adse\couple\CastPlaybackFilter.java'), (Join-Path $androidDir 'tests\SiteCastChecks.java'))
+    Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-classpath', $classes, '-d', $classes, (Join-Path $androidDir 'app\src\direct\java\app\adse\couple\SiteCastPolicy.java'), (Join-Path $androidDir 'app\src\direct\java\app\adse\couple\CastLease.java'), (Join-Path $androidDir 'app\src\direct\java\app\adse\couple\CastPlaybackFilter.java'), (Join-Path $androidDir 'tests\SiteCastChecks.java'))
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.SiteCastChecks')
-    Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-classpath', $classes, '-d', $classes, (Join-Path $androidDir 'app\src\main\java\app\adse\couple\PlayerChromeMetrics.java'), (Join-Path $androidDir 'tests\PlayerChromeMetricsChecks.java'))
+    Invoke-AndroidTool $javacExe @('--release', '17', '-encoding', 'UTF-8', '-classpath', $classes, '-d', $classes, (Join-Path $androidDir 'app\src\direct\java\app\adse\couple\PlayerChromeMetrics.java'), (Join-Path $androidDir 'tests\PlayerChromeMetricsChecks.java'))
     Invoke-AndroidTool $javaExe @('-cp', $classes, 'app.adse.couple.PlayerChromeMetricsChecks')
     Invoke-AndroidTool (Get-Command node.exe -ErrorAction Stop).Source @('--test', (Join-Path $androidDir 'tests\site-watch-observer.test.cjs'))
     Invoke-AndroidTool (Get-Command node.exe -ErrorAction Stop).Source @((Join-Path $projectDir 'frontend\scripts\generate-player-glyphs.mjs'), '--check')
@@ -101,7 +101,10 @@ try {
     $arguments += @($versionNameArgument, $versionCodeArgument)
     $variant = if ($Distribution -eq 'direct') { 'Direct' } else { 'Play' }
     if ($AllowUnconfiguredPush) { $arguments += @('-PunconfiguredPushChecks=true', (':app:compile' + $variant + 'DebugJavaWithJavac'), (':app:lint' + $variant + 'Debug')) }
-    else { $arguments += @((':app:assemble' + $variant + 'Release'), (':app:lint' + $variant + 'Release')) }
+    else {
+        $arguments += @((':app:assemble' + $variant + 'Release'), (':app:lint' + $variant + 'Release'))
+        if ($Distribution -eq 'play') { $arguments += ':app:bundlePlayRelease' }
+    }
     Invoke-AndroidTool $javaExe $arguments
     if ($AllowUnconfiguredPush) { Write-Output 'Push derleme/lint kontrolu tamamlandi; release APK ve artifacts degistirilmedi.'; return }
     $apk = Join-Path $androidDir ('app\build\outputs\apk\' + $Distribution + '\release\app-' + $Distribution + '-release.apk')
@@ -117,6 +120,17 @@ try {
     Invoke-AndroidTool (Join-Path $buildTools 'aapt.exe') @('dump', 'badging', $versioned)
     $digest = (Get-FileHash -LiteralPath $versioned -Algorithm SHA256).Hash.ToLowerInvariant()
     $downloadUrl = if ($Distribution -eq 'direct') { 'https://github.com/Makel196/adse/releases/download/v' + $VersionName + '/ADSE.apk' } else { $null }
+    if ($Distribution -eq 'play') {
+        # The Play edition must never carry website playback, casting or package installation code.
+        & (Get-Command node.exe -ErrorAction Stop).Source (Join-Path $PSScriptRoot 'Check-PlayPackage.mjs') $versioned (Join-Path $buildTools 'aapt.exe') (Join-Path $JdkPath 'bin\jar.exe')
+        if ($LASTEXITCODE -ne 0) { throw 'Play paketi denetimi gecmedi.' }
+        $bundle = Join-Path $androidDir 'app\build\outputs\bundle\playRelease\app-play-release.aab'
+        if (-not (Test-Path -LiteralPath $bundle)) { throw 'Play paketi (AAB) olusmadi.' }
+        $bundleCopy = Join-Path $outDir ('ADSE-Play-' + $VersionName + '.aab')
+        Copy-Item -LiteralPath $bundle -Destination $bundleCopy -Force
+        Invoke-AndroidTool (Join-Path $JdkPath 'bin\jarsigner.exe') @('-verify', $bundleCopy)
+        Write-Output ('Play paketi hazir: ' + $bundleCopy)
+    }
     $record = @{ applicationId='app.adse.couple'; versionName=$VersionName; versionCode=$VersionCode; distribution=$Distribution; sha256=$digest; size=(Get-Item -LiteralPath $versioned).Length; url=$downloadUrl; builtAt=[DateTime]::UtcNow.ToString('o') }
     $infoName = if ($Distribution -eq 'direct') { 'build-info.json' } else { 'build-info-play.json' }
     [IO.File]::WriteAllText((Join-Path $outDir $infoName), ($record | ConvertTo-Json), [Text.UTF8Encoding]::new($false))

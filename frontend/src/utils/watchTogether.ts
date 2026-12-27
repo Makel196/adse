@@ -107,6 +107,14 @@ export function parseWatchSource(input: string): WatchSource {
   return { kind: "site", url: siteUrl };
 }
 
+/** The Google Play edition shares YouTube and direct video links only; ADSE's own player opens the latter. */
+export function parseShareableSource(input: string, playEdition: boolean): WatchSource {
+  const source = parseWatchSource(input);
+  if (playEdition && source.kind === "site")
+    throw new Error("Bu bir web sayfası. YouTube bağlantısı ya da .mp4, .webm veya .m3u8 ile biten video bağlantısı ekle; ADSE oynatıcısında birlikte izleyin.");
+  return source;
+}
+
 /** Extrapolate only from this device's receipt time, never another phone's clock. */
 export function watchPosition(snapshot: WatchSnapshot, now = Date.now()): number {
   const elapsed = snapshot.playing ? Math.max(0, now - snapshot.receivedAt) / 1000 * snapshot.rate : 0;

@@ -6,6 +6,7 @@ import { Squircle } from "@/components/atoms/Squircle";
 import { colors, radii } from "@/constants/theme";
 import { supportsPublicVideoPages, createNativeSiteWatchController, observeNativeSiteSlot, supportsInlineNativeSiteWatch, supportsNativeSiteWatch, supportsNativeSiteCast, type NativeSiteCastStatus, type NativeSitePresentation, type NativeSiteWatchController, type NativeSiteWatchStatus } from "@/services/nativeSiteWatchService";
 import type { SharedPlayerHandle, SharedVideoPlayerProps } from "./SharedVideoPlayer.types";
+import { isPlayEdition } from "@/services/nativePlayerRuntime";
 import { WatchPlayerChrome } from "./WatchPlayerChrome";
 import { isLegacyFilmUrl } from "@/utils/watchTogether";
 
@@ -179,6 +180,9 @@ export const NativeSitePlayer = forwardRef<SharedPlayerHandle, SharedVideoPlayer
     {message && !(docked && status === "ready") && <p role={status === "error" ? "alert" : "status"} style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: status === "error" ? colors.danger : colors.textSecondary }}>{message}</p>}
     {castReadout}
   </div>;
+  if (typeof navigator !== "undefined" && isPlayEdition(navigator.userAgent)) return <Surface background={colors.mintSoft} padding={16}>
+    <p role="status" style={{ margin: 0, fontSize: 13, lineHeight: 1.7 }}>Bu bağlantı bir web sayfası ve ADSE oynatıcısında açılamıyor. Birlikte izlemek için YouTube veya doğrudan video bağlantısı seçin.</p>
+  </Surface>;
   return <><Surface background={colors.mintSoft} padding={16}>
     <div style={{ display: "flex", alignItems: "center", gap: 10 }}><Icon name="film" size={30} /><strong style={{ fontSize: 14 }}>Film penceresi · Deneysel</strong></div>
     <p style={{ margin: "10px 0", fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>İkiniz de film penceresini açıp sitenin Oynat düğmesine bir kez dokunun. Videoyu odaya getiren kişi oynatma, duraklatma, zaman ve hızı yönetir; diğer telefon onu takip eder. Sesli görüşmeyi ADSE’den başlatıp film penceresini açabilirsin. Tam ekran ve ses seviyesi bu telefona özeldir.</p>

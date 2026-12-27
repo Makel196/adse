@@ -213,7 +213,7 @@ export function prepareDist(meta = readAppMeta(), outputDir = distDir) {
         builtAt: meta.builtAt,
         android: androidRelease,
         notes:
-          "Notlara ve şiirlere ifade bırakabilir, birikimi TL, dolar, euro ve altınla tutabilirsin. Adımlar iki kez sayılmaz; telefon yanında değilken elle eklenir. Filmler düzenlenebilir. Güvenlik ve gizlilik bölümü eklendi. İki telefona da Android 2.19.0 paketini kurun.",
+          "Notlara ve şiirlere ifade bırakabilir, birikimi TL, dolar, euro ve altınla tutabilirsin. Adımlar iki kez sayılmaz; telefon yanında değilken elle eklenir. Filmler düzenlenebilir. Güvenlik ve gizlilik bölümü eklendi.",
       },
       null,
       2,

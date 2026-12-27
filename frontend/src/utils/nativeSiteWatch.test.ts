@@ -34,9 +34,9 @@ function fixture() {
 }
 
 describe("bounded native site watch", () => {
-  it("supports Android2.7 including Play but never advertises browser or old wrapper capability", () => {
-    for (const ua of ["Android ADSEAndroid/2.7", "ADSEAndroid/2.7 ADSEDistribution/Play", "ADSEAndroid/2.8", "ADSEAndroid/3.0"]) assert.equal(supportsNativeSiteWatch(ua), true);
-    for (const ua of ["Android Chrome/140", "ADSEAndroid/2.6", "ADSEAndroid/2.3", "ADSEAndroid/2", "ADSEAndroid/2.x"]) assert.equal(supportsNativeSiteWatch(ua), false);
+  it("supports direct Android2.7 but not Play and never advertises browser or old wrapper capability", () => {
+    for (const ua of ["Android ADSEAndroid/2.7", "ADSEAndroid/2.8", "ADSEAndroid/3.0"]) assert.equal(supportsNativeSiteWatch(ua), true);
+    for (const ua of ["Android Chrome/140", "ADSEAndroid/2.7 ADSEDistribution/Play", "ADSEAndroid/2.6", "ADSEAndroid/2.3", "ADSEAndroid/2", "ADSEAndroid/2.x"]) assert.equal(supportsNativeSiteWatch(ua), false);
   });
   it("opens only by explicit call and keeps initial baseline or remote apply from broadcasting/starting first playback", () => {
     const f = fixture();
@@ -271,8 +271,8 @@ describe("explicit current-film native Cast", () => {
       assert.equal(parseNativeSiteWatchState({ ...base, ...extra }), null);
   });
   it("advertises Cast only on Android2.12+ and parses exact local statuses without media or device payloads", () => {
-    for (const ua of ["ADSEAndroid/2.12", "Android ADSEAndroid/2.12.0", "ADSEAndroid/2.13 ADSEDistribution/Play", "ADSEAndroid/3.0"]) assert.equal(supportsNativeSiteCast(ua), true);
-    for (const ua of ["ADSEAndroid/2.11", "Chrome/150 Android", "ADSEAndroid/2.12-beta", "ADSEAndroidish/2.12", "ADSEAndroid/999999999999999999999999.0"]) assert.equal(supportsNativeSiteCast(ua), false);
+    for (const ua of ["ADSEAndroid/2.12", "Android ADSEAndroid/2.12.0", "ADSEAndroid/3.0"]) assert.equal(supportsNativeSiteCast(ua), true);
+    for (const ua of ["ADSEAndroid/2.11", "ADSEAndroid/2.13 ADSEDistribution/Play", "Chrome/150 Android", "ADSEAndroid/2.12-beta", "ADSEAndroidish/2.12", "ADSEAndroid/999999999999999999999999.0"]) assert.equal(supportsNativeSiteCast(ua), false);
     const base = { session: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", status: "connected", message: "Film TV’de oynatılıyor." };
     for (const status of ["opening", "connected", "error", "disconnected"]) assert.deepEqual(parseNativeSiteCastStatus({ ...base, status }), { ...base, status });
     for (const invalid of [{ ...base, mediaUrl: "https://private.invalid/movie.mp4" }, { ...base, device: "TV" }, { ...base, message: "x".repeat(321) }, { ...base, session: "other" }, { ...base, status: "playing" }, { ...base, message: true }, {}, null,
@@ -332,8 +332,8 @@ describe("inline native player presentation", () => {
   const geometry = (): NativeSiteLayout => ({ x: 20, y: 100, width: 320, height: 180, clipX: 20, clipY: 100, clipWidth: 320, clipHeight: 180, viewportWidth: 360, viewportHeight: 700, visible: true, canControl: true });
 
   it("advertises inline playback only on a finite Android 2.9 or newer runtime", () => {
-    for (const ua of ["ADSEAndroid/2.9", "Android ADSEAndroid/2.9.0", "ADSEAndroid/2.10 ADSEDistribution/Play", "ADSEAndroid/3.0"]) assert.equal(supportsInlineNativeSiteWatch(ua), true);
-    for (const ua of ["ADSEAndroid/2.8", "ADSEAndroid/2.9-beta", "ADSEAndroidish/2.9", "ADSEAndroid/999999999999999999999999.0", "Chrome/150 Android"]) assert.equal(supportsInlineNativeSiteWatch(ua), false);
+    for (const ua of ["ADSEAndroid/2.9", "Android ADSEAndroid/2.9.0", "ADSEAndroid/3.0"]) assert.equal(supportsInlineNativeSiteWatch(ua), true);
+    for (const ua of ["ADSEAndroid/2.8", "ADSEAndroid/2.10 ADSEDistribution/Play", "ADSEAndroid/2.9-beta", "ADSEAndroidish/2.9", "ADSEAndroid/999999999999999999999999.0", "Chrome/150 Android"]) assert.equal(supportsInlineNativeSiteWatch(ua), false);
   });
 
   it("clips a partially scrolled player against the viewport and sheet scroll area", () => {

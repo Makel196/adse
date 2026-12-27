@@ -1,4 +1,4 @@
-import { nativeAtLeast } from "./nativePlayerRuntime";
+import { isPlayEdition, nativeAtLeast } from "./nativePlayerRuntime";
 import { parseSiteWatchUrl, SITE_WATCH_MAX_POSITION } from "../utils/watchTogether";
 
 const UUID = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -22,10 +22,11 @@ const validPlayback = (value: Record<string, unknown>) => typeof value.playing =
   typeof value.position === "number" && Number.isFinite(value.position) && value.position >= 0 && value.position <= SITE_WATCH_MAX_POSITION &&
   typeof value.rate === "number" && Number.isFinite(value.rate) && value.rate >= 0.25 && value.rate <= 2;
 
-export const supportsNativeSiteWatch = (userAgent: string) => nativeAtLeast(userAgent, 7);
-export const supportsInlineNativeSiteWatch = (userAgent: string) => nativeAtLeast(userAgent, 9);
-export const supportsNativeSiteCast = (userAgent: string) => nativeAtLeast(userAgent, 12);
-export const supportsPublicVideoPages = (userAgent: string) => nativeAtLeast(userAgent, 13);
+const siteHost = (userAgent: string, minor: number) => !isPlayEdition(userAgent) && nativeAtLeast(userAgent, minor);
+export const supportsNativeSiteWatch = (userAgent: string) => siteHost(userAgent, 7);
+export const supportsInlineNativeSiteWatch = (userAgent: string) => siteHost(userAgent, 9);
+export const supportsNativeSiteCast = (userAgent: string) => siteHost(userAgent, 12);
+export const supportsPublicVideoPages = (userAgent: string) => siteHost(userAgent, 13);
 
 function validLocalMedia(value: Record<string, unknown>): boolean {
   return (value.duration === undefined || typeof value.duration === "number" && Number.isFinite(value.duration) && value.duration >= 0 && value.duration <= SITE_WATCH_MAX_POSITION) &&

@@ -28,10 +28,12 @@ android {
         direct {
             dimension 'distribution'
             buildConfigField 'boolean', 'SELF_UPDATE_ENABLED', 'true'
+            buildConfigField 'boolean', 'SITE_WATCH_ENABLED', 'true'
         }
         play {
             dimension 'distribution'
             buildConfigField 'boolean', 'SELF_UPDATE_ENABLED', 'false'
+            buildConfigField 'boolean', 'SITE_WATCH_ENABLED', 'false'
         }
     }
     signingConfigs {
@@ -64,10 +66,10 @@ android {
 }
 
 dependencies {
-    implementation 'androidx.health.connect:connect-client:1.1.0'
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+    directImplementation 'androidx.health.connect:connect-client:1.1.0'
+    directImplementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
     implementation platform('com.google.firebase:firebase-bom:35.3.0')
     implementation 'com.google.firebase:firebase-messaging'
     implementation 'androidx.webkit:webkit:1.18.0'
-    implementation 'com.google.android.gms:play-services-cast-framework:22.3.1'
+    directImplementation 'com.google.android.gms:play-services-cast-framework:22.3.1'
 }

@@ -119,7 +119,7 @@ final class NativeSiteCast {
         TextView retry=label("TV’leri yeniden ara"); retry.setGravity(android.view.Gravity.CENTER); retry.setMinHeight(dp(48));
         retry.setTextColor(0xFFF6A0BC); retry.setFocusable(true);
         retry.setOnClickListener(v->scan(a)); panel.addView(retry);
-        TextView cancel=label("Vazgeç"); cancel.setGravity(android.view.Gravity.CENTER); cancel.setMinHeight(dp(44)); cancel.setBackground(new SiteWatchChrome.SoftDrawable(0xFF382E40,dp(12))); cancel.setOnClickListener(v->{ if(a.picker!=null) a.picker.dismiss(); }); cancel.setClickable(true); cancel.setFocusable(true); panel.addView(cancel,new LinearLayout.LayoutParams(-1,dp(44)));
+        TextView cancel=label("Vazgeç"); cancel.setGravity(android.view.Gravity.CENTER); cancel.setMinHeight(dp(44)); cancel.setBackground(new SoftDrawable(0xFF382E40,dp(12))); cancel.setOnClickListener(v->{ if(a.picker!=null) a.picker.dismiss(); }); cancel.setClickable(true); cancel.setFocusable(true); panel.addView(cancel,new LinearLayout.LayoutParams(-1,dp(44)));
         a.picker=SiteWatchChrome.panelDialog(activity, panel, dp(18));
         a.picker.setOnDismissListener(dialog->{ a.picker=null; stopScanning(a); if(!a.selected&&current(a)) finish(a,"disconnected","TV seçimi iptal edildi. Telefonda devam edebilirsin.",false); });
         a.picker.show(); style(a.picker);
@@ -175,7 +175,7 @@ final class NativeSiteCast {
             if(++count>32) break;
             String name=String.valueOf(route.getName()).replaceAll("[\\p{Cc}\\p{Cf}]",""); if(name.length()>80) name=name.substring(0,80);
             TextView row=label(name.isEmpty()?"Google Cast TV":name); row.setTextSize(14); row.setMinHeight(dp(48)); row.setClickable(true); row.setFocusable(true);
-            row.setBackground(new SiteWatchChrome.SoftDrawable(0xFF382E40,dp(12)));
+            row.setBackground(new SoftDrawable(0xFF382E40,dp(12)));
             row.setGravity(android.view.Gravity.CENTER_VERTICAL);
             LinearLayout.LayoutParams item=new LinearLayout.LayoutParams(-1,-2);
             item.bottomMargin=dp(8);
@@ -320,7 +320,7 @@ final class NativeSiteCast {
     void showConnected() {
         Attempt a=attempt; if(a==null||!active()||!owned(a)||a.picker!=null) return;
         LinearLayout panel=panel(); TextView heading=label("Film TV’de"); heading.setTextSize(16); panel.addView(heading); panel.addView(label("Oynatma odanın ortak zamanını izliyor. Telefona dönmek diğer kişinin filmini durdurmaz."));
-        TextView back=label("Telefonda devam et"); back.setMinHeight(dp(44)); back.setGravity(android.view.Gravity.CENTER); back.setTextColor(0xFF301620); back.setBackground(new SiteWatchChrome.SoftDrawable(0xFFF6A0BC,dp(12))); back.setOnClickListener(v->{ if(!current(a)||!owned(a)) return; if(a.picker!=null) a.picker.dismiss(); disconnect(); }); back.setClickable(true); back.setFocusable(true); panel.addView(back);
+        TextView back=label("Telefonda devam et"); back.setMinHeight(dp(44)); back.setGravity(android.view.Gravity.CENTER); back.setTextColor(0xFF301620); back.setBackground(new SoftDrawable(0xFFF6A0BC,dp(12))); back.setOnClickListener(v->{ if(!current(a)||!owned(a)) return; if(a.picker!=null) a.picker.dismiss(); disconnect(); }); back.setClickable(true); back.setFocusable(true); panel.addView(back);
         TextView cancel=label("Vazgeç"); cancel.setGravity(android.view.Gravity.CENTER); cancel.setMinHeight(dp(44)); cancel.setOnClickListener(v->{ if(a.picker!=null) a.picker.dismiss(); }); cancel.setClickable(true); cancel.setFocusable(true); panel.addView(cancel);
         a.picker=SiteWatchChrome.panelDialog(activity, panel, dp(18)); a.picker.setOnDismissListener(d->a.picker=null); a.picker.show(); style(a.picker);
     }

@@ -9,6 +9,7 @@ import { Surface } from "@/components/atoms/Surface";
 import { BottomSheet } from "@/components/molecules/BottomSheet";
 import { colors, radii } from "@/constants/theme";
 import { useAppStore } from "@/hooks/useAppStore";
+import { isPlayEdition, PLAY_STORE_URL } from "@/services/nativePlayerRuntime";
 import { APK_DOWNLOAD_URL, INSTALL_PAGE_URL, buildAndroidOpenLink } from "@/utils/installLinks";
 import { getNativeUpdate } from "@/utils/nativeUpdate";
 
@@ -17,7 +18,7 @@ export function UpdateDialog() {
   const [showInstallLink, setShowInstallLink] = useState(false);
   const userAgent = typeof navigator !== "undefined" ? navigator.userAgent : "";
   const nativeAndroid = /ADSEAndroid\//i.test(userAgent);
-  const nativePlay = /ADSEDistribution\/Play/i.test(userAgent);
+  const nativePlay = isPlayEdition(userAgent);
   const androidBrowser = /Android/i.test(userAgent) && !nativeAndroid;
   const {
     currentVersion, checking, applying, hasUpdate, remoteInfo, checkedAt, checkError, applyError,
@@ -97,7 +98,7 @@ export function UpdateDialog() {
     {applyError && <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.6, color: colors.primary }}>{applyError}</p>}
 
     {nativePlay ? <Squircle as="a" radius={radii.button} background={colors.primary}
-      href="https://play.google.com/store/apps/details?id=app.adse.couple" referrerPolicy="no-referrer"
+      href={PLAY_STORE_URL} referrerPolicy="no-referrer"
       style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: 48, padding: "12px 16px", color: colors.onPrimary, textDecoration: "none", fontSize: 14, fontWeight: 800 }}>Play Store’da güncelle</Squircle>
       : resumeInstall ? <Button fullWidth icon="sync" onClick={() => installNativeUpdate()}>
       {status === "permission-required" ? "Kuruluma izin ver ve devam et" : "Güncellemeyi yükle"}

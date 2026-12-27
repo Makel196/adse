@@ -1,6 +1,6 @@
 import type { StepRace } from "@shared/types";
 import { calendarWindow, MAX_STEP_TOTAL, RACE_DAY, validRaceWindow } from "../utils/gameScores";
-import { nativeAtLeast } from "./nativePlayerRuntime";
+import { isPlayEdition, nativeAtLeast } from "./nativePlayerRuntime";
 
 export type StepAction = "connect" | "read" | "settings" | "disconnect";
 const sources = ["samsung", "phone", "other"] as const;
@@ -11,10 +11,13 @@ const responses = ["no-data", "permission", "unsupported", "unavailable", "busy"
 type StepFailure = { status: typeof responses[number] | "update" | "timeout" };
 export type StepResult = { status: "ok"; total: number; measuredAt: number; source?: StepSource } | StepFailure;
 export type DailyResult = SamsungDays | StepFailure;
-export const hasStepReader = () => typeof navigator !== "undefined" && nativeAtLeast(navigator.userAgent, 14);
-export const hasDailySteps = () => typeof navigator !== "undefined" && nativeAtLeast(navigator.userAgent, 18);
+/** The Google Play edition has no step reading code. Its users type their steps in. */
+export const typesSteps = () => typeof navigator !== "undefined" && isPlayEdition(navigator.userAgent);
+const readsSteps = (minor: number) => typeof navigator !== "undefined" && !typesSteps() && nativeAtLeast(navigator.userAgent, minor);
+export const hasStepReader = () => readsSteps(14);
+export const hasDailySteps = () => readsSteps(18);
 /** From 2.19 a phone without Samsung Health can use one other source. Sources are never added together. */
-export const hasSingleSource = () => typeof navigator !== "undefined" && nativeAtLeast(navigator.userAgent, 19);
+export const hasSingleSource = () => readsSteps(19);
 
 function validCount(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0 && value <= MAX_STEP_TOTAL;

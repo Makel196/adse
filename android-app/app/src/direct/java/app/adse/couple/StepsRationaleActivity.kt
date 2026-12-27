@@ -46,7 +46,7 @@ class StepsRationaleActivity : Activity() {
             setText(R.string.steps_privacy_close)
             typeface = strong
             minimumHeight = dp(48)
-            background = SiteWatchChrome.SoftDrawable(accent, dp(12).toFloat())
+            background = SoftDrawable(accent, dp(12).toFloat())
             setTextColor(if (dark) Color.rgb(48, 22, 32) else Color.WHITE)
             gravity = Gravity.CENTER
             isFocusable = true

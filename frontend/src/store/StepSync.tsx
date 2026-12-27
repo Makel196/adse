@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { ChallengeItem, StepRace } from "@shared/types";
 import { useAppStore } from "@/hooks/useAppStore";
-import { hasStepReader, requestSteps, type StepAction, type StepResult, type StepSource } from "@/services/stepReader";
+import { hasStepReader, requestSteps, typesSteps, type StepAction, type StepResult, type StepSource } from "@/services/stepReader";
 import { scheduleStepRefresh } from "@/services/stepRefresh";
 import { canRefreshRace } from "@/utils/gameScores";
 
@@ -47,10 +47,11 @@ export function StepSync({ identity, children }: { identity: string; children: R
   const [checkedAt, setCheckedAt] = useState(0);
   const lastChecked = useRef(0);
   const [source, setSource] = useState<StepSource | null>(null);
-  const linked = !!key && grant === key;
+  // A phone that moved to the Google Play edition may still hold a grant it can no longer use.
+  const linked = !!key && grant === key && !typesSteps();
   // Earlier versions could share a total of every app, counting the phone and Samsung Health twice.
   // Stop refreshing it and ask for a new single-source reading, which replaces the inflated total.
-  const doubled = !!key && grant === key + ":all";
+  const doubled = !!key && grant === key + ":all" && !typesSteps();
   const latest = useRef({ walk, updateStepRace, linked });
   latest.current = { walk, updateStepRace, linked };
   useEffect(() => {
