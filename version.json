@@ -1,7 +1,7 @@
 {
   "version": "2.19.0",
-  "buildId": "2.19.0-20261227015851574",
-  "builtAt": "2026-12-27T01:58:51.574Z",
+  "buildId": "2.19.0-20261227081138013",
+  "builtAt": "2026-12-27T08:11:38.013Z",
   "android": {
     "runtimeVersion": "2.19.0",
     "version": "2.19.0",
@@ -10,5 +10,5 @@
     "size": 7108825,
     "url": "https://github.com/Makel196/adse/releases/download/v2.19.0/ADSE.apk"
   },
-  "notes": "Notlara ve şiirlere ifade bırakabilir, birikimi TL, dolar, euro ve altınla tutabilirsin. Adımlar iki kez sayılmaz; telefon yanında değilken elle eklenir. Filmler düzenlenebilir. Güvenlik ve gizlilik bölümü eklendi. İki telefona da Android 2.19.0 paketini kurun."
+  "notes": "Notlara ve şiirlere ifade bırakabilir, birikimi TL, dolar, euro ve altınla tutabilirsin. Adımlar iki kez sayılmaz; telefon yanında değilken elle eklenir. Filmler düzenlenebilir. Güvenlik ve gizlilik bölümü eklendi."
 }
