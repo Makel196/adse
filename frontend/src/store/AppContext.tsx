@@ -60,6 +60,7 @@ import { playSound, type SoundCue } from "@/services/soundService";
 import { isPlayerQuiet, usePlayerQuiet } from "@/services/playerQuietService";
 import { getPartners, normalizePartnerName } from "@/utils/partners";
 import { isMusicText, serializeMusic, type MusicContent } from "@/utils/music";
+import { createDemoState } from "@/utils/demoWorld";
 import { parsePoem, serializePoem, type PoemContent } from "@/utils/poetry";
 import {
   cloudOwner,
@@ -209,11 +210,11 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const scopeRef = useRef<CloudStateScope | null>(null);
   const scopeGeneration = useRef(0);
   const [state, setState] = useState<CoupleAppState>(() => {
-    return restoreAppState(createInitialAppState(), loadStoredState());
+    return restoreAppState(createInitialAppState(), cloud.demo ? createDemoState() : loadStoredState());
   });
 
   const [activePartner, setActivePartnerState] = useState<PartnerId | null>(
-    () => loadStoredPartner(),
+    () => cloud.demo ? "adil" : loadStoredPartner(),
   );
   const [activeTab, setActiveTab] = useState<TabId>("home");
   const [syncConfig, setSyncConfig] = useState<SyncConfig>(() =>
@@ -237,6 +238,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const toastTimerRef = useRef<number | null>(null);
 
   const saveCurrentState = useCallback((next: CoupleAppState) => {
+    if (cloudRef.current.demo) return;
     const scope = scopeRef.current;
     if (!scope) {
       saveStoredState(next);
@@ -250,7 +252,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useLayoutEffect(() => {
-    if (cloud.loading) return;
+    if (cloud.demo || cloud.loading) return;
     const nextScope: CloudStateScope | null = cloud.offlineWorld
       ? {
           project: cloud.offlineWorld.project,
@@ -312,6 +314,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     setSyncError(null);
     setLastSyncedAt(null);
   }, [
+    cloud.demo,
     cloud.user?.id,
     cloud.room?.id,
     cloud.config?.url,
@@ -400,6 +403,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const runSync = useCallback(
     async (explicitConfig?: SyncConfig, showToast = false) => {
+      if (cloudRef.current.demo) return;
       const cfg = explicitConfig ?? configRef.current;
       const expectedScope = scopeGeneration.current;
       const expectedRoom = cloudRef.current.room?.id ?? null;
@@ -571,13 +575,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     const partner = cloud.room?.partner ?? cloud.offlineWorld?.partner;
     if (!partner) return;
     setActivePartnerState(partner);
-    saveStoredPartner(partner);
+    if (!cloudRef.current.demo) saveStoredPartner(partner);
   }, [cloud.room?.id, cloud.room?.partner, cloud.offlineWorld?.partner]);
 
   const setActivePartner = useCallback((partner: PartnerId) => {
     const selected = cloudRef.current.room?.partner ?? cloudRef.current.offlineWorld?.partner ?? partner;
     setActivePartnerState(selected);
-    saveStoredPartner(selected);
+    if (!cloudRef.current.demo) saveStoredPartner(selected);
     playSound("welcome");
   }, []);
 

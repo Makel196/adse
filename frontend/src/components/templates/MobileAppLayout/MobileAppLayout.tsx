@@ -1,5 +1,6 @@
 import { Icon } from "@/components/atoms/Icon";
 import { Squircle } from "@/components/atoms/Squircle";
+import { Button } from "@/components/atoms/Button";
 import { AppHeader } from "@/components/organisms/AppHeader";
 import { BottomTabBar } from "@/components/organisms/BottomTabBar";
 import { APP_TABS } from "@/constants/navigation";
@@ -26,6 +27,13 @@ export function MobileAppLayout({ children }: MobileAppLayoutProps) {
   return (
     <div className="app-layout">
       <AppHeader />
+
+      {cloud.demo && (
+        <Squircle radius={17} background={colors.lavenderSoft} role="status" style={{ margin: "0 14px 8px", padding: "8px 8px 8px 14px", color: colors.ink, fontSize: 12, lineHeight: 1.6, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+          <span style={{ minWidth: 0 }}><strong>Örnek dünya</strong><br />Kayıtlar uydurma, yazdıkların saklanmaz.</span>
+          <Button size="sm" onClick={cloud.closeDemo}>Çık</Button>
+        </Squircle>
+      )}
 
       {(cloud.offlineWorld || cloud.networkOnline === false) && (
         <Squircle radius={17} background={colors.goldSoft} role="status" style={{ margin: "0 14px 8px", padding: "10px 14px", color: colors.ink, fontSize: 12, lineHeight: 1.6, flexShrink: 0 }}>

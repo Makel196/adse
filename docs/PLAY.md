@@ -20,12 +20,12 @@ Ayrım `android-app/app/src/direct` ve `android-app/app/src/play` klasörlerinde
 
 1. Arayüz canlı sitede yayınlanmalı. Play paketi arayüzü siteden yükler; bu sürümün metinleri ve bağlantı denetimi yayına çıkmadan başvurulmaz.
 2. `frontend/legal.json` içindeki yayıncı adı: **Lunapati** (dolduruldu). Satıcı beyanı "Tacir" olduğu için Play Console'da uygulamanın kullanım şartları bağlantısı da istenir: `sartlar.html`.
-3. **İmza:** Play App Signing kurulurken mevcut ADSE imza anahtarı seçilmeli. Google yeni anahtar üretirse doğrudan sürümü kullananlar Play sürümünü üzerine kuramaz. Bu seçim ilk yayından önce yapılır.
+3. **İmza:** Play Console varsayılan olarak Google'ın ürettiği anahtarı seçer. İlk paketten önce Uygulama imzalama → Anahtarı değiştir ile mevcut ADSE imza anahtarı seçilmeli. Google yeni anahtar üretirse doğrudan sürümü kullananlar Play sürümünü üzerine kuramaz. Bu seçim ilk yayından önce yapılır.
 4. Sürüm kodu her yüklemede artmalı.
 
 ## Play Console beyanları (taslak)
 
-- **Uygulama erişimi:** Hesap, uygulama içinde rastgele kimlikle açılır. İnceleme ekibine eşleştirilmiş iki deneme hesabı veya davet bağlantısı verilmeli.
+- **Uygulama erişimi:** Hesap, uygulama içinde rastgele kimlikle açılır. İnceleme ekibi ilk ekrandaki "Önce örnek dünyayı gez" düğmesiyle girer: uydurma kayıtlar bellekte durur, sunucuya ve telefona yazılmaz (`frontend/src/utils/demoWorld.ts`).
 - **Hedef kitle:** 18 yaş ve üzeri. **Reklam:** yok.
 - **Kullanıcı içeriği:** var; yalnız eşleşen iki kişi görür. Şartların kabulü, şikâyet ve engelleme uygulamada bulunur.
 - **Sağlık:** Paket sağlık izni istemez ve sağlık verisi okumaz. Beyan formu yine doldurulur; elle yazılan adımların yarışı formda dürüstçe anlatılır. Otomatik okuma, Google desteğinden kişisel hesabın yeterli olduğu yanıtı gelmeden veya kuruluş hesabına geçmeden açılmaz.

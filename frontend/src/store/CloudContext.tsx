@@ -50,6 +50,7 @@ import {
   matchesCloudAuth,
   type CloudAuthKind,
 } from "@/utils/cloudEpoch";
+import { DEMO_REFUSAL, DEMO_USER, createDemoPresence, createDemoRoom } from "@/utils/demoWorld";
 import { hasCloudRoomState, rememberCloudRoomState } from "@/utils/cloudStateScope";
 
 declare const __ADSE_SUPABASE_URL__: string;
@@ -63,6 +64,10 @@ const emptyPresence = (connection: CloudPresence["connection"] = "connecting"): 
   },
 });
 interface CloudAccount {
+  /** The example world: invented records in memory, no server and no stored records. */
+  demo: boolean;
+  openDemo: () => void;
+  closeDemo: () => void;
   configured: boolean;
   config: CloudConfig | null;
   user: CloudUser | null;
@@ -90,6 +95,19 @@ interface CloudAccount {
   reportPartner: (report: PartnerReport) => Promise<void>;
 }
 const CloudContext = createContext<CloudAccount | null>(null);
+async function refuseInDemo(): Promise<never> {
+  throw new Error(DEMO_REFUSAL);
+}
+function demoAccount(networkOnline: boolean): Omit<CloudAccount, "openDemo" | "closeDemo"> {
+  return {
+    demo: true, configured: true, config: null, user: DEMO_USER, room: createDemoRoom(), offlineWorld: null,
+    networkOnline, presence: createDemoPresence(), loading: false, error: null, remoteChange: 0,
+    saveConfig: refuseInDemo, signIn: refuseInDemo, signInDevice: refuseInDemo, signUp: refuseInDemo,
+    signOut: refuseInDemo, refresh: async () => {}, createRoom: refuseInDemo, joinRoom: refuseInDemo,
+    rotateInvite: refuseInDemo, makeRecoveryKey: refuseInDemo, recoverDevice: refuseInDemo,
+    deleteAccount: refuseInDemo, blockPartner: refuseInDemo, reportPartner: refuseInDemo,
+  };
+}
 function isNetworkOnline(): boolean {
   return typeof navigator === "undefined" || navigator.onLine !== false;
 }
@@ -114,6 +132,9 @@ function initialConfig(): CloudConfig | null {
   return getConfiguredCloud();
 }
 export function CloudProvider({ children }: { children: ReactNode }) {
+  const [demo, setDemo] = useState<ReturnType<typeof demoAccount> | null>(null);
+  const openDemo = useCallback(() => setDemo(demoAccount(true)), []);
+  const closeDemo = useCallback(() => setDemo(null), []);
   const [config, setConfig] = useState<CloudConfig | null>(initialConfig);
   const [networkOnline, setNetworkOnline] = useState(isNetworkOnline);
   const [offlineWorld, setOfflineWorld] = useState<OfflineWorld | null>(() =>
@@ -717,7 +738,10 @@ export function CloudProvider({ children }: { children: ReactNode }) {
   }, [invalidateOfflineWorld]);
   return (
     <CloudContext.Provider
-      value={{
+      value={demo ? { ...demo, networkOnline, openDemo, closeDemo } : {
+        demo: false,
+        openDemo,
+        closeDemo,
         configured: !!config,
         config,
         user,

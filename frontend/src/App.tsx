@@ -29,7 +29,7 @@ import {
   capturePendingCloudInvite,
 } from "@/components/organisms/CloudAccess";
 import type { PartnerId } from "@shared/types";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 const desktopFrameQuery = "(min-width: 768px) and (hover: hover) and (pointer: fine)";
 function frameRadius() {
@@ -55,7 +55,7 @@ export function AppShell() {
   const cloud = useCloudAccount();
   const { state, activePartner, activeTab, toast, updates } = useAppStore();
   const [knownWorld, setKnownWorld] = useState(() => Boolean(activePartner));
-  const [launchStage, setLaunchStage] = useState<"checking" | "intro" | "ready">("intro");
+  const [launchStage, setLaunchStage] = useState<"checking" | "intro" | "ready">(cloud.demo ? "ready" : "intro");
   const [welcome, setWelcome] = useState<{ key: string; partner: PartnerId } | null>(null);
   const previousEntry = useRef<string | null | undefined>(undefined);
   const [accepted, setAccepted] = useState(termsAccepted);
@@ -127,7 +127,7 @@ export function AppShell() {
                 <OfflineAccess knownWorld={knownWorld} loading={cloud.loading} onRetry={cloud.refresh} />
               ) : <CloudAccess returning={knownWorld} />
             ) : activePartner ? (
-              <StepSync key={entryKey} identity={entryKey ?? "local"}>
+              <WorldSteps key={entryKey} demo={cloud.demo} identity={entryKey ?? "local"}>
                 <MobileAppLayout>
                   {activeTab === "home" && <HomeScreen />}
                   {activeTab === "movies" && <MoviesScreen />}
@@ -135,7 +135,7 @@ export function AppShell() {
                   {activeTab === "games" && <GamesScreen />}
                   {activeTab === "explore" && <ExploreScreen />}
                 </MobileAppLayout>
-              </StepSync>
+              </WorldSteps>
             ) : (
               <OnboardingScreen />
             )}
@@ -156,12 +156,23 @@ export function AppShell() {
     </Squircle>
   );
 }
+/** The example world has no step reader, so it cannot touch this phone's saved step consent. */
+function WorldSteps({ demo, identity, children }: { demo: boolean; identity: string; children: ReactNode }) {
+  return demo ? <>{children}</> : <StepSync identity={identity}>{children}</StepSync>;
+}
+/** A separate store per world: leaving the example drops it and reads the phone's own records again. */
+function World() {
+  const { demo } = useCloudAccount();
+  return (
+    <AppProvider key={demo ? "demo" : "own"}>
+      <AppShell />
+    </AppProvider>
+  );
+}
 export function App() {
   return (
     <CloudProvider>
-      <AppProvider>
-        <AppShell />
-      </AppProvider>
+      <World />
     </CloudProvider>
   );
 }

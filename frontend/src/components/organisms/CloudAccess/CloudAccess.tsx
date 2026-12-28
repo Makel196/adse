@@ -608,6 +608,11 @@ function CloudAccessView({
                     onClick={createWorld}>
                     Dünyamızı oluştur
                   </Button>
+                  {!embedded && (
+                    <Button fullWidth variant="ghost" disabled={disabled} onClick={cloud.openDemo}>
+                      Önce örnek dünyayı gez
+                    </Button>
+                  )}
                 </div>
               )}
               {disabled && (

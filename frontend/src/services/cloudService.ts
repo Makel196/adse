@@ -14,6 +14,7 @@ import {
   type CloudAuthKind,
   type CloudEpochTicket,
 } from "@/utils/cloudEpoch";
+import { DEMO_ROOM_ID } from "@/utils/demoWorld";
 import {
   normalizeInviteToken,
   normalizeDeviceRecoveryKey,
@@ -194,6 +195,8 @@ export function subscribeRoomWatch(
   onMessage: (payload: unknown) => void,
   onConnection: (status: CloudConnection) => void,
 ): () => void {
+  // The example world has a room of one: the player works, nothing leaves this phone.
+  if (roomId === DEMO_ROOM_ID) { onConnection("connected"); return () => {}; }
   if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(roomId))
     throw new Error("Önce kendi dünyana bağlan.");
   const requestClient = requireClient();
@@ -227,6 +230,7 @@ export function subscribeRoomNotifications(roomId: string, onChange: () => void)
   };
 }
 export async function sendRoomWatch(roomId: string, payload: unknown): Promise<void> {
+  if (roomId === DEMO_ROOM_ID) return;
   if (!validWatchPayload(payload)) throw new Error("İzleme mesajı geçersiz veya çok büyük.");
   const binding = roomWatchBindings.get(roomId);
   if (!binding || !binding.current() || binding.connection !== "connected" ||
