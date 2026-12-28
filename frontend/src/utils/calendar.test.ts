@@ -16,12 +16,12 @@ import {
 
 describe("date-only calendar", () => {
   it("validates strict ISO dates without rolling invalid days into the next month", () => {
-    for (const iso of ["0001-01-01", "0099-12-31", "2000-02-29", "2024-02-29", "2025-10-25", "9999-12-31"]) {
+    for (const iso of ["0001-01-01", "0099-12-31", "2000-02-29", "2024-02-29", "2025-08-25", "9999-12-31"]) {
       const parts = parseCalendarDate(iso);
       assert.ok(parts);
       assert.equal(formatCalendarDate(parts), iso);
     }
-    for (const iso of ["", "2025-2-01", "25-10-2025", "2025-10-25T00:00:00Z", " 2025-10-25", "0000-01-01", "10000-01-01", "2025-00-01", "2025-13-01", "2025-01-00", "2025-04-31", "2025-02-29", "1900-02-29"]) {
+    for (const iso of ["", "2025-2-01", "25-08-2025", "2025-08-25T00:00:00Z", " 2025-08-25", "0000-01-01", "10000-01-01", "2025-00-01", "2025-13-01", "2025-01-00", "2025-04-31", "2025-02-29", "1900-02-29"]) {
       assert.equal(parseCalendarDate(iso), null);
       assert.equal(formatCalendarLabel(iso), "");
       assert.equal(getCalendarWeekday(iso), -1);
@@ -94,7 +94,7 @@ describe("date-only calendar", () => {
   });
 
   it("formats Turkish labels with Monday-first short weekday headings", () => {
-    assert.equal(formatCalendarLabel("2025-10-25"), "25 Ekim 2025");
+    assert.equal(formatCalendarLabel("2025-08-25"), "25 Ağustos 2025");
     assert.equal(formatCalendarLabel("2024-02-29"), "29 Şubat 2024");
     assert.equal(CALENDAR_MONTH_LABELS[7], "Ağustos");
     assert.deepEqual(CALENDAR_WEEKDAY_LABELS, ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"]);
@@ -103,20 +103,20 @@ describe("date-only calendar", () => {
   it("uses local today while date-only parsing, labels and grids stay consistent across timezones", () => {
     const previous = process.env.TZ;
     try {
-      const instant = new Date("2025-10-24T22:30:00Z");
+      const instant = new Date("2025-08-24T22:30:00Z");
       for (const [zone, expected] of [
-        ["UTC", "2025-10-24"],
-        ["Europe/Istanbul", "2025-10-25"],
-        ["Pacific/Kiritimati", "2025-10-25"],
-        ["America/Los_Angeles", "2025-10-24"],
+        ["UTC", "2025-08-24"],
+        ["Europe/Istanbul", "2025-08-25"],
+        ["Pacific/Kiritimati", "2025-08-25"],
+        ["America/Los_Angeles", "2025-08-24"],
       ]) {
         process.env.TZ = zone;
         assert.equal(getTodayCalendarDate(instant), expected, zone);
-        assert.equal(getTodayCalendarDate(new Date(2025, 9, 25, 0, 5)), "2025-10-25", zone);
-        assert.equal(getTodayCalendarDate(new Date(2025, 9, 25, 23, 55)), "2025-10-25", zone);
-        assert.equal(formatCalendarDate(parseCalendarDate("2025-10-25")!), "2025-10-25", zone);
-        assert.equal(formatCalendarLabel("2025-10-25"), "25 Ekim 2025", zone);
-        assert.equal(getCalendarDays(2025, 10)[0].iso, "2025-09-29", zone);
+        assert.equal(getTodayCalendarDate(new Date(2025, 7, 25, 0, 5)), "2025-08-25", zone);
+        assert.equal(getTodayCalendarDate(new Date(2025, 7, 25, 23, 55)), "2025-08-25", zone);
+        assert.equal(formatCalendarDate(parseCalendarDate("2025-08-25")!), "2025-08-25", zone);
+        assert.equal(formatCalendarLabel("2025-08-25"), "25 Ağustos 2025", zone);
+        assert.equal(getCalendarDays(2025, 8)[0].iso, "2025-07-28", zone);
       }
     } finally {
       if (previous === undefined) delete process.env.TZ;

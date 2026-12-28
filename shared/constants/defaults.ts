@@ -4,54 +4,11 @@ import type {
   CoupleAppState,
   MoodType,
   PartnerId,
-  SpecialDateItem,
 } from "../types";
 
 export const APP_STATE_VERSION = 1;
 export const PERSONAL_DATES_VERSION = 1;
-export const PERSONAL_RELATIONSHIP_START_DATE = "2025-10-25";
 export const LEGACY_STARTER_TIMESTAMP = 1765500000000;
-
-/** Dates supplied by Adil; birthday years are recurrence anchors, not birth years. */
-export const PERSONAL_SPECIAL_DATES: Omit<SpecialDateItem, "updatedAt">[] = [
-  {
-    id: "milestone-first-seen",
-    title: "İlk kez gördüğümüz gün",
-    date: "2025-10-11",
-    repeatYearly: true,
-    icon: "heart",
-  },
-  {
-    id: "milestone-first-talk",
-    title: "İlk konuşmamız",
-    date: "2025-10-14",
-    repeatYearly: true,
-    icon: "note",
-  },
-  {
-    id: "milestone-relationship",
-    title: "Sevgili olduğumuz gün",
-    date: PERSONAL_RELATIONSHIP_START_DATE,
-    repeatYearly: true,
-    icon: "heart",
-  },
-  {
-    id: "birthday-sevgi",
-    title: "Sevgi’nin doğum günü",
-    date: "2026-11-28",
-    repeatYearly: true,
-    icon: "gift",
-    omitYear: true,
-  },
-  {
-    id: "birthday-adil",
-    title: "Adil’in doğum günü",
-    date: "2026-02-21",
-    repeatYearly: true,
-    icon: "gift",
-    omitYear: true,
-  },
-];
 
 export const PARTNERS: Record<
   PartnerId,

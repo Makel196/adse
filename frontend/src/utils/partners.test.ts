@@ -1,6 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { createInitialAppState, PERSONAL_SPECIAL_DATES } from "../../../shared/constants/defaults";
+import { createInitialAppState } from "../../../shared/constants/defaults";
+
+// Invented dates: only the record ids of the old personal builds matter.
+const OLD_PERSONAL_DATES = ["milestone-first-seen", "milestone-first-talk", "milestone-relationship", "birthday-sevgi", "birthday-adil"]
+  .map((id, index) => ({ id, title: `Eski kayıt ${index + 1}`, date: `2024-03-0${index + 1}`, repeatYearly: true, icon: "heart", updatedAt: 100 }));
 import type { CoupleAppState } from "../../../shared/types/domain";
 import { mergeAppState, restoreAppState } from "./mergeState";
 import { getCoupleName, getPartners, normalizePartnerName } from "./partners";
@@ -48,9 +52,9 @@ describe("private world profiles", () => {
     const state = createInitialAppState();
     delete state.partnerProfiles;
     state.personalDatesVersion = 1;
-    state.relationshipStartDate = "2025-10-26";
-    state.specialDates = PERSONAL_SPECIAL_DATES.map((item) => ({ ...item, updatedAt: 100 }));
-    state.specialDates[0] = { ...state.specialDates[0], title: "Kendi başlığımız", date: "2025-10-12", deleted: true, updatedAt: 200 };
+    state.relationshipStartDate = "2024-03-11";
+    state.specialDates = OLD_PERSONAL_DATES.map((item) => ({ ...item }));
+    state.specialDates[0] = { ...state.specialDates[0], title: "Kendi başlığımız", date: "2024-03-12", deleted: true, updatedAt: 200 };
     state.loveNotes = [{ id: "private-note", author: "sevgi", text: "Kendi notumuz", createdAt: "2026-12-12", updatedAt: 300 }];
     const restored = restoreAppState(createInitialAppState(), parseAppStateBackup(JSON.stringify(state)));
     assert.equal(getCoupleName(restored), "Adil & Sevgi");
@@ -72,7 +76,7 @@ describe("private world profiles", () => {
   it("explicit blank profiles identify a new generic world even with familiar dates", () => {
     const state = createInitialAppState();
     state.personalDatesVersion = 1;
-    state.specialDates = PERSONAL_SPECIAL_DATES.map((item) => ({ ...item, updatedAt: 100 }));
+    state.specialDates = OLD_PERSONAL_DATES.map((item) => ({ ...item }));
     assert.equal(getCoupleName(restoreAppState(createInitialAppState(), state)), "İkimizin dünyası");
   });
 

@@ -6,8 +6,6 @@ import {
   LEGACY_DEFAULT_CHALLENGES,
   LEGACY_STARTER_TIMESTAMP,
   PERSONAL_DATES_VERSION,
-  PERSONAL_RELATIONSHIP_START_DATE,
-  PERSONAL_SPECIAL_DATES,
 } from "../../../shared/constants/defaults";
 
 type TimestampedEntity = {
@@ -15,11 +13,20 @@ type TimestampedEntity = {
   updatedAt: number;
 };
 
-/** Old personal builds had no profiles. Recognize their dates without changing them. */
+/** Record ids written only by the old personal builds. */
+const LEGACY_PERSONAL_DATE_IDS = [
+  "milestone-first-seen",
+  "milestone-first-talk",
+  "milestone-relationship",
+  "birthday-sevgi",
+  "birthday-adil",
+];
+
+/** Old personal builds had no profiles. Recognize their record ids without changing the records. */
 function restoredProfiles(state: CoupleAppState): Record<PartnerId, PartnerProfile> {
   if (state.partnerProfiles) return state.partnerProfiles;
-  const personalFingerprints = PERSONAL_SPECIAL_DATES.filter((known) =>
-    (state.specialDates ?? []).some((item) => item.id === known.id && item.title === known.title && item.date === known.date),
+  const personalFingerprints = LEGACY_PERSONAL_DATE_IDS.filter((id) =>
+    (state.specialDates ?? []).some((item) => item.id === id),
   );
   const personal = (state.personalDatesVersion ?? 0) >= PERSONAL_DATES_VERSION && personalFingerprints.length >= 2;
   return {
@@ -149,36 +156,6 @@ function isRetiredSampleAnniversary(
     item.title === "Bizim Yıldönümümüz" &&
     item.date === "2025-06-14"
   );
-}
-
-/** Apply the dates supplied by Adil once, preserving every unrelated record. */
-export function applyPersonalDatesMigration(
-  state: CoupleAppState,
-  now = Date.now(),
-): CoupleAppState {
-  if ((state.personalDatesVersion ?? 0) >= PERSONAL_DATES_VERSION) return state;
-  const ids = new Set(PERSONAL_SPECIAL_DATES.map((item) => item.id));
-  const updatedAt = Math.max(
-    now,
-    state.lastModifiedAt + 1,
-    ...state.specialDates.map((item) => item.updatedAt + 1),
-  );
-  return {
-    ...state,
-    personalDatesVersion: PERSONAL_DATES_VERSION,
-    relationshipStartDate: PERSONAL_RELATIONSHIP_START_DATE,
-    specialDates: [
-      ...state.specialDates
-        .filter((item) => !ids.has(item.id))
-        .map((item) =>
-          isRetiredSampleAnniversary(item)
-            ? { ...item, deleted: true, updatedAt }
-            : item,
-        ),
-      ...PERSONAL_SPECIAL_DATES.map((item) => ({ ...item, updatedAt })),
-    ],
-    lastModifiedAt: updatedAt,
-  };
 }
 
 /** Keep the relationship counter and its annual milestone on the same valid date. */

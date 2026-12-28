@@ -258,11 +258,11 @@ it("executes notification migration semantics in isolated PostgreSQL fixtures", 
   const INSTALL_A = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
   const INSTALL_B = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
   const baseline = {
-    version: 1, lastModifiedAt: 1000, relationshipStartDate: "2025-10-25",
+    version: 1, lastModifiedAt: 1000, relationshipStartDate: "2024-03-10",
     partnerProfiles: { adil: { name: "First", updatedAt: 1000 }, sevgi: { name: "Second", updatedAt: 1000 } },
     partnerStatuses: { adil: { mood: "mutlu", message: "", updatedAt: 1000 }, sevgi: { mood: "sakin", message: "", updatedAt: 1000 } },
     movies: [], savingEntries: [], savingGoals: [], challenges: [], quizRounds: [], places: [], foods: [], activities: [], loveNotes: [],
-    specialDates: [{ id: "milestone-relationship", title: "Story", date: "2025-10-25", repeatYearly: true, icon: "heart", updatedAt: 1000 }],
+    specialDates: [{ id: "milestone-relationship", title: "Story", date: "2024-03-10", repeatYearly: true, icon: "heart", updatedAt: 1000 }],
     monthlyTargets: {}, reflexRecords: {}, bonusPoints: { adil: 0, sevgi: 0 },
   };
   let state: any = structuredClone(baseline);

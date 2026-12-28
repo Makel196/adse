@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createInitialAppState, DEFAULT_ACTIVITIES, DEFAULT_MONTHLY_TARGET, LEGACY_DEFAULT_CHALLENGES, LEGACY_STARTER_TIMESTAMP } from "../../../shared/constants/defaults";
 import type { CoupleAppState } from "../../../shared/types/domain";
-import { applyPersonalDatesMigration, mergeAppState, removeUntouchedStarterContent, restoreAppState, updateRelationshipDate } from "./mergeState";
+import { mergeAppState, removeUntouchedStarterContent, restoreAppState, updateRelationshipDate } from "./mergeState";
 import { parseAppStateBackup } from "./validateBackup";
 
 // Actual pre-release payload from 10c7c3d, captured with a fixed calendar date.
@@ -165,18 +165,20 @@ describe("personal dates migration", () => {
   });
 
   it("sonraki kullanici tarih duzenlemelerini yeniden yazmaz", () => {
-    const migrated = applyPersonalDatesMigration({ ...createInitialAppState(), personalDatesVersion: undefined }, 1800000000000);
-    const edited = updateRelationshipDate(migrated, "2025-10-26", 1800000001000);
+    const migrated: CoupleAppState = {
+      ...createInitialAppState(), personalDatesVersion: 1, relationshipStartDate: "2024-03-10",
+      specialDates: [{ id: "milestone-relationship", title: "Başlangıç", date: "2024-03-10", repeatYearly: true, icon: "heart", updatedAt: 1000 }],
+    };
+    const edited = updateRelationshipDate(migrated, "2024-03-11", 1800000001000);
     const restored = restoreAppState(createInitialAppState(), edited);
-    assert.equal(restored.relationshipStartDate, "2025-10-26");
-    assert.equal(restored.specialDates.find((item) => item.id === "milestone-relationship")?.date, "2025-10-26");
-    assert.equal(applyPersonalDatesMigration(edited, 1800000010000), edited);
+    assert.equal(restored.relationshipStartDate, "2024-03-11");
+    assert.equal(restored.specialDates.find((item) => item.id === "milestone-relationship")?.date, "2024-03-11");
   });
 
   it("eski kisisel migration isareti yeni kullanicinin tarihini gecersiz kilmaz", () => {
     const current = { ...createInitialAppState(), relationshipStartDate: "2026-02-14", lastModifiedAt: 2000 };
     const old = {
-      ...current, personalDatesVersion: 1, relationshipStartDate: "2025-10-25",
+      ...current, personalDatesVersion: 1, relationshipStartDate: "2024-03-10",
       lastModifiedAt: 1000,
     };
     for (const merged of [mergeAppState(current, old), mergeAppState(old, current)]) {
