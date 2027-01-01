@@ -209,7 +209,7 @@ export function MoviesScreen() {
       <Surface background={colors.mintSoft} padding={18}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 13 }}>
           <Icon name="phone" size={30} />
-          <div style={{ minWidth: 0 }}><strong style={{ fontSize: 16 }}>Aynı film, aynı an.</strong><p style={{ margin: "5px 0 0", fontSize: 12, color: colors.textSecondary, lineHeight: 1.7 }}>Birlikte izleyin, sesli konuşun. Mesafeler biraz daha kısalsın.</p></div>
+          <div style={{ minWidth: 0 }}><strong style={{ fontSize: 16 }}>Aynı film, aynı an.</strong><p style={{ margin: "5px 0 0", fontSize: 12, color: colors.textSecondary, lineHeight: 1.7 }}>Uzakta olsanız da birlikte izleyin. Mesafeler biraz daha kısalsın.</p></div>
         </div>
         <Button fullWidth icon="film" onClick={() => setWatchUrl("")}>İzleme odasına gir</Button>
       </Surface>

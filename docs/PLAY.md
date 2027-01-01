@@ -31,7 +31,7 @@ Ayrım `android-app/app/src/direct` ve `android-app/app/src/play` klasörlerinde
 - **Sağlık:** Paket sağlık izni istemez ve sağlık verisi okumaz. Beyan formu yine doldurulur; elle yazılan adımların yarışı formda dürüstçe anlatılır. Otomatik okuma, Google desteğinden kişisel hesabın yeterli olduğu yanıtı gelmeden veya kuruluş hesabına geçmeden açılmaz.
 - **Hesap silme:** uygulamada ve `hesap-sil.html` adresinde.
 - **Veri güvenliği, toplanan:** ad, kullanıcı kimliği, (eski hesaplarda) e-posta, kullanıcının yazdığı içerik, elle yazılan adım sayısı, birikim tutarları, bildirim kimliği. Satılmaz, reklamda kullanılmaz, taşınırken şifrelenir, silinebilir.
-- **Mikrofon:** yalnız sesli görüşme; kaydedilmez.
+- **Mikrofon:** sesli görüşme 2 Ocak 2027'de ekrandan kaldırıldı; izin pakette duruyor, kullanılmıyor.
 
 Beyanlar form doldurulurken gizlilik politikasıyla bir kez daha karşılaştırılmalıdır.
 

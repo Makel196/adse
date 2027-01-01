@@ -8,7 +8,6 @@ import { SharedVideoPlayer, type SharedPlayerHandle, type SharedPlayerChrome } f
 import { useCloudAccount } from "@/hooks/useCloudAccount";
 import { useAppStore } from "@/hooks/useAppStore";
 import { useWatchTogether } from "@/hooks/useWatchTogether";
-import { useWatchVoice } from "@/hooks/useWatchVoice";
 import { parseShareableSource, watchPosition } from "@/utils/watchTogether";
 import { isPlayEdition } from "@/services/nativePlayerRuntime";
 import { APK_DOWNLOAD_URL } from "@/utils/installLinks";
@@ -29,13 +28,6 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
   const peer = peers.find(person => person.instanceId === watch.snapshot?.hostId)
     ?? peers.sort((a, b) => b.lastSeen - a.lastSeen)[0];
   const connected = watch.connection === "connected";
-  const voice = useWatchVoice({
-    enabled,
-    roomId: cloud.room?.id ?? null,
-    userId: cloud.user?.id ?? null,
-    instanceId: watch.instanceId,
-    peerInstanceId: peer?.instanceId ?? null,
-  });
   const [url, setUrl] = useState(initialUrl);
   const [urlError, setUrlError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -84,7 +76,6 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     cancelPendingSeek();
     if (watch.isHost && watch.snapshot?.playing && connected)
       void watch.updatePlayback(false, ready ? player.current?.getCurrentTime() ?? watchPosition(watch.snapshot) : watchPosition(watch.snapshot)).catch(() => {});
-    voice.hangUp();
     onClose();
   }
   function report(cause: unknown) {
@@ -310,10 +301,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     onQuietChange: value => { if (playerIdentityRef.current === playerIdentity) quietLease.current?.setQuiet(value); },
   };
   const hostName = watch.snapshot ? state.partnerProfiles?.[watch.snapshot.hostPartner]?.name || "Videoyu açan kişi" : "";
-  const voiceActive = ["calling", "connecting", "connected"].includes(voice.status);
-  const voiceLabel = voice.status === "connected" ? "Sesli görüşmedesiniz" : voice.status === "calling" ? "Aranıyor…" : voice.status === "connecting" ? "Ses bağlantısı kuruluyor…" : voice.status === "ringing" ? `${partnerName} arıyor` : "Sesin de yanımda olsun";
   return <BottomSheet open title="Birlikte izleyelim" onClose={close}>
-    <audio ref={voice.remoteAudioRef} autoPlay playsInline />
     <Surface background={colors.mintSoft} padding={14}>
       <div style={{ display: "flex", gap: 10, alignItems: "center" }}><Icon name="heart" size={25} /><span style={{ minWidth: 0, overflowWrap: "anywhere" }}><strong style={{ fontSize: 13 }}>{peer ? `${partnerName} odada` : `${partnerName} bekleniyor`}</strong><span role="status" style={{ display: "block", fontSize: 11, lineHeight: 1.6, marginTop: 4 }}>{connected ? "Özel izleme odanız açık" : enabled ? "Odaya bağlanılıyor…" : "Birlikte izlemek için internet ve ortak dünyanız gerekiyor."}</span></span></div>
     </Surface>
@@ -322,7 +310,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
       {(inviteSent || (cloud.room?.members.length ?? 0) < 2) && <p role="status" style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: colors.textSecondary }}>{inviteSent ? `${partnerName} daveti kabul ettiğinde izleme odasına katılabilir.` : "Sevgilin ortak dünyanıza katıldıktan sonra izleme daveti gönderebilirsin."}</p>}
       {inviteError && <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: colors.danger }}>{inviteError}</p>}
     </>}
-    {oldAndroid ? <Surface background={colors.goldSoft} padding={15}><p style={{ fontSize: 13, lineHeight: 1.7, margin: "0 0 8px" }}>YouTube ve sesli sohbet için Android uygulamasını güncelleyin. Mevcut ADSE’nin üzerine kurulabilir.</p><a href={APK_DOWNLOAD_URL} referrerPolicy="no-referrer" style={{ color: colors.primary, fontWeight: 800, display: "inline-flex", minHeight: 44, alignItems: "center" }}>Android sürümünü güncelle</a></Surface> : <>
+    {oldAndroid ? <Surface background={colors.goldSoft} padding={15}><p style={{ fontSize: 13, lineHeight: 1.7, margin: "0 0 8px" }}>YouTube için Android uygulamasını güncelleyin. Mevcut ADSE’nin üzerine kurulabilir.</p><a href={APK_DOWNLOAD_URL} referrerPolicy="no-referrer" style={{ color: colors.primary, fontWeight: 800, display: "inline-flex", minHeight: 44, alignItems: "center" }}>Android sürümünü güncelle</a></Surface> : <>
       {!source ? <>
         <p style={{ margin: 0, fontSize: 13, lineHeight: 1.7, color: colors.textSecondary }}>Videoyu odaya getiren kişi yönetir. Diğer telefon aynı anda aynı sahneyi takip eder.</p>
         {sourceForm}
@@ -341,17 +329,6 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
         <a href={source.url} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" style={{ fontSize: 12, minHeight: 44, display: "inline-flex", alignItems: "center", color: colors.primary }}>Videoyu kendi sitesinde aç</a>
       </>}
       <p style={{ fontSize: 11, lineHeight: 1.7, color: colors.textSecondary, margin: 0 }}>{playEdition ? "YouTube kendi oynatıcısında, .mp4 gibi doğrudan video bağlantıları ADSE oynatıcısında açılır. Yalnız izleme hakkınız olan videoları paylaşın." : "YouTube kendi oynatıcısında açılır. Android’de video sayfasını veya doğrudan video bağlantısını ekleyebilirsin. TV düğmesi yalnızca videoyu gönderir. Bazı siteler ortak oynatmaya veya TV’de izlemeye izin vermeyebilir."}</p>
-      <Surface background={colors.lavenderSoft} padding={15}>
-        <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 11 }}><Icon name="mic" size={25} /><span role="status" style={{ fontWeight: 800, fontSize: 13, overflowWrap: "anywhere" }}>{voiceLabel}</span></div>
-        {voice.status === "ringing" ? <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}><Button fullWidth icon="phone" onClick={() => void voice.accept()}>Kabul et</Button><Button fullWidth variant="secondary" onClick={voice.decline}>Reddet</Button></div> : voiceActive ? <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,1fr)", gap: 8 }}><Button fullWidth variant="secondary" icon="mic" disabled={voice.status !== "connected"} onClick={voice.toggleMute}>{voice.muted ? "Mikrofonu aç" : "Mikrofonu kapat"}</Button><Button fullWidth variant="danger" icon="phone" onClick={voice.hangUp}>Görüşmeyi bitir</Button></div> : <Button fullWidth icon="phone" disabled={!peer || !connected || !enabled} onClick={() => void voice.call()}>Sesli ara</Button>}
-        {voice.needsAudioTap && <Button fullWidth variant="secondary" onClick={() => void voice.resumeAudio()}>Karşı tarafın sesini aç</Button>}
-        {voice.error && <p role="alert" style={{ margin: "10px 0 0", fontSize: 12, color: colors.danger, lineHeight: 1.7 }}>{voice.error}</p>}
-        <p style={{ margin: "10px 0 0", fontSize: 12, color: colors.textSecondary, lineHeight: 1.6 }}>
-          {!peer && "Sesli görüşme için ikiniz de bu odaya katılın. "}
-          {voiceActive ? "Kulaklık film sesinin konuşmaya karışmasını azaltır. Odadan çıkınca görüşme biter."
-            : "WhatsApp görüşmesi mikrofonu meşgul edebilir. ADSE’den aramadan önce diğer görüşmeyi bitirin."}
-        </p>
-      </Surface>
     </>}
     {(error || watch.error) && <p role="alert" style={{ fontSize: 12, color: colors.danger, lineHeight: 1.7, margin: 0 }}>{error || watch.error}</p>}
   </BottomSheet>;

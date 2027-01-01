@@ -35,7 +35,7 @@ it("the watch invitation prompt requires an explicit action and exposes no priva
   const pending = render("pending");
   assert.ok(pending.html.includes("Davete katıl"));
   assert.ok(pending.html.includes("Şimdi değil"));
-  assert.ok(pending.html.includes("mikrofonunu açmaz"));
+  assert.doesNotMatch(pending.html, /mikrofon|sesli/i);
   assert.ok(!pending.html.includes("media.example"));
   assert.equal(pending.actions, 0);
   const accepted = render("accepted");

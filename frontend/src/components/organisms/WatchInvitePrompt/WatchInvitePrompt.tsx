@@ -24,7 +24,7 @@ export function WatchInvitePrompt() {
       <p role="status" style={{ margin: "12px 0 0", fontSize: 13, lineHeight: 1.7, color: colors.textSecondary }}>
         {expired ? "Bu davetin süresi doldu. Yeni bir davet geldiğinde yeniden katılabilirsin."
           : declined ? "Bu davet kapatılmış. Sevgilin yeniden davet edebilir."
-            : "Aynı özel izleme odasında buluşun. Film kontrolleri odanın yöneticisindedir; davete katılmak mikrofonunu açmaz."}
+            : "Aynı özel izleme odasında buluşun. Film kontrolleri odanın yöneticisindedir."}
       </p>
     </Surface>
     {prompt.error && <p role="alert" style={{ margin: 0, fontSize: 12, lineHeight: 1.7, color: colors.danger }}>{prompt.error}</p>}

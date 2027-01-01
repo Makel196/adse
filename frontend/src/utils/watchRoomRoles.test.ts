@@ -12,7 +12,6 @@ const fixtures: Record<string, string> = {
   "@/hooks/useCloudAccount": "export function useCloudAccount(){return globalThis.fixture.cloud}",
   "@/hooks/useAppStore": "export function useAppStore(){return globalThis.fixture.store}",
   "@/hooks/useWatchTogether": "export function useWatchTogether(){return globalThis.fixture.watch}",
-  "@/hooks/useWatchVoice": "export function useWatchVoice(){return globalThis.fixture.voice}",
   "@/services/cloudService": "export const isWatchTransportError=e=>['WATCH_NOT_READY','WATCH_DISCONNECTED','WATCH_SEND_UNCONFIRMED','WATCH_SEND_FAILED'].includes(e?.code)",
   "@/services/watchInviteService": "export const watchInviteScopeKey=s=>JSON.stringify([s.project,s.userId,s.roomId]); export const inviteWatch=(...args)=>globalThis.fixture.invite(...args)",
   "@/services/playerQuietService": "export const usePlayerQuiet=()=>false;export const acquirePlayerQuiet=()=>({setQuiet(){},dispose(){}})",
@@ -40,7 +39,7 @@ function harness({ host = false, playing = true, hostPresent = true, kind = "vid
   const updates: unknown[][] = [], applies: SitePlayback[] = [], volumes: number[] = [], seeks: number[] = [];
   const buttons: any[] = [], ranges: any[] = [], invitations: any[][] = [], timers: Array<() => void> = [];
   const state = { playing, position: 60, rate: 1.25 };
-  let closes = 0, hangups = 0;
+  let closes = 0;
   const fixture = {
     buttons, player: null as any, sheet: null as any,
     cloud: { config: { url: "https://test.supabase.co" }, user: { id: host ? "user-host" : "user-viewer" }, room: { id: "room-private", partner: host ? "adil" : "sevgi", members: [{ userId: "user-host" }, { userId: "user-viewer" }] }, networkOnline: true, offlineWorld: null },
@@ -53,7 +52,6 @@ function harness({ host = false, playing = true, hostPresent = true, kind = "vid
       peers: peer ? [{ userId: host ? "user-viewer" : "user-host", instanceId: host ? "viewer-instance" : "host-instance", partner: host ? "sevgi" : "adil" }] : [],
       async updatePlayback(...args: unknown[]) { updates.push(args); }, async requestSync() {}, async shareSource() {},
     },
-    voice: { status: "idle", muted: false, error: null, needsAudioTap: false, remoteAudioRef: { current: null }, hangUp() { hangups++; }, async call() {}, async accept() {}, decline() {}, toggleMute() {}, async resumeAudio() {} },
     media: {
       getCurrentTime: () => state.position, getDuration: () => 7200, isPlaying: () => state.playing,
       setVolume(value: number) { volumes.push(value); }, seek(value: number) { seeks.push(value); state.position = value; },
@@ -75,7 +73,7 @@ function harness({ host = false, playing = true, hostPresent = true, kind = "vid
     require: (name: string) => name === "react/jsx-runtime" ? { ...jsxRuntime, jsx: captureJsx("jsx"), jsxs: captureJsx("jsxs") } : actualRequire(name),
   });
   const html = renderToStaticMarkup(React.createElement(module.exports.WatchTogetherSheet, { onClose: () => { closes++; } }));
-  return { fixture, html, buttons, ranges, invitations, updates, applies, volumes, seeks, state, flushTimers: () => { while(timers.length) timers.shift()!(); }, closes: () => closes, hangups: () => hangups };
+  return { fixture, html, buttons, ranges, invitations, updates, applies, volumes, seeks, state, flushTimers: () => { while(timers.length) timers.shift()!(); }, closes: () => closes };
 }
 
 describe("watch room host and viewer UI integration", () => {
@@ -92,7 +90,7 @@ describe("watch room host and viewer UI integration", () => {
     assert.equal(h.invitations[0][1].sessionId, h.fixture.watch.snapshot.sessionId);
     assert.equal(h.updates.length, 0);
     assert.equal(h.applies.length, 0);
-    assert.equal(h.fixture.voice.status, "idle");
+    assert.doesNotMatch(h.html, /sesli|mikrofon/i);
     complete(); await Promise.resolve();
     const solo = harness({ peer: false }); solo.fixture.cloud.room.members.splice(1);
     solo.buttons.find(button => button.children === "Birlikte izlemeye davet et").onClick();
@@ -138,7 +136,6 @@ describe("watch room host and viewer UI integration", () => {
     h.fixture.sheet.onClose();
     assert.equal(h.updates.length, 0);
     assert.equal(h.closes(), 1);
-    assert.equal(h.hangups(), 1);
   });
   it("lets the host control and pause the room while a missing host leaves the viewer waiting", () => {
     const host = harness({ host: true });
