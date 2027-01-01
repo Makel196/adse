@@ -35,7 +35,6 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     userId: cloud.user?.id ?? null,
     instanceId: watch.instanceId,
     peerInstanceId: peer?.instanceId ?? null,
-    transportConnected: connected,
   });
   const [url, setUrl] = useState(initialUrl);
   const [urlError, setUrlError] = useState<string | null>(null);
@@ -62,6 +61,7 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
   const player = useRef<SharedPlayerHandle | null>(null);
   const latest = useRef(watch.snapshot);
   latest.current = watch.snapshot;
+  const followed = useRef("");
   const suppress = useRef<{ playing: boolean; position: number; until: number } | null>(null);
   const seekTimer = useRef<number | null>(null);
   const seekPreview = useRef<{ position: number; until: number } | null>(null);
@@ -146,9 +146,14 @@ export function WatchTogetherSheet({ initialUrl = "", onClose }: { initialUrl?: 
     setProgress({ position: 0, duration: 0 });
     return cancelPendingSeek;
   }, [watch.snapshot?.sessionId]);
+  const followKey = JSON.stringify([ready, connected, watch.hostPresent, watch.isHost, watch.snapshot?.sessionId, watch.snapshot?.rate]);
   useEffect(() => {
+    // The host's player is the source of truth. Pulling it back to our own
+    // periodic estimate would swallow a pause tapped inside YouTube's player.
+    if (watch.isHost && followed.current === followKey) return;
+    followed.current = followKey;
     followSnapshot();
-  }, [watch.snapshot, ready, connected, watch.hostPresent]);
+  }, [watch.snapshot, followKey]);
   useEffect(() => {
     const timer = window.setInterval(() => {
       const snapshot = latest.current;

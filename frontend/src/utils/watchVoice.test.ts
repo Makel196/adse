@@ -144,6 +144,55 @@ describe("foreground voice resource lifecycle", () => {
       assert.equal(h.session.state.status, "idle");
     } finally { slow.resolve(); h.session.dispose(); }
   });
+  it("keeps a live call through a dropped room socket and restarts ICE on a new network", async () => {
+    let a!: ReturnType<typeof harness>, b!: ReturnType<typeof harness>;
+    let online = true;
+    const forward = async (from: typeof a, to: typeof b, message: VoiceSignal) => {
+      if (!online) throw Object.assign(new Error(), { code: "WATCH_NOT_READY" });
+      from.sent.push(message);
+      to.session.receive(message);
+    };
+    a = harness("a", "b", { retryMs: 5, restartMs: 4, send: (m: VoiceSignal) => forward(a, b, m) });
+    b = harness("b", "a", { retryMs: 5, restartMs: 4, send: (m: VoiceSignal) => forward(b, a, m) });
+    const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
+    try {
+      await a.session.call(); await b.session.accept(); await settle(); await settle();
+      a.peers[0].connect(); b.peers[0].connect();
+      let round = 0;
+      a.peers[0].createOffer = async () => ({ type: "offer" as const, sdp: SDP + `a=ice-ufrag:o${++round}\r\n` });
+      b.peers[0].createAnswer = async () => ({ type: "answer" as const, sdp: SDP + `a=ice-ufrag:r${round}\r\n` });
+      online = false;
+      for (const side of [a, b]) { side.peers[0].connectionState = "disconnected"; side.peers[0].onconnectionstatechange?.(); }
+      await pause(30);
+      assert.equal(a.session.state.status, "connecting");
+      assert.equal(b.session.state.status, "connecting");
+      assert.equal(a.media.track.stops + b.media.track.stops, 0);
+      online = true;
+      await pause(30);
+      assert.match(a.peers[0].remoteDescription!.sdp!, /ice-ufrag:r/);
+      assert.match(b.peers[0].remoteDescription!.sdp!, /ice-ufrag:o/);
+      a.peers[0].connect(); b.peers[0].connect();
+      assert.equal(a.session.state.status, "connected");
+      assert.equal(a.peers.length + b.peers.length + a.micCalls + b.micCalls, 4);
+      const count = a.sent.length + b.sent.length;
+      await pause(25);
+      assert.equal(a.sent.length + b.sent.length, count);
+    } finally { a.session.dispose(); b.session.dispose(); }
+  });
+  it("ends a dropped call and its microphone when no new path appears in time", async () => {
+    const b = harness("b", "a", { recoveryMs: 10 });
+    try {
+      b.session.receive(signal("voice-invite"));
+      await b.session.accept();
+      b.peers[0].connect();
+      b.peers[0].connectionState = "failed"; b.peers[0].onconnectionstatechange?.();
+      assert.equal(b.session.state.status, "connecting");
+      await new Promise(resolve => setTimeout(resolve, 25));
+      assert.equal(b.session.state.status, "error");
+      assert.match(b.session.state.error!, /kesildi/);
+      assert.equal(b.media.track.stops, 1);
+    } finally { b.session.dispose(); }
+  });
   it("skips a rejected ICE address without discarding the valid one or the late offer", async () => {
     const b = harness("b", "a");
     try {

@@ -8,20 +8,25 @@ interface WatchVoiceOptions {
   userId: string | null;
   instanceId: string;
   peerInstanceId: string | null;
-  transportConnected: boolean;
 }
+/** A call may outlive a short signalling drop, but never an unreachable room. */
+const ROOM_LOST_MS = 45000;
 const IDLE: VoiceView = { status: "idle", muted: false, error: null };
 
 export function useWatchVoice(options: WatchVoiceOptions) {
-  const { enabled, roomId, userId, instanceId, transportConnected } = options;
+  const { enabled, roomId, userId } = options;
   const latest = useRef(options);
   latest.current = options;
   const session = useRef<WatchVoiceSession | null>(null);
   const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
   const [view, setView] = useState<VoiceView>(IDLE);
   const [needsAudioTap, setNeedsAudioTap] = useState(false);
+  // The watch room may reconnect under a new identity; a live call keeps the one it started with.
+  const callIdentity = useRef(options.instanceId);
+  if (view.status === "idle" || view.status === "error") callIdentity.current = options.instanceId;
+  const instanceId = callIdentity.current;
   useEffect(() => {
-    if (!enabled || !roomId || !userId || !transportConnected) {
+    if (!enabled || !roomId || !userId) {
       setView(IDLE);
       setNeedsAudioTap(false);
       return;
@@ -52,9 +57,14 @@ export function useWatchVoice(options: WatchVoiceOptions) {
     session.current = controller;
     setView(IDLE);
     let unsubscribe: () => void;
+    let roomLost: ReturnType<typeof setTimeout> | null = null;
     try {
       unsubscribe = subscribeRoomWatch(roomId, payload => controller.receive(payload), connection => {
-        if (connection !== "connected") controller.hangUp();
+        // Audio flows directly between the phones, so a brief drop here must not end the call.
+        if (connection === "connected") {
+          if (roomLost) clearTimeout(roomLost);
+          roomLost = null;
+        } else roomLost ??= setTimeout(() => controller.hangUp(), ROOM_LOST_MS);
       });
     } catch {
       alive = false;
@@ -77,6 +87,7 @@ export function useWatchVoice(options: WatchVoiceOptions) {
     window.addEventListener("pagehide", onPageHide);
     return () => {
       alive = false;
+      if (roomLost) clearTimeout(roomLost);
       unsubscribe();
       document.removeEventListener("visibilitychange", onHidden);
       window.removeEventListener("adse-app-hidden", onNativeHidden);
@@ -87,7 +98,7 @@ export function useWatchVoice(options: WatchVoiceOptions) {
       if (session.current === controller) session.current = null;
       if (audio) { audio.pause(); audio.srcObject = null; }
     };
-  }, [enabled, roomId, userId, instanceId, transportConnected]);
+  }, [enabled, roomId, userId, instanceId]);
   const call = useCallback(async () => { await session.current?.call(); }, []);
   const accept = useCallback(async () => { await session.current?.accept(); }, []);
   const decline = useCallback(() => session.current?.decline(), []);

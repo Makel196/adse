@@ -7,6 +7,7 @@ interface ActiveCall {
   id: string; peer: string; role: "caller" | "callee"; generation: number;
   stream: MediaStream | null; remote: MediaStream | null; pc: RTCPeerConnection | null;
   candidates: RTCIceCandidateInit[]; offerStarted: boolean; receivedDescription: boolean; hasRelay: boolean;
+  established: boolean; recovering: boolean;
 }
 interface VoiceDependencies {
   instanceId: string;
@@ -20,7 +21,12 @@ interface VoiceDependencies {
   getIceServers?: () => Promise<RTCIceServer[]>;
   timeoutMs?: number;
   retryMs?: number;
+  recoveryMs?: number;
+  restartMs?: number;
 }
+const DROPPED = "Sesli bağlantı kesildi. Yeniden arayabilirsin.";
+const TRANSIENT = ["WATCH_NOT_READY", "WATCH_DISCONNECTED", "WATCH_SEND_UNCONFIRMED", "WATCH_SEND_FAILED"];
+const iceIdentity = (sdp: string | undefined) => sdp?.match(/^a=ice-ufrag:(\S+)/m)?.[1] ?? null;
 const MIC_BUSY = "Mikrofon kullanılamıyor. WhatsApp veya başka bir görüşme açıksa kapatıp yeniden dene.";
 
 /** One foreground, consented two-person call. Browser resources are injectable for checks. */
@@ -51,9 +57,9 @@ export class WatchVoiceSession {
     // broadcast ack before sending the next ICE candidate can cost many seconds.
     try { await this.deps.send(message); }
     catch (error) {
-      // A missed acknowledgement may be for an already delivered message.
-      // The negotiation timer retries descriptions and still bounds the call.
-      if ((error as { code?: unknown } | null)?.code !== "WATCH_SEND_UNCONFIRMED") throw error;
+      // The room socket can drop for a moment on mobile networks, or miss an
+      // acknowledgement. Timers retry the handshake and still bound the call.
+      if (!TRANSIENT.includes(String((error as { code?: unknown } | null)?.code))) throw error;
     }
   }
   private clearTimers() {
@@ -97,9 +103,10 @@ export class WatchVoiceSession {
   }
   private connectionError(call: ActiveCall) {
     if (this.view.status === "calling" || this.view.status === "ringing") return new Error("Arama yanıtlanmadı. Yeniden arayabilirsin.");
+    if (call.established) return new Error(DROPPED);
     if (call.pc && !call.hasRelay && this.view.status === "connecting")
       return new Error("Doğrudan ses bağlantısı kurulamadı. Ses aktarıcısı devrede değil. Farklı bir ağda yeniden deneyin.");
-    return new Error("Sesli bağlantı kesildi. Yeniden arayabilirsin.");
+    return new Error(DROPPED);
   }
   private armTimeout(call: ActiveCall) {
     if (this.timeout) clearTimeout(this.timeout);
@@ -115,14 +122,14 @@ export class WatchVoiceSession {
         const local = call.pc.localDescription;
         // localDescription now includes any candidates gathered since the first send.
         if (local?.type === "offer" && !call.receivedDescription) attempt = this.signal("voice-offer", call, { sdp: local.sdp });
-        else if (local?.type === "answer") attempt = this.signal("voice-answer", call, { sdp: local.sdp });
+        else if (local?.type === "answer" && !call.established) attempt = this.signal("voice-answer", call, { sdp: local.sdp });
         else if (call.role === "callee" && !call.receivedDescription) attempt = this.signal("voice-accept", call);
       }
       void attempt?.catch(error => this.fail(call, error));
     }, this.deps.retryMs ?? 3000);
   }
   private newCall(id: string, peer: string, role: ActiveCall["role"]): ActiveCall {
-    const call: ActiveCall = { id, peer, role, generation: ++this.generation, stream: null, remote: null, pc: null, candidates: [], offerStarted: false, receivedDescription: false, hasRelay: false };
+    const call: ActiveCall = { id, peer, role, generation: ++this.generation, stream: null, remote: null, pc: null, candidates: [], offerStarted: false, receivedDescription: false, hasRelay: false, established: false, recovering: false };
     this.active = call;
     return call;
   }
@@ -169,15 +176,52 @@ export class WatchVoiceSession {
     pc.onconnectionstatechange = () => {
       if (!this.current(call)) return;
       if (pc.connectionState === "connected") {
-        this.clearTimers();
-        this.emit({ status: "connected", error: this.microphoneWarning(call) });
+        this.markConnected(call);
+      } else if (call.established && (pc.connectionState === "failed" || pc.connectionState === "disconnected")) {
+        this.recover(call, pc.connectionState === "failed");
       } else if (pc.connectionState === "failed" || pc.connectionState === "closed") {
         this.fail(call, this.connectionError(call));
-      } else if (pc.connectionState === "disconnected" && !this.disconnected) {
-        this.disconnected = setTimeout(() => this.fail(call, new Error("Sesli bağlantı kesildi. Yeniden arayabilirsiniz.")), 5000);
       }
     };
     return pc;
+  }
+  private markConnected(call: ActiveCall) {
+    this.clearTimers();
+    call.established = true;
+    call.recovering = false;
+    this.emit({ status: "connected", error: this.microphoneWarning(call) });
+  }
+  /** A restart that finishes before the old path dies raises no connection event. */
+  private finishRecovery(call: ActiveCall) {
+    if (this.current(call) && call.recovering && call.pc?.connectionState === "connected") this.markConnected(call);
+  }
+  /** Switching between Wi-Fi and mobile data needs a new path, not a new call. */
+  private recover(call: ActiveCall, now: boolean) {
+    if (!call.recovering) {
+      call.recovering = true;
+      this.emit({ status: "connecting" });
+      if (this.timeout) clearTimeout(this.timeout);
+      this.timeout = setTimeout(() => this.fail(call, new Error(DROPPED)), this.deps.recoveryMs ?? 25000);
+    }
+    // The callee answers the caller's restart. Repeat it, as the network may still be away.
+    if (call.role === "caller" && !this.disconnected) this.scheduleRestart(call, now ? 0 : this.deps.restartMs ?? 1500);
+  }
+  private scheduleRestart(call: ActiveCall, delay: number) {
+    this.disconnected = setTimeout(() => {
+      if (!this.current(call) || !call.recovering) return;
+      this.scheduleRestart(call, (this.deps.restartMs ?? 1500) * 4);
+      void this.restart(call).catch(error => this.fail(call, error));
+    }, delay);
+  }
+  private async restart(call: ActiveCall): Promise<void> {
+    const pc = call.pc;
+    if (!pc) return;
+    call.receivedDescription = false;
+    this.retryHandshake(call);
+    const offer = await pc.createOffer({ iceRestart: true });
+    if (!this.current(call)) return;
+    await pc.setLocalDescription(offer);
+    if (this.current(call)) await this.signal("voice-offer", call, { sdp: pc.localDescription?.sdp ?? offer.sdp });
   }
   async call(): Promise<void> {
     if (this.disposed || this.active) return;
@@ -284,6 +328,20 @@ export class WatchVoiceSession {
       if (!this.current(call)) return;
       await pc.setLocalDescription(offer);
       if (this.current(call)) await this.signal("voice-offer", call, { sdp: pc.localDescription?.sdp ?? offer.sdp });
+    } else if (message.type === "voice-offer" && call.role === "callee" && call.established && call.pc) {
+      const pc = call.pc;
+      if (iceIdentity(message.sdp) === iceIdentity(pc.remoteDescription?.sdp)) {
+        // Our answer to this restart was lost; repeat it instead of renegotiating.
+        if (pc.localDescription?.type === "answer") await this.signal("voice-answer", call, { sdp: pc.localDescription.sdp });
+        return;
+      }
+      await pc.setRemoteDescription({ type: "offer", sdp: message.sdp });
+      if (!this.current(call)) return;
+      const answer = await pc.createAnswer();
+      if (!this.current(call)) return;
+      await pc.setLocalDescription(answer);
+      if (this.current(call)) await this.signal("voice-answer", call, { sdp: pc.localDescription?.sdp ?? answer.sdp });
+      this.finishRecovery(call);
     } else if (message.type === "voice-offer" && call.role === "callee" && this.view.status === "connecting" && call.pc && !call.receivedDescription) {
       call.receivedDescription = true;
       const pc = call.pc;
@@ -295,11 +353,14 @@ export class WatchVoiceSession {
       await pc.setLocalDescription(answer);
       if (this.current(call)) await this.signal("voice-answer", call, { sdp: pc.localDescription?.sdp ?? answer.sdp });
     } else if (message.type === "voice-answer" && call.role === "caller" && call.pc?.localDescription?.type === "offer" && !call.receivedDescription) {
+      // A late copy of the previous answer does not belong to this restart.
+      if (call.established && iceIdentity(message.sdp) === iceIdentity(call.pc.remoteDescription?.sdp)) return;
       call.receivedDescription = true;
       await call.pc.setRemoteDescription({ type: "answer", sdp: message.sdp });
       if (this.current(call)) await this.flushCandidates(call);
+      this.finishRecovery(call);
     } else if (message.type === "voice-ice" && message.candidate) {
-      if (!call.pc?.remoteDescription) {
+      if (!call.pc?.remoteDescription || call.recovering && call.role === "caller" && !call.receivedDescription) {
         if (call.candidates.length >= 64) throw new Error("Sesli bağlantı kurulamadı. Yeniden arayın.");
         call.candidates.push(message.candidate);
       } else await this.addCandidate(call.pc, message.candidate);
